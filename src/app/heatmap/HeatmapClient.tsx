@@ -144,8 +144,8 @@ export default function HeatmapClient({ initialHeatmapData }: HeatmapClientProps
           <HeatmapMetricChips metric={metric} onMetricChange={setMetric} variant="dark" />
 
           <div className="flex items-center gap-2 shrink-0 ml-auto">
-            {/* Locate ticker directly on the heatmap */}
-            <div className="relative hidden sm:flex items-center">
+            {/* Locate ticker directly on the heatmap (desktop + mobile) */}
+            <div className="relative flex items-center">
               <input
                 type="text"
                 value={locateQuery}
@@ -154,9 +154,9 @@ export default function HeatmapClient({ initialHeatmapData }: HeatmapClientProps
                   if (e.key === 'Escape') setLocateQuery('');
                   if (e.key === 'Enter' && locatedSymbol) router.push(`/analysis/${locatedSymbol}`);
                 }}
-                placeholder="Locate ticker…"
+                placeholder="Locate…"
                 aria-label="Locate ticker on heatmap"
-                className="w-28 bg-gray-900 border border-gray-700 focus:border-yellow-400/80 rounded-full px-2.5 py-0.5 text-[11px] text-white placeholder-gray-500 outline-none transition-colors"
+                className="w-24 sm:w-28 bg-gray-900 border border-gray-700 focus:border-yellow-400/80 rounded-full px-2.5 py-0.5 text-[11px] text-white placeholder-gray-500 outline-none transition-colors"
               />
               {locateQuery && (
                 <button
@@ -220,6 +220,11 @@ export default function HeatmapClient({ initialHeatmapData }: HeatmapClientProps
             initialHeatmapData={initialHeatmapData}
             initialFetchDelayMs={250}
           />
+        </div>
+
+        {/* Compact bottom legend bar on mobile/tablet (never covers tiles) */}
+        <div className="flex lg:hidden items-center justify-center py-1 px-2 flex-shrink-0 bg-black border-t border-gray-800">
+          <HeatmapLegend timeframe={timeframe} metric={metric} variant="inline" />
         </div>
       </div>
 

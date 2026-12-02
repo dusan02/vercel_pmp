@@ -169,14 +169,17 @@ export function HeatmapCanvasView({
                     const displayName = data.name.length > 15 && scaledWidth < 80
                         ? data.name.substring(0, 12) + '...'
                         : data.name;
+                    const rawLeft = x0 * effectiveScale + effectiveOffset.x;
+                    const clampedLeft = Math.max(2, rawLeft);
+                    const adjustedWidth = Math.max(0, scaledWidth - (clampedLeft - rawLeft));
                     return (
                         <div
                             key={`industry-label-${data.name}-${x0}-${y0}`}
                             className="absolute pointer-events-none flex items-center overflow-hidden"
                             style={{
-                                left: x0 * effectiveScale + effectiveOffset.x,
+                                left: clampedLeft,
                                 top: y0 * effectiveScale + effectiveOffset.y,
-                                width: scaledWidth,
+                                width: adjustedWidth,
                                 height: 14,
                                 paddingLeft: 4,
                                 zIndex: 8,

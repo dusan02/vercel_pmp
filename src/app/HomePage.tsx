@@ -94,6 +94,10 @@ const HeatmapMetricChips = dynamic(
   () => import('@/components/HeatmapMetricChips').then((mod) => mod.HeatmapMetricChips),
   { ssr: true, loading: () => null }
 );
+const HeatmapLegend = dynamic(
+  () => import('@/components/HeatmapLegend').then((mod) => mod.HeatmapLegend),
+  { ssr: false, loading: () => null }
+);
 const CookieConsent = dynamic(
   () => import('@/components/CookieConsent'),
   { ssr: false, loading: () => null }
@@ -367,11 +371,16 @@ export default function HomePage({ initialData = [], initialMoversData, initialB
                             </div>
                           }
                           subnav={activeSection === 'heatmap' ? (
-                            <div className="hidden lg:block">
+                            <div className="hidden lg:flex items-center justify-between gap-3">
                               <HeatmapMetricChips
                                 metric={heatmapMetric}
                                 onMetricChange={setHeatmapMetric}
                                 orientation="horizontal"
+                              />
+                              <HeatmapLegend
+                                timeframe="day"
+                                metric={heatmapMetric}
+                                variant="inline"
                               />
                             </div>
                           ) : null}

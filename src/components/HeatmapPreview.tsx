@@ -73,6 +73,7 @@ export function HeatmapPreview({ activeView, wrapperClass, onTileClick, onTileHo
           controlledMetric={effectiveMetric}
           onMetricChange={effectiveSetMetric}
           hideMetricButtons={true}
+          showLegend={false}
           sectorLabelVariant="compact"
           activeView={activeView}
           initialHeatmapData={initialHeatmapData}

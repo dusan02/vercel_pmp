@@ -14,6 +14,8 @@ interface MobileHeatmapTileProps {
   color: string;
   label: MobileTileLabel;
   index: number;
+  highlighted?: boolean | undefined;
+  dimmed?: boolean | undefined;
   onClick: (company: CompanyNode) => void;
 }
 
@@ -24,7 +26,7 @@ interface MobileHeatmapTileProps {
 export const MobileHeatmapTile = React.memo<MobileHeatmapTileProps>(({
   company,
   x, y, width, height,
-  color, label, onClick,
+  color, label, highlighted, dimmed, onClick,
 }) => {
   if (width < 1 || height < 1) return null;
 
@@ -51,7 +53,11 @@ export const MobileHeatmapTile = React.memo<MobileHeatmapTileProps>(({
         minWidth: 0,
         background: color,
         borderRadius: `${r}px`,
-        boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.12), inset 0 1px 0 rgba(255,255,255,0.2)',
+        boxShadow: highlighted
+          ? '0 0 0 2px #facc15, 0 0 10px rgba(250,204,21,0.85)'
+          : 'inset 0 0 0 1px rgba(255,255,255,0.12), inset 0 1px 0 rgba(255,255,255,0.2)',
+        opacity: dimmed ? 0.35 : 1,
+        zIndex: highlighted ? 5 : undefined,
         boxSizing: 'border-box',
         overflow: 'hidden',
         display: 'flex',

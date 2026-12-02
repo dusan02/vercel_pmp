@@ -26,6 +26,7 @@ interface MobileTreemapNewProps {
   activeView?: string | undefined;
   height?: number;
   hideHeader?: boolean;
+  highlightedSymbol?: string | null | undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -44,6 +45,7 @@ export const MobileTreemapNew: React.FC<MobileTreemapNewProps> = ({
   activeView,
   height,
   hideHeader = false,
+  highlightedSymbol,
 }) => {
   // -- Container measurement: width-only continuous + one-time height --------
   // Width-only tracking prevents layout thrashing: re-layout changes content
@@ -218,6 +220,7 @@ export const MobileTreemapNew: React.FC<MobileTreemapNewProps> = ({
                 sector={sector}
                 metric={metric}
                 getColor={getColor}
+                highlightedSymbol={highlightedSymbol}
                 onTileSelect={handleTileSelect}
                 onTileClick={onTileClick ? handleDirectTileClick : undefined}
               />

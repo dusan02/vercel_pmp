@@ -42,7 +42,7 @@ export const HeatmapLegend: React.FC<HeatmapLegendProps> = ({ timeframe, metric 
 
   if (variant === 'inline') {
     return (
-      <div className="flex items-center gap-2 text-[10px] font-mono tabular-nums text-gray-300 select-none">
+      <div className="flex items-center gap-2 text-[10px] font-mono tabular-nums text-slate-600 dark:text-gray-300 select-none">
         <span className="opacity-85">{formatTick(points[0] ?? 0)}</span>
         <div className="flex items-stretch">
           {points.map((p, idx) => (

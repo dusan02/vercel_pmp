@@ -270,6 +270,7 @@ export const ResponsiveMarketHeatmap: React.FC<ResponsiveMarketHeatmapProps> = (
           data={data || []}
           timeframe={timeframe}
           metric={metric}
+          highlightedSymbol={highlightedSymbol}
           onMetricChange={setMetric}
           {...(onTileClick ? { onTileClick } : {})}
           activeView={activeView}

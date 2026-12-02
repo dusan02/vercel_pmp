@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import type { CompanyNode, HeatmapMetric } from '@/lib/heatmap/types';
 import type { MobileTreemapSector } from '@/lib/heatmap/mobileTreemap';
 import { getMobileTileLabel } from '@/lib/heatmap/mobileLabels';
 import { pickCompanyWithHitSlop } from '@/lib/heatmap/mobileHitSlop';
+import { getCompanyMetricValue, formatMetricNumber, getMetricSentiment } from '@/lib/heatmap/metricValue';
 import { MobileHeatmapTile } from './MobileHeatmapTile';
 
 const LABEL_H = 12;
@@ -14,6 +15,7 @@ interface MobileHeatmapSectorProps {
   sector: MobileTreemapSector;
   metric: HeatmapMetric;
   getColor: (company: CompanyNode) => string;
+  highlightedSymbol?: string | null | undefined;
   onTileSelect: (company: CompanyNode) => void;
   onTileClick?: ((company: CompanyNode) => void) | undefined;
 }
@@ -23,10 +25,29 @@ interface MobileHeatmapSectorProps {
  * Tiles are positioned relative to the sector origin.
  */
 export const MobileHeatmapSector: React.FC<MobileHeatmapSectorProps> = ({
-  sector, metric, getColor, onTileSelect, onTileClick,
+  sector, metric, getColor, highlightedSymbol, onTileSelect, onTileClick,
 }) => {
   const secW = sector.x1 - sector.x0;
   const secH = sector.y1 - sector.y0;
+  const highlightUpper = highlightedSymbol ? highlightedSymbol.toUpperCase() : null;
+
+  const sectorSummary = useMemo(() => {
+    let totalMcap = 0;
+    let weighted = 0;
+    for (const tile of sector.tiles) {
+      const c = tile.company;
+      const v = getCompanyMetricValue(c, metric);
+      if (v === null || !isFinite(v)) continue;
+      const w = c.marketCap || 0;
+      weighted += v * w;
+      totalMcap += w;
+    }
+    if (totalMcap <= 0) return null;
+    const avg = weighted / totalMcap;
+    const sentiment = getMetricSentiment(avg, metric);
+    const color = sentiment === 'good' ? '#4ade80' : sentiment === 'bad' ? '#f87171' : 'rgba(255,255,255,0.6)';
+    return { text: formatMetricNumber(avg, metric), color };
+  }, [sector.tiles, metric]);
 
   const activateTile = useCallback((company: CompanyNode) => {
     // When direct navigation (onTileClick) is wired, go straight to analysis on 1 tap
@@ -94,18 +115,25 @@ export const MobileHeatmapSector: React.FC<MobileHeatmapSectorProps> = ({
             height: `${LABEL_H}px`,
             display: 'flex',
             alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '4px',
             fontSize: '9px',
             fontWeight: 700,
             textTransform: 'uppercase',
             letterSpacing: '0.06em',
-            color: 'rgba(255,255,255,0.55)',
+            color: 'rgba(255,255,255,0.65)',
             lineHeight: 1,
-            whiteSpace: 'nowrap',
             overflow: 'hidden',
-            textOverflow: 'ellipsis',
           }}
         >
-          {sector.name}
+          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {sector.name}
+          </span>
+          {sectorSummary && secW >= 95 && (
+            <span style={{ flexShrink: 0, color: sectorSummary.color, fontVariantNumeric: 'tabular-nums', letterSpacing: 0 }}>
+              {sectorSummary.text}
+            </span>
+          )}
         </div>
         <div
           style={{
@@ -132,6 +160,8 @@ export const MobileHeatmapSector: React.FC<MobileHeatmapSectorProps> = ({
           // Tile coordinates are global; subtract sector origin for relative positioning
           const relX = leaf.x0 - sector.x0;
           const relY = leaf.y0 - sector.y0;
+          const isHighlighted = highlightUpper != null && company.symbol.toUpperCase() === highlightUpper;
+          const isDimmed = highlightUpper != null && !isHighlighted;
           return (
             <MobileHeatmapTile
               key={`${company.symbol}-${i}`}
@@ -143,6 +173,8 @@ export const MobileHeatmapSector: React.FC<MobileHeatmapSectorProps> = ({
               color={getColor(company)}
               label={getMobileTileLabel(company, w, h, metric)}
               index={i}
+              highlighted={isHighlighted}
+              dimmed={isDimmed}
               onClick={handleTileClick}
             />
           );

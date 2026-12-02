@@ -974,6 +974,11 @@ export const SECTOR_INDUSTRY_OVERRIDES: Record<string, SectorIndustryOverride> =
       industry: "Semiconductors",
       name: "Lam Research Corporation",
     },
+    KLAC: {
+      sector: "Technology",
+      industry: "Semiconductors",
+      name: "KLA Corporation",
+    },
     GE: {
       sector: "Industrials",
       industry: "Aerospace & Defense",
