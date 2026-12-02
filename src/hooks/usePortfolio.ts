@@ -1,13 +1,47 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { StockData } from '@/lib/types';
 import { safeGetItem, safeSetItem, safeRemoveItem } from '@/lib/utils/safeStorage';
 import { useSession } from 'next-auth/react';
 
 const PORTFOLIO_STORAGE_KEY = 'pmp_portfolio_holdings';
 const COST_BASIS_STORAGE_KEY = 'pmp_portfolio_cost_basis';
+const PORTFOLIO_OWNER_KEY = 'pmp_portfolio_owner';
 const MAX_QUANTITY = 1_000_000;
+
+/**
+ * Merge a server portfolio snapshot into local state without resurrecting
+ * remote removals or clobbering edits made while the GET was in flight.
+ *
+ * - Keys untouched locally since `baseline` follow `server` (including removals
+ *   and empty `{}` server snapshots).
+ * - Keys added, edited, or deleted locally after `baseline` win over the stale
+ *   server snapshot.
+ */
+export function mergeServerPortfolio(
+  current: Record<string, number>,
+  baseline: Record<string, number>,
+  server: Record<string, number>,
+): Record<string, number> {
+  const merged: Record<string, number> = { ...server };
+
+  // Propagate local removals that happened while the GET was in flight
+  for (const key of Object.keys(baseline)) {
+    if (!(key in current)) {
+      delete merged[key];
+    }
+  }
+
+  // Keep local additions and quantity/cost edits made while the GET was in flight
+  for (const [key, val] of Object.entries(current)) {
+    if (!(key in baseline) || baseline[key] !== val) {
+      merged[key] = val;
+    }
+  }
+
+  return merged;
+}
 
 function sanitizeNumberMap(raw: unknown): Record<string, number> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
@@ -30,6 +64,12 @@ export function usePortfolio(props?: UsePortfolioProps) {
   const [costBasis, setCostBasisState] = useState<Record<string, number>>({});
   const [isLoaded, setIsLoaded] = useState(false);
   const { data: session } = useSession();
+
+  // Refs for reading the latest local maps inside async sync without re-triggering effects
+  const holdingsRef = useRef<Record<string, number>>({});
+  const costBasisRef = useRef<Record<string, number>>({});
+  holdingsRef.current = portfolioHoldings;
+  costBasisRef.current = costBasis;
 
   // Load portfolio from localStorage on mount (or import from ?p= share link)
   useEffect(() => {
@@ -90,63 +130,75 @@ export function usePortfolio(props?: UsePortfolioProps) {
     setIsLoaded(true);
   }, []);
 
-  // Sync with Cloud
+  // Sync with Cloud — cloud is the single source of truth for signed-in users.
+  // Never blindly re-upload localStorage on login/mount (that resurrected stocks
+  // removed on another device or while signed out). Only migrate anonymous guest
+  // localStorage into an empty cloud account once.
   useEffect(() => {
-    async function syncPortfolio() {
-      if (session?.user?.id && isLoaded) {
-        try {
-          const localKeys = Object.keys(portfolioHoldings);
-          if (localKeys.length > 0) {
-            // Sync local to cloud (merge/upload)
-            await fetch('/api/user/portfolio', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'sync', holdings: portfolioHoldings, costBasis })
-            });
-          }
+    let cancelled = false;
 
-          // Fetch latest from cloud
-          const res = await fetch('/api/user/portfolio');
-          if (res.ok) {
-            const data = await res.json();
-            if (data.holdings) {
-              // If cloud has data, update local. 
-              // Only if cloud has MORE keys or different values?
-              // For simplicity, take cloud as truth if it exists, but we just uploaded local, so it should be Superset.
-              if (Object.keys(data.holdings).length > 0) {
-                setPortfolioHoldingsState(data.holdings);
-                safeSetItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(data.holdings));
-              }
-            }
-            if (data.details) {
-              const cloudCost: Record<string, number> = {};
-              for (const [t, d] of Object.entries(data.details as Record<string, { avgPrice?: number | null }>)) {
-                if (typeof d?.avgPrice === 'number' && isFinite(d.avgPrice) && d.avgPrice > 0) {
-                  cloudCost[t] = Math.min(d.avgPrice, MAX_QUANTITY);
-                }
-              }
-              // Merge: local cost wins (it was just uploaded), cloud fills gaps
-              const merged = { ...cloudCost, ...costBasis };
-              setCostBasisState(merged);
-              safeSetItem(COST_BASIS_STORAGE_KEY, JSON.stringify(merged));
+    async function syncPortfolio() {
+      const userId = session?.user?.id;
+      if (!userId || !isLoaded) return;
+
+      const baselineHoldings = { ...holdingsRef.current };
+      const baselineCost = { ...costBasisRef.current };
+
+      try {
+        const res = await fetch('/api/user/portfolio', { cache: 'no-store' });
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (cancelled || data.error) return;
+
+        const cloudHoldings = sanitizeNumberMap(data.holdings ?? {});
+        const cloudCost: Record<string, number> = {};
+        if (data.details && typeof data.details === 'object') {
+          for (const [t, d] of Object.entries(data.details as Record<string, { avgPrice?: number | null }>)) {
+            if (typeof d?.avgPrice === 'number' && isFinite(d.avgPrice) && d.avgPrice > 0) {
+              cloudCost[t] = Math.min(d.avgPrice, MAX_QUANTITY);
             }
           }
-        } catch (e) {
-          console.error('Error syncing portfolio:', e);
         }
+
+        const storedOwner = safeGetItem(PORTFOLIO_OWNER_KEY);
+        const isFirstGuestMigration =
+          Object.keys(cloudHoldings).length === 0 &&
+          !storedOwner &&
+          Object.keys(baselineHoldings).length > 0;
+
+        if (isFirstGuestMigration) {
+          await fetch('/api/user/portfolio', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'sync', holdings: baselineHoldings, costBasis: baselineCost }),
+          });
+          if (!cancelled) safeSetItem(PORTFOLIO_OWNER_KEY, userId);
+          return;
+        }
+
+        // Apply cloud state while preserving any in-flight local edits
+        setPortfolioHoldingsState((prev) => {
+          const next = mergeServerPortfolio(prev, baselineHoldings, cloudHoldings);
+          safeSetItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(next));
+          return next;
+        });
+        setCostBasisState((prev) => {
+          const next = mergeServerPortfolio(prev, baselineCost, cloudCost);
+          safeSetItem(COST_BASIS_STORAGE_KEY, JSON.stringify(next));
+          return next;
+        });
+        safeSetItem(PORTFOLIO_OWNER_KEY, userId);
+      } catch (e) {
+        console.error('Error syncing portfolio:', e);
       }
     }
 
-    // Trigger sync when session or isLoaded changes (and ensure we don't loop infinitely)
-    // We only want to run this ONCE per session mount ideally.
     if (session?.user?.id && isLoaded) {
-      // Simple debounce or flag could be used, but Effect dependency is okay for now 
-      // as long as portfolioHoldings doesn't change causing loop. 
-      // Wait, portfolioHoldings IS a dependency if we include it.
-      // We omit portfolioHoldings from dependency to run only on mount/session change.
       syncPortfolio();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      cancelled = true;
+    };
   }, [session?.user?.id, isLoaded]);
 
   // Save to localStorage whenever portfolio changes
@@ -208,7 +260,7 @@ export function usePortfolio(props?: UsePortfolioProps) {
         });
       } catch (e) { console.error('Cloud update failed', e); }
     }
-  }, [setPortfolioHoldings, session?.user?.id]);
+  }, [setPortfolioHoldings, setCostBasis, session?.user?.id]);
 
   const removeStock = useCallback(async (ticker: string) => {
     setPortfolioHoldings(prev => {
@@ -231,7 +283,7 @@ export function usePortfolio(props?: UsePortfolioProps) {
         });
       } catch (e) { console.error('Cloud remove failed', e); }
     }
-  }, [setPortfolioHoldings, session?.user?.id]);
+  }, [setPortfolioHoldings, setCostBasis, session?.user?.id]);
 
   const addStock = useCallback(async (ticker: string, quantity?: number) => {
     const qty = quantity || 1;
@@ -249,7 +301,7 @@ export function usePortfolio(props?: UsePortfolioProps) {
         });
       } catch (e) { console.error('Cloud add failed', e); }
     }
-  }, [setPortfolioHoldings, session?.user?.id]);
+  }, [setPortfolioHoldings, setCostBasis, session?.user?.id]);
 
   // Calculate total portfolio value for a stock (quantity × current price)
   const calculateTotalStockValue = useCallback((stock: StockData): number => {
