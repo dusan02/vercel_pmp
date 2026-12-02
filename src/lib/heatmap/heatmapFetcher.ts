@@ -66,7 +66,7 @@ export async function fetchTickers(maxTickers: number): Promise<{
   tickerSymbols: string[];
 }> {
   const tickers = await prisma.ticker.findMany({
-    where: { inHeatmap: true, assetType: 'STOCK' },
+    where: { inHeatmap: true, assetType: 'STOCK', symbol: { notIn: ['GOOG', 'BRK.A'] } },
     select: {
       symbol: true,
       name: true,
@@ -357,7 +357,7 @@ export async function fetchPrevCloseOnDemand(
 ): Promise<Map<string, number>> {
   const tickersNeedingPrevClose: string[] = [];
   for (const ticker of tickerSymbols) {
-    if (ticker === 'GOOG') continue;
+    if (ticker === 'GOOG' || ticker === 'BRK.A') continue;
     const tickerInfo = tickerMap.get(ticker);
     if (!tickerInfo) continue;
 
