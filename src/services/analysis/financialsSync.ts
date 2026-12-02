@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/db/prisma';
 import { isSuspiciousShareCount } from '@/lib/utils/shareCount';
+import { loadFxRateTable, lookupUsdRate } from '@/lib/utils/fxRates';
 import {
     extractFinancialsFromReport,
     isValidValue,
@@ -189,7 +190,13 @@ export async function mergeSAPage(
     income: SAData,
     balance: SAData | null,
     cashflow: SAData | null,
-    opts: { quarterly: boolean; gapfill: boolean; trustedShares?: number | null; fallbackBalance?: SAData | null },
+    opts: {
+        quarterly: boolean;
+        gapfill: boolean;
+        trustedShares?: number | null;
+        fallbackBalance?: SAData | null;
+        fxRateForDate?: ((endDate: Date) => number | null) | undefined;
+    },
 ): Promise<{ inserted: number; updated: number }> {
     const balIdx = saIndexByDate(balance);
     const cfIdx = saIndexByDate(cashflow);
@@ -229,37 +236,42 @@ export async function mergeSAPage(
         const sharesFromEps = niCommonDiscrete !== null && epsdil !== null && epsdil > 0 ? niCommonDiscrete / epsdil : null;
         const sharesDirect = saNumArr(income, 'sharesDiluted', i) ?? saNumArr(income, 'sharesBasic', i);
 
+        const fx = opts.fxRateForDate ? opts.fxRateForDate(endDate) : 1;
+        if (fx === null || !Number.isFinite(fx) || fx <= 0) continue;
+        const toUsd = (v: number | null | undefined): number | null => (v == null ? null : v / fx);
+
         const qd = opts.quarterly;
         const stmtData: SaStmtData = {
             endDate,
-            revenue: qd ? saYtdSum(income, ['revenue'], fiscalQuarter, fiscalYear) : saNumArr(income, 'revenue', i),
-            netIncome: qd ? saYtdSum(income, ['netinc', 'netinccmn'], fiscalQuarter, fiscalYear) : niConsolidatedDiscrete,
-            netIncomeCommon: qd ? saYtdSum(income, ['netinccmn'], fiscalQuarter, fiscalYear) : niCommonDiscrete,
-            ebit: qd ? saYtdSum(income, ['opinc'], fiscalQuarter, fiscalYear) : saNumArr(income, 'opinc', i),
-            grossProfit: qd ? saYtdSum(income, ['gp'], fiscalQuarter, fiscalYear) : saNumArr(income, 'gp', i),
-            operatingCashFlow: qd
+            revenue: toUsd(qd ? saYtdSum(income, ['revenue'], fiscalQuarter, fiscalYear) : saNumArr(income, 'revenue', i)),
+            netIncome: toUsd(qd ? saYtdSum(income, ['netinc', 'netinccmn'], fiscalQuarter, fiscalYear) : niConsolidatedDiscrete),
+            netIncomeCommon: toUsd(qd ? saYtdSum(income, ['netinccmn'], fiscalQuarter, fiscalYear) : niCommonDiscrete),
+            ebit: toUsd(qd ? saYtdSum(income, ['opinc'], fiscalQuarter, fiscalYear) : saNumArr(income, 'opinc', i)),
+            grossProfit: toUsd(qd ? saYtdSum(income, ['gp'], fiscalQuarter, fiscalYear) : saNumArr(income, 'gp', i)),
+            operatingCashFlow: toUsd(qd
                 ? saYtdSum(cashflow, ['ncfo', 'cfo'], fiscalQuarter, fiscalYear)
-                : firstNum(cashflow, ['ncfo', 'cfo'], ci ?? -1),
+                : firstNum(cashflow, ['ncfo', 'cfo'], ci ?? -1)),
             // capex/sbc are stored as positive magnitudes (DB convention —
             // Finnhub XBRL tags are positive, SA raw values are negative
             // outflows). Mixed signs would collapse the TTM arithmetic.
-            capex: absOrNull(qd
+            capex: toUsd(absOrNull(qd
                 ? saYtdSum(cashflow, ['capex', 'cash_flow_statement_capital_expenditure'], fiscalQuarter, fiscalYear)
-                : firstNum(cashflow, ['capex', 'cash_flow_statement_capital_expenditure'], ci ?? -1)),
-            sbc: absOrNull(qd
+                : firstNum(cashflow, ['capex', 'cash_flow_statement_capital_expenditure'], ci ?? -1))),
+            sbc: toUsd(absOrNull(qd
                 ? saYtdSum(cashflow, ['sbcomp', 'sbc'], fiscalQuarter, fiscalYear)
-                : firstNum(cashflow, ['sbcomp', 'sbc'], ci ?? -1)),
-            interestExpense: qd ? saYtdSum(income, ['interestexpense'], fiscalQuarter, fiscalYear) : saNumArr(income, 'interestexpense', i),
-            totalAssets: (bi != null ? saNumArr(balSrc, 'assets', bi) : null) ?? ((bi != null && saNumArr(balSrc, 'liabilities', bi) != null && saNumArr(balSrc, 'equity', bi) != null) ? saNumArr(balSrc, 'liabilities', bi)! + saNumArr(balSrc, 'equity', bi)! : null),
-            totalLiabilities: (bi != null ? saNumArr(balSrc, 'liabilities', bi) : null) ?? ((bi != null && saNumArr(balSrc, 'assets', bi) != null && saNumArr(balSrc, 'equity', bi) != null) ? saNumArr(balSrc, 'assets', bi)! - saNumArr(balSrc, 'equity', bi)! : null),
-            currentAssets: bi != null ? saNumArr(balSrc, 'assetsc', bi) : null,
-            currentLiabilities: bi != null ? saNumArr(balSrc, 'currentLiabilities', bi) ?? saNumArr(balSrc, 'liabilitiesc', bi) : null,
-            retainedEarnings: bi != null ? saNumArr(balSrc, 'retearn', bi) ?? saNumArr(balSrc, 'balance_sheet_retained_earnings', bi) : null,
-            totalEquity: (bi != null ? saNumArr(balSrc, 'equity', bi) : null) ?? ((bi != null && saNumArr(balSrc, 'assets', bi) != null && saNumArr(balSrc, 'liabilities', bi) != null) ? saNumArr(balSrc, 'assets', bi)! - saNumArr(balSrc, 'liabilities', bi)! : null),
+                : firstNum(cashflow, ['sbcomp', 'sbc'], ci ?? -1))),
+            interestExpense: toUsd(qd ? saYtdSum(income, ['interestexpense'], fiscalQuarter, fiscalYear) : saNumArr(income, 'interestexpense', i)),
+            totalAssets: toUsd((bi != null ? saNumArr(balSrc, 'assets', bi) : null) ?? ((bi != null && saNumArr(balSrc, 'liabilities', bi) != null && saNumArr(balSrc, 'equity', bi) != null) ? saNumArr(balSrc, 'liabilities', bi)! + saNumArr(balSrc, 'equity', bi)! : null)),
+            totalLiabilities: toUsd((bi != null ? saNumArr(balSrc, 'liabilities', bi) : null) ?? ((bi != null && saNumArr(balSrc, 'assets', bi) != null && saNumArr(balSrc, 'equity', bi) != null) ? saNumArr(balSrc, 'assets', bi)! - saNumArr(balSrc, 'equity', bi)! : null)),
+            currentAssets: toUsd(bi != null ? saNumArr(balSrc, 'assetsc', bi) : null),
+            currentLiabilities: toUsd(bi != null ? saNumArr(balSrc, 'currentLiabilities', bi) ?? saNumArr(balSrc, 'liabilitiesc', bi) : null),
+            retainedEarnings: toUsd(bi != null ? saNumArr(balSrc, 'retearn', bi) ?? saNumArr(balSrc, 'balance_sheet_retained_earnings', bi) : null),
+            totalEquity: toUsd((bi != null ? saNumArr(balSrc, 'equity', bi) : null) ?? ((bi != null && saNumArr(balSrc, 'assets', bi) != null && saNumArr(balSrc, 'liabilities', bi) != null) ? saNumArr(balSrc, 'assets', bi)! - saNumArr(balSrc, 'liabilities', bi)! : null)),
+            // Share counts are currency-free — never divide by FX.
             sharesOutstanding: sharesDirect ?? sharesFromEps ?? (bi != null ? saNumArr(balSrc, 'sharesOutTotalCommon', bi) : null),
-            totalDebt: bi != null ? saNumArr(balSrc, 'debt', bi) : null,
-            cashAndEquivalents: bi != null ? saNumArr(balSrc, 'totalcash', bi) ?? saNumArr(balSrc, 'cashneq', bi) : null,
-            netPPE: bi != null ? saNumArr(balSrc, 'netPPE', bi) ?? saNumArr(balSrc, 'balance_sheet_net_property_plant_and_equipment', bi) : null,
+            totalDebt: toUsd(bi != null ? saNumArr(balSrc, 'debt', bi) : null),
+            cashAndEquivalents: toUsd(bi != null ? saNumArr(balSrc, 'totalcash', bi) ?? saNumArr(balSrc, 'cashneq', bi) : null),
+            netPPE: toUsd(bi != null ? saNumArr(balSrc, 'netPPE', bi) ?? saNumArr(balSrc, 'balance_sheet_net_property_plant_and_equipment', bi) : null),
         };
 
         if (!opts.gapfill) {
@@ -355,13 +367,21 @@ async function syncFromStockAnalysis(symbol: string, mode: SaMode = 'full', trus
     ]);
     if (!incomeA && !incomeQ) return 0;
 
-    // SA serves statements in the company's reporting currency (e.g. TSM in
-    // TWD). FinancialStatement rows imply USD — skip non-USD companies
-    // rather than store mislabeled numbers.
-    const currency = incomeA?.currency ?? incomeQ?.currency;
+    // SA serves statements in the company's reporting currency (e.g. ASML in
+    // EUR, TSM in TWD). FinancialStatement rows are USD — convert monetary
+    // fields using historical FX rates (or spot fallback for non-ECB currencies
+    // such as TWD). Skip only if no valid FX rate exists for the currency.
+    const currency = (incomeA?.currency ?? incomeQ?.currency)?.toUpperCase() ?? null;
+    let fxRateForDate: ((endDate: Date) => number | null) | undefined;
     if (currency && currency !== 'USD') {
-        console.log(`[syncFinancials] ${symbol}: SA statements are ${currency}, skipping (USD-only storage)`);
-        return 0;
+        const fxTable = await loadFxRateTable();
+        const probe = lookupUsdRate(fxTable, currency);
+        if (!probe || probe <= 0) {
+            console.log(`[syncFinancials] ${symbol}: SA statements are ${currency}, no FX rate available — skipping`);
+            return 0;
+        }
+        fxRateForDate = (endDate: Date) => lookupUsdRate(fxTable, currency, endDate);
+        console.log(`[syncFinancials] ${symbol}: converting SA statements from ${currency} to USD (spot=${probe})`);
     }
 
     await prisma.ticker.upsert({
@@ -372,11 +392,11 @@ async function syncFromStockAnalysis(symbol: string, mode: SaMode = 'full', trus
 
     let touched = 0;
     if (incomeA) {
-        const r = await mergeSAPage(symbol, incomeA, balanceA, cashflowA, { quarterly: false, gapfill, trustedShares });
+        const r = await mergeSAPage(symbol, incomeA, balanceA, cashflowA, { quarterly: false, gapfill, trustedShares, fxRateForDate });
         touched += r.inserted + r.updated;
     }
     if (incomeQ) {
-        const r = await mergeSAPage(symbol, incomeQ, balanceQ, cashflowQ, { quarterly: true, gapfill, trustedShares, fallbackBalance: balanceA });
+        const r = await mergeSAPage(symbol, incomeQ, balanceQ, cashflowQ, { quarterly: true, gapfill, trustedShares, fallbackBalance: balanceA, fxRateForDate });
         touched += r.inserted + r.updated;
     }
     return touched;
