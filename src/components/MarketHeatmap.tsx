@@ -32,6 +32,8 @@ export type MarketHeatmapProps = {
   onZoomChange?: (sector: string | null) => void;
   /** Whether to show the floating color-scale legend overlay (default: true). */
   showLegend?: boolean;
+  /** Optional ticker symbol highlighted via "Locate on heatmap". */
+  highlightedSymbol?: string | null | undefined;
 };
 
 export { HeatmapLegend };
@@ -53,6 +55,7 @@ export const MarketHeatmap: React.FC<MarketHeatmapProps> = ({
   zoomedSector: controlledZoomedSector,
   onZoomChange,
   showLegend = true,
+  highlightedSymbol,
 }) => {
   // -- Zoom state (controlled or internal) ----------------------------------
   const [internalZoomedSector, setInternalZoomedSector] = useState<string | null>(null);
@@ -361,6 +364,7 @@ export const MarketHeatmap: React.FC<MarketHeatmapProps> = ({
             colorScale={colorScale}
             hoveredSector={hoveredSector}
             zoomedSector={zoomedSector}
+            highlightedSymbol={highlightedSymbol}
             onTileClick={onTileClick ? handleTileNavigate : undefined}
             onHover={handleCanvasHover}
             onSectorMouseEnter={setHoveredSector}

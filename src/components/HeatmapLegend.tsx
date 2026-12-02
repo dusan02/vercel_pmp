@@ -13,11 +13,13 @@ interface HeatmapLegendProps {
    * the tiles use, so it always matches the map.
    */
   values?: number[] | undefined;
+  /** 'overlay' = floating card over canvas; 'inline' = compact horizontal strip for footer/toolbar. */
+  variant?: 'overlay' | 'inline';
 }
 
 const PERCENT_METRICS = new Set(['percent', 'week', 'month', 'quarter', 'halfyear', 'ytd', 'year', 'roe', 'netmargin', 'revgrowth', 'epsgrowth', 'fcfmargin', 'divyield']);
 
-export const HeatmapLegend: React.FC<HeatmapLegendProps> = ({ timeframe, metric = 'percent', values }) => {
+export const HeatmapLegend: React.FC<HeatmapLegendProps> = ({ timeframe, metric = 'percent', values, variant = 'overlay' }) => {
   const colorScale = createHeatmapColorScale(timeframe, metric, values);
 
   // Ticks = the scale domain stops — always consistent with tile colors
@@ -37,6 +39,29 @@ export const HeatmapLegend: React.FC<HeatmapLegendProps> = ({ timeframe, metric 
     : '';
   const formatTick = (v: number) => `${Object.is(v, -0) ? 0 : v}${unit}`;
   const labelIndices = points.length >= 7 ? [0, 2, 3, 4, 6] : points.map((_, i) => i);
+
+  if (variant === 'inline') {
+    return (
+      <div className="flex items-center gap-2 text-[10px] font-mono tabular-nums text-gray-300 select-none">
+        <span className="opacity-85">{formatTick(points[0] ?? 0)}</span>
+        <div className="flex items-stretch">
+          {points.map((p, idx) => (
+            <div
+              key={`${p}-${idx}`}
+              className="h-2.5 w-4 border-y border-gray-700"
+              style={{
+                backgroundColor: colorScale(p),
+                borderLeft: idx === 0 ? '1px solid #4b5563' : 'none',
+                borderRight: idx === points.length - 1 ? '1px solid #4b5563' : 'none',
+              }}
+              title={formatTick(p)}
+            />
+          ))}
+        </div>
+        <span className="opacity-85">{formatTick(points[points.length - 1] ?? 0)}</span>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-gray-900/85 backdrop-blur-sm border border-white/10 px-2.5 py-1.5 rounded-lg shadow-lg">

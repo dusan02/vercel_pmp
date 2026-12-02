@@ -254,6 +254,79 @@ export function normalizeSector(raw: string | null | undefined): string {
  * Otherwise passes through the original value since industry names are not
  * in a closed set — we rely on overrides for mis-classified tickers.
  */
+/**
+ * Map raw Polygon SIC descriptions and redundant GICS sub-labels onto clean,
+ * concise display industries so related companies group together on the heatmap
+ * (e.g. Semiconductors + Semiconductors & Related Devices + Semiconductor
+ * Equipment → Semiconductors; Services-Prepackaged Software → Software).
+ */
+const INDUSTRY_DISPLAY_ALIASES: Record<string, string> = {
+  // Technology
+  'semiconductors & related devices': 'Semiconductors',
+  'semiconductor equipment': 'Semiconductors',
+  'semiconductor equipment & materials': 'Semiconductors',
+  'services-prepackaged software': 'Software',
+  'software—application': 'Software',
+  'software—infrastructure': 'Software',
+  'software - application': 'Software',
+  'software - infrastructure': 'Software',
+  'services-computer programming, data processing, etc.': 'Software',
+  'services-business services, nec': 'IT Services',
+  'information technology services': 'IT Services',
+  'computer communications equipment': 'Networking',
+  'communication equipment': 'Networking',
+  'computer peripheral equipment, nec': 'Cybersecurity & Hardware',
+  'computer storage devices': 'Storage',
+  'electronic & other electrical equipment (no computer equip)': 'Electrical Equipment',
+  // Financials
+  'state commercial banks': 'Banks',
+  'national commercial banks': 'Banks',
+  'banks - diversified': 'Banks',
+  'banks - regional': 'Banks',
+  'fire, marine & casualty insurance': 'Insurance',
+  'insurance agents, brokers & service': 'Insurance',
+  'insurance—diversified': 'Insurance',
+  'life insurance': 'Insurance',
+  'security brokers, dealers & flotation companies': 'Capital Markets',
+  'security & commodity brokers, dealers, exchanges & services': 'Capital Markets',
+  'investment advice': 'Capital Markets',
+  'investment services': 'Capital Markets',
+  // Healthcare
+  'drug manufacturers - general': 'Pharma',
+  'drug manufacturers': 'Pharma',
+  'pharmaceutical preparations': 'Pharma',
+  'biological products, (no diagnostic substances)': 'Biotech',
+  'biotechnology': 'Biotech',
+  'surgical & medical instruments & apparatus': 'Medical Devices',
+  "wholesale-drugs, proprietaries & druggists' sundries": 'Medical Distribution',
+  // Industrials
+  'aircraft engines & engine parts': 'Aerospace & Defense',
+  'railroads, line-haul operating': 'Railroads',
+  'construction machinery & equip': 'Machinery',
+  'farm & heavy construction machinery': 'Machinery',
+  'specialty industrial machinery': 'Machinery',
+  'special industry machinery, nec': 'Machinery',
+  'electrical equipment & parts': 'Electrical Equipment',
+  // Energy & Utilities & Real Estate & Materials & Consumer & Comm
+  'crude petroleum & natural gas': 'Oil & Gas E&P',
+  'electric services': 'Electric Utilities',
+  'electric & other services combined': 'Electric Utilities',
+  'utilities - regulated electric': 'Electric Utilities',
+  'natural gas transmission': 'Gas Utilities',
+  'real estate investment trusts': 'REITs',
+  'other industrial metals & mining': 'Metals & Mining',
+  'industrial metals & mining': 'Metals & Mining',
+  'household & personal products': 'Household Products',
+  'services-video tape rental': 'Entertainment',
+};
+
+export function canonicalizeIndustryDisplay(industry: string): string {
+  const key = industry.trim().toLowerCase();
+  if (INDUSTRY_DISPLAY_ALIASES[key]) return INDUSTRY_DISPLAY_ALIASES[key]!;
+  if (key.startsWith('reit -') || key.startsWith('reit—')) return 'REITs';
+  return industry;
+}
+
 export function normalizeRawIndustry(raw: string | null | undefined): string {
   if (!raw) return 'Unknown';
   const trimmed = raw.trim();
@@ -266,13 +339,14 @@ export function normalizeRawIndustry(raw: string | null | undefined): string {
   // Convert to Title Case as a best-effort display fix
   if (trimmed === trimmed.toUpperCase() && !/\s/.test(trimmed)) {
     // e.g. "INTERNET_RETAIL" → "Internet Retail"
-    return trimmed
+    const titled = trimmed
       .toLowerCase()
       .replace(/_/g, ' ')
       .replace(/\b\w/g, c => c.toUpperCase());
+    return canonicalizeIndustryDisplay(titled);
   }
 
-  return trimmed;
+  return canonicalizeIndustryDisplay(trimmed);
 }
 
 /**

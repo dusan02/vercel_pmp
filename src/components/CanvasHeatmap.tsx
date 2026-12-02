@@ -52,6 +52,8 @@ interface CanvasHeatmapProps {
     timeframe: 'day' | 'week' | 'month';
     /** Shared scale from the parent (adaptive for mcap) — keeps canvas colors identical to the DOM view + legend. */
     colorScale: (v: number) => string;
+    /** Optional ticker symbol highlighted via "Locate on heatmap". */
+    highlightedSymbol?: string | null | undefined;
 }
 
 export const CanvasHeatmap: React.FC<CanvasHeatmapProps> = ({
@@ -65,6 +67,7 @@ export const CanvasHeatmap: React.FC<CanvasHeatmapProps> = ({
     metric,
     timeframe,
     colorScale,
+    highlightedSymbol,
 }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const { preferences } = useUserPreferences();
@@ -179,6 +182,9 @@ export const CanvasHeatmap: React.FC<CanvasHeatmapProps> = ({
             ctx.closePath();
         };
 
+        const highlightUpper = highlightedSymbol ? highlightedSymbol.toUpperCase() : null;
+        let highlightedRect: { x: number; y: number; w: number; h: number } | null = null;
+
         // Draw leaves
         leaves.forEach(leaf => {
             const { x0, y0, x1, y1 } = leaf;
@@ -193,10 +199,22 @@ export const CanvasHeatmap: React.FC<CanvasHeatmapProps> = ({
             // Skip if out of bounds
             if (tileX + tileW < 0 || tileX > width || tileY + tileH < 0 || tileY > height) return;
 
+            const isHighlighted = highlightUpper != null && company.symbol.toUpperCase() === highlightUpper;
+            if (isHighlighted) {
+                highlightedRect = { x: tileX, y: tileY, w: tileW, h: tileH };
+            }
+
             // Fill with rounded corners
             ctx.fillStyle = getTileColor(company, metric, colorScale);
             drawRoundedTile(tileX, tileY, tileW, tileH);
             ctx.fill();
+
+            // Dim non-matching tiles while a ticker is located on the map
+            if (highlightUpper != null && !isHighlighted) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+                drawRoundedTile(tileX, tileY, tileW, tileH);
+                ctx.fill();
+            }
 
             // Border - inset 0.5px so adjacent tile borders don't overlap each other
             ctx.strokeStyle = borderColor;
@@ -210,18 +228,14 @@ export const CanvasHeatmap: React.FC<CanvasHeatmapProps> = ({
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
 
-                // Settings for outline
-                // Black, thin outline for sharp readability
-                ctx.strokeStyle = 'rgba(0,0,0,0.8)';
-                // Thinner outline: min 2px, max 3px based on font size
-                const outline = clampNumber(labelConfig.symbolFontPx / 12, 1.5, 3);
-                ctx.lineWidth = outline;
-                ctx.lineJoin = 'round';
+                // Subtle drop shadow instead of thick black stroke — keeps small % labels crisp
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+                ctx.shadowBlur = 2;
+                ctx.shadowOffsetX = 0;
+                ctx.shadowOffsetY = 1;
 
                 const centerX = tileX + tileW / 2;
                 const centerY = tileY + tileH / 2;
-
-                // Keep white text
                 const tileTextColor = '#ffffff';
 
                 if (labelConfig.showSymbol && !labelConfig.showPercent) {
@@ -231,20 +245,15 @@ export const CanvasHeatmap: React.FC<CanvasHeatmapProps> = ({
                         labelConfig.symbolFontPx,
                         tileW,
                         tileH,
-                        '600', // Semi-bold instead of bold
+                        '600',
                         MIN_TICKER_FONT_PX
                     );
-                    if (!fitted) return;
-
-                    ctx.font = `600 ${fitted}px ${fontFamily}`;
-                    // Outline first
-                    ctx.strokeText(company.symbol, centerX, centerY);
-                    // Then fill
-                    ctx.fillStyle = tileTextColor;
-                    ctx.fillText(company.symbol, centerX, centerY);
+                    if (fitted) {
+                        ctx.font = `600 ${fitted}px ${fontFamily}`;
+                        ctx.fillStyle = tileTextColor;
+                        ctx.fillText(company.symbol, centerX, centerY);
+                    }
                 } else if (labelConfig.showSymbol && labelConfig.showPercent) {
-                    // Draw Symbol
-                    // Try to fit both lines; if value doesn't fit, degrade to ticker-only.
                     const desiredSymbol = labelConfig.symbolFontPx;
                     const desiredValue = labelConfig.percentFontPx ?? FONT_SIZE_CONFIG.MIN_PERCENT_SIZE;
 
@@ -254,56 +263,60 @@ export const CanvasHeatmap: React.FC<CanvasHeatmapProps> = ({
                         desiredSymbol,
                         tileW,
                         tileH * 0.55,
-                        '600', // Semi-bold
+                        '700',
                         MIN_TICKER_FONT_PX
                     );
-                    if (!fittedSymbol) return;
+                    if (fittedSymbol) {
+                        const text = company.displayValue || formatMetricValue(company, metric);
+                        const fittedValue = fitFontPxToBox(
+                            ctx,
+                            text,
+                            desiredValue,
+                            tileW,
+                            tileH * 0.45,
+                            '600',
+                            MIN_VALUE_FONT_PX
+                        );
 
-                    const text = company.displayValue || formatMetricValue(company, metric);
+                        if (!fittedValue) {
+                            ctx.font = `700 ${fittedSymbol}px ${fontFamily}`;
+                            ctx.fillStyle = tileTextColor;
+                            ctx.fillText(company.symbol, centerX, centerY);
+                        } else {
+                            const symbolY = centerY - (fittedValue / 2) - 2;
+                            ctx.font = `700 ${fittedSymbol}px ${fontFamily}`;
+                            ctx.fillStyle = tileTextColor;
+                            ctx.fillText(company.symbol, centerX, symbolY);
 
-                    const fittedValue = fitFontPxToBox(
-                        ctx,
-                        text,
-                        desiredValue,
-                        tileW,
-                        tileH * 0.45,
-                        '500', // Medium
-                        MIN_VALUE_FONT_PX
-                    );
-
-                    if (!fittedValue) {
-                        // Not enough space for two lines -> show just ticker in center.
-                        ctx.font = `600 ${fittedSymbol}px ${fontFamily}`;
-                        ctx.strokeText(company.symbol, centerX, centerY);
-                        ctx.fillStyle = tileTextColor;
-                        ctx.fillText(company.symbol, centerX, centerY);
-                        return;
+                            const percentY = centerY + (fittedSymbol / 2) + 2;
+                            ctx.font = `600 ${fittedValue}px ${fontFamily}`;
+                            ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+                            ctx.fillText(text, centerX, percentY);
+                        }
                     }
-
-                    const symbolY = centerY - (fittedValue / 2) - 2;
-                    ctx.font = `600 ${fittedSymbol}px ${fontFamily}`;
-
-                    // Outline
-                    ctx.strokeText(company.symbol, centerX, symbolY);
-                    // Fill
-                    ctx.fillStyle = tileTextColor;
-                    ctx.fillText(company.symbol, centerX, symbolY);
-
-                    // Draw Percent/Value
-                    const percentY = centerY + (fittedSymbol / 2) + 2;
-
-                    ctx.font = `500 ${fittedValue}px ${fontFamily}`;
-
-                    // Outline
-                    ctx.strokeText(text, centerX, percentY);
-                    // Fill
-                    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-                    ctx.fillText(text, centerX, percentY);
                 }
+
+                // Reset shadow before next tile's rect/border draw
+                ctx.shadowColor = 'transparent';
+                ctx.shadowBlur = 0;
+                ctx.shadowOffsetY = 0;
             }
         });
 
-    }, [leaves, width, height, scale, offset.x, offset.y, metric, timeframe, colorScale, theme]);
+        // Draw crisp spotlight ring on the located ticker above all neighbours
+        if (highlightedRect) {
+            const r = highlightedRect as { x: number; y: number; w: number; h: number };
+            ctx.save();
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 3;
+            ctx.shadowColor = 'rgba(250, 204, 21, 0.85)';
+            ctx.shadowBlur = 10;
+            drawRoundedTile(r.x + 1, r.y + 1, Math.max(2, r.w - 2), Math.max(2, r.h - 2));
+            ctx.stroke();
+            ctx.restore();
+        }
+
+    }, [leaves, width, height, scale, offset.x, offset.y, metric, timeframe, colorScale, theme, highlightedSymbol]);
 
     const hitTestClientPoint = useCallback((clientX: number, clientY: number): CompanyNode | null => {
         const canvas = canvasRef.current;

@@ -9,53 +9,58 @@ import type { HeatmapMetric } from '@/lib/heatmap/types';
 export type Timeframe = 'day' | 'week' | 'month';
 export type HeatmapColorMetric = HeatmapMetric;
 
+// Deep Finviz-inspired diverging palette — richer mid-red/mid-green keeps white
+// canvas labels crisp without heavy black text strokes.
+const DIVERGING_POS = ['#991b1b', '#dc2626', '#262931', '#16a34a', '#15803d'];
+const DIVERGING_INV = ['#15803d', '#16a34a', '#262931', '#dc2626', '#991b1b'];
+
 // Scores (0-100): <35 red, ~50 neutral, >65 green
 const scoreScale = {
   domain: [0, 35, 50, 65, 100],
-  range: ['#dc2626', '#f87171', '#1f2937', '#22c55e', '#16a34a'],
+  range: DIVERGING_POS,
 };
 
 // Piotroski F-Score (0-9): <=3 weak, 4-6 neutral, >=7 strong
 const piotroskiScale = {
   domain: [0, 3, 5, 7, 9],
-  range: ['#dc2626', '#f87171', '#1f2937', '#22c55e', '#16a34a'],
+  range: DIVERGING_POS,
 };
 
 // Movers Z-score: |z| > 3 = extreme mover
 const zscoreScale = {
   domain: [-3, -1.5, 0, 1.5, 3],
-  range: ['#dc2626', '#f87171', '#1f2937', '#22c55e', '#16a34a'],
+  range: DIVERGING_POS,
 };
 
 // Altman Z: <1.8 distress, 1.8-3 grey zone, >3 safe
 const altmanScale = {
   domain: [0, 1.8, 3, 6, 10],
-  range: ['#dc2626', '#f87171', '#1f2937', '#22c55e', '#16a34a'],
+  range: DIVERGING_POS,
 };
 
 // RVOL: relative volume — >2× heavy trading
 const rvolScale = {
   domain: [0.3, 0.7, 1, 2, 5],
-  range: ['#dc2626', '#f87171', '#1f2937', '#22c55e', '#16a34a'],
+  range: DIVERGING_POS,
 };
 
 // Fundamentals % (higher = better)
 const makeFundamentalScale = (domain: number[]) => ({
   domain,
-  range: ['#dc2626', '#f87171', '#1f2937', '#22c55e', '#16a34a'],
+  range: DIVERGING_POS,
 });
 
 // Inverted scales — lower value = better = green (cheap valuation, low risk).
 // Domain ascending, range goes green→red.
 const makeInvertedScale = (domain: number[]) => ({
   domain,
-  range: ['#16a34a', '#22c55e', '#1f2937', '#f87171', '#dc2626'],
+  range: DIVERGING_INV,
 });
 
 // Beneish M-score: > -1.78 = likely manipulator (red), < -2.22 = clean (green)
 const beneishScale = {
   domain: [-4.5, -3.5, -2.5, -2, -1.5],
-  range: ['#16a34a', '#22c55e', '#1f2937', '#f87171', '#dc2626'],
+  range: DIVERGING_INV,
 };
 
 function scaleConfig(
@@ -120,15 +125,15 @@ function adaptiveMcapDomain(values: number[] | undefined, fallback: number[]): n
 const percentScales = {
   day: {
     domain: [-5, -2, 0, 2, 5],
-    range: ['#dc2626', '#f87171', '#1f2937', '#22c55e', '#16a34a'],
+    range: DIVERGING_POS,
   },
   week: {
     domain: [-10, -5, 0, 5, 10],
-    range: ['#dc2626', '#ef4444', '#1f2937', '#16a34a', '#15803d'],
+    range: DIVERGING_POS,
   },
   month: {
     domain: [-20, -10, 0, 10, 20],
-    range: ['#b91c1c', '#dc2626', '#1f2937', '#16a34a', '#15803d'],
+    range: DIVERGING_POS,
   },
 };
 
@@ -138,15 +143,15 @@ const mcapScales = {
   day: {
     // Most names move within ~0–100B on a typical day; keep extremes clamped.
     domain: [-100, -30, 0, 30, 100],
-    range: ['#dc2626', '#f87171', '#1f2937', '#22c55e', '#16a34a'],
+    range: DIVERGING_POS,
   },
   week: {
     domain: [-30, -10, 0, 10, 30],
-    range: ['#dc2626', '#ef4444', '#1f2937', '#22c55e', '#16a34a'],
+    range: DIVERGING_POS,
   },
   month: {
     domain: [-60, -20, 0, 20, 60],
-    range: ['#b91c1c', '#dc2626', '#1f2937', '#22c55e', '#16a34a'],
+    range: DIVERGING_POS,
   },
 };
 

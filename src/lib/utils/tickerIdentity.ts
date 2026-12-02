@@ -9,7 +9,7 @@
  */
 
 import { SECTOR_INDUSTRY_OVERRIDES } from '@/data/sectorIndustryOverrides';
-import { normalizeSectorIndustryPair } from '@/lib/utils/sectorIndustryValidator';
+import { canonicalizeIndustryDisplay, normalizeSectorIndustryPair } from '@/lib/utils/sectorIndustryValidator';
 
 export interface TickerIdentity {
   name: string;
@@ -28,6 +28,6 @@ export function resolveTickerIdentity(
   return {
     name: ov?.name || (name && name.trim() !== '' ? name : symbol),
     sector: ov?.sector ?? normalized.sector,
-    industry: ov?.industry ?? normalized.industry,
+    industry: ov?.industry ? canonicalizeIndustryDisplay(ov.industry) : normalized.industry,
   };
 }

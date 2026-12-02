@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useCallback } from 'react';
+import React, { useEffect, useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import ResponsiveMarketHeatmap from '@/components/ResponsiveMarketHeatmap';
@@ -8,6 +8,7 @@ import type { CompanyNode } from '@/lib/heatmap/types';
 import { useHeatmapMetric } from '@/hooks/useHeatmapMetric';
 import { useAnalysisPrefetch } from '@/hooks/useAnalysisPrefetch';
 import { HeatmapMetricChips } from '@/components/HeatmapMetricChips';
+import { HeatmapLegend } from '@/components/HeatmapLegend';
 import { HEATMAP_METRICS, isHeatmapMetric } from '@/lib/heatmap/metricValue';
 import { METRIC_PAGES } from '@/lib/heatmap/metricPages';
 import { HeatmapMethodology } from '@/components/HeatmapMethodology';
@@ -29,6 +30,10 @@ export default function HeatmapClient({ initialHeatmapData }: HeatmapClientProps
 
   // Metrika heat mapy (Percent vs Mcap) - state lifting
   const { metric, setMetric } = useHeatmapMetric();
+  // Locate-on-heatmap spotlight + Top 500 vs All universe toggle
+  const [locateQuery, setLocateQuery] = useState('');
+  const [universe, setUniverse] = useState<'all' | 'top500'>('all');
+  const locatedSymbol = locateQuery.trim().toUpperCase() || null;
 
   // ?metric= z URL má prednosť pred localStorage — shareable linky
   useEffect(() => {
@@ -134,9 +139,62 @@ export default function HeatmapClient({ initialHeatmapData }: HeatmapClientProps
           </div>
         </div>
 
-        {/* Metric chip strip */}
-        <div className="px-2 py-1 flex-shrink-0 bg-black border-b border-gray-800">
+        {/* Compact single-row toolbar: metrics + locate + universe + inline legend */}
+        <div className="px-2 py-1.5 flex-shrink-0 bg-black border-b border-gray-800 flex items-center justify-between gap-2 flex-wrap z-[90]">
           <HeatmapMetricChips metric={metric} onMetricChange={setMetric} variant="dark" />
+
+          <div className="flex items-center gap-2 shrink-0 ml-auto">
+            {/* Locate ticker directly on the heatmap */}
+            <div className="relative hidden sm:flex items-center">
+              <input
+                type="text"
+                value={locateQuery}
+                onChange={(e) => setLocateQuery(e.target.value.toUpperCase().replace(/[^A-Z0-9.-]/g, '').slice(0, 8))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setLocateQuery('');
+                  if (e.key === 'Enter' && locatedSymbol) router.push(`/analysis/${locatedSymbol}`);
+                }}
+                placeholder="Locate ticker…"
+                aria-label="Locate ticker on heatmap"
+                className="w-28 bg-gray-900 border border-gray-700 focus:border-yellow-400/80 rounded-full px-2.5 py-0.5 text-[11px] text-white placeholder-gray-500 outline-none transition-colors"
+              />
+              {locateQuery && (
+                <button
+                  type="button"
+                  onClick={() => setLocateQuery('')}
+                  aria-label="Clear located ticker"
+                  className="absolute right-1.5 text-gray-400 hover:text-white text-xs leading-none"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+
+            {/* Universe toggle: Top 500 vs All */}
+            <div className="hidden md:inline-flex items-center rounded-full border border-gray-700 bg-gray-900/70 p-0.5 text-[10px] font-semibold" role="group" aria-label="Heatmap universe">
+              <button
+                type="button"
+                onClick={() => setUniverse('top500')}
+                aria-pressed={universe === 'top500'}
+                className={`px-2 py-0.5 rounded-full transition-colors ${universe === 'top500' ? 'bg-gray-700 text-white' : 'text-gray-400 hover:text-white'}`}
+              >
+                Top 500
+              </button>
+              <button
+                type="button"
+                onClick={() => setUniverse('all')}
+                aria-pressed={universe === 'all'}
+                className={`px-2 py-0.5 rounded-full transition-colors ${universe === 'all' ? 'bg-gray-700 text-white' : 'text-gray-400 hover:text-white'}`}
+              >
+                All
+              </button>
+            </div>
+
+            {/* Inline color legend (never covers tiles) */}
+            <div className="hidden lg:flex items-center pl-1 border-l border-gray-800">
+              <HeatmapLegend timeframe={timeframe} metric={metric} variant="inline" />
+            </div>
+          </div>
         </div>
 
         {/* Heatmap canvas */}
@@ -156,6 +214,9 @@ export default function HeatmapClient({ initialHeatmapData }: HeatmapClientProps
             onMetricChange={setMetric}
             hideMetricButtons={true}
             hideMobileHeader={true}
+            showLegend={false}
+            highlightedSymbol={locatedSymbol}
+            maxCompanies={universe === 'top500' ? 500 : null}
             initialHeatmapData={initialHeatmapData}
             initialFetchDelayMs={250}
           />

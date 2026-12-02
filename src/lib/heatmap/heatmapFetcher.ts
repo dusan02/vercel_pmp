@@ -319,7 +319,10 @@ export async function fetchCachedStockData(
   tickerMap: Map<string, TickerInfo>
 ): Promise<Map<string, any>> {
   const project = 'pmp';
-  const validTickers = tickerSymbols.filter(ticker => ticker !== 'GOOG' && tickerMap.has(ticker));
+  // Exclude duplicate share classes that double-count the same mega-cap on the heatmap
+  const validTickers = tickerSymbols.filter(
+    ticker => ticker !== 'GOOG' && ticker !== 'BRK.A' && tickerMap.has(ticker)
+  );
   const cacheKeys = validTickers.map(ticker => getCacheKey(project, ticker, 'stock'));
 
   const cachedStockDataMap = new Map<string, any>();

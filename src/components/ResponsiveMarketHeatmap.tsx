@@ -66,6 +66,12 @@ export type ResponsiveMarketHeatmapProps = {
   initialHeatmapData?: any[] | undefined;
   /** Delay (ms) before background refresh when initial/cached data is present */
   initialFetchDelayMs?: number | undefined;
+  /** Whether to show the floating color-scale legend inside the canvas (default: true). */
+  showLegend?: boolean | undefined;
+  /** Optional ticker symbol highlighted via "Locate on heatmap". */
+  highlightedSymbol?: string | null | undefined;
+  /** Optional cap on number of companies displayed (e.g. 500 for "Top 500" mode). */
+  maxCompanies?: number | null | undefined;
 };
 
 /**
@@ -88,6 +94,9 @@ export const ResponsiveMarketHeatmap: React.FC<ResponsiveMarketHeatmapProps> = (
   activeView,
   initialHeatmapData,
   initialFetchDelayMs,
+  showLegend = true,
+  highlightedSymbol,
+  maxCompanies,
 }) => {
   // Resize hook
   const { ref, size } = useElementResize();
@@ -286,7 +295,7 @@ export const ResponsiveMarketHeatmap: React.FC<ResponsiveMarketHeatmapProps> = (
 
         {/* Heatmap */}
         <DesktopMarketHeatmap
-          data={data}
+          data={maxCompanies && maxCompanies > 0 ? data.slice(0, maxCompanies) : data}
           width={width}
           height={height}
           {...(onTileClick ? { onTileClick } : {})}
@@ -295,6 +304,8 @@ export const ResponsiveMarketHeatmap: React.FC<ResponsiveMarketHeatmapProps> = (
           metric={metric}
           sectorLabelVariant={sectorLabelVariant}
           zoomedSector={null}
+          showLegend={showLegend}
+          highlightedSymbol={highlightedSymbol}
         />
 
         {/* Last updated indicator - only on desktop (mobile has it in header or can be added) */}

@@ -493,9 +493,9 @@ export const SECTOR_INDUSTRY_OVERRIDES: Record<string, SectorIndustryOverride> =
       name: "Imperial Oil Limited",
     },
     BNS: {
-      sector: "Industrials",
-      industry: "Railroads",
-      name: "Canadian National Railway Company",
+      sector: "Financial Services",
+      industry: "Banks",
+      name: "Bank of Nova Scotia",
     },
     CP: {
       sector: "Industrials",
@@ -966,8 +966,33 @@ export const SECTOR_INDUSTRY_OVERRIDES: Record<string, SectorIndustryOverride> =
     },
     ASML: {
       sector: "Technology",
-      industry: "Semiconductor Equipment",
+      industry: "Semiconductors",
       name: "ASML Holding NV",
+    },
+    LRCX: {
+      sector: "Technology",
+      industry: "Semiconductors",
+      name: "Lam Research Corporation",
+    },
+    GE: {
+      sector: "Industrials",
+      industry: "Aerospace & Defense",
+      name: "GE Aerospace",
+    },
+    GEV: {
+      sector: "Industrials",
+      industry: "Electrical Equipment",
+      name: "GE Vernova Inc.",
+    },
+    EMR: {
+      sector: "Industrials",
+      industry: "Electrical Equipment",
+      name: "Emerson Electric Co.",
+    },
+    NFLX: {
+      sector: "Communication Services",
+      industry: "Entertainment",
+      name: "Netflix, Inc.",
     },
     AZN: {
       sector: "Healthcare",

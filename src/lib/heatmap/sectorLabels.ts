@@ -43,19 +43,41 @@ export function calculateSectorSummary(sectorNode: TreemapNode, metric: HeatmapM
   return formatMetricNumber(weighted / totalMcap, metric);
 }
 
+const COMPACT_SECTOR_CODES: Record<string, string> = {
+  'basic materials': 'MAT',
+  'materials': 'MAT',
+  'utilities': 'UTIL',
+  'real estate': 'REIT',
+  'communication services': 'COMM',
+  'comm serv': 'COMM',
+  'consumer defensive': 'CONS DEF',
+  'cons defensive': 'CONS DEF',
+  'consumer cyclical': 'CONS CYC',
+  'cons cyclical': 'CONS CYC',
+  'financial services': 'FIN',
+  'healthcare': 'HEALTH',
+  'industrials': 'IND',
+  'technology': 'TECH',
+  'energy': 'ENERGY',
+};
+
 /**
  * Truncate long sector names for display.
- * First formats the sector name to short version, then truncates if still too long.
+ * Uses compact abbreviations when space is tight (e.g. narrow right-column
+ * sectors) so the sector % summary never gets clipped.
  */
 export function truncateSectorName(name: string, maxLength: number = 20): string {
   const formatted = formatSectorName(name);
   if (formatted.length <= maxLength) return formatted;
-  const truncated = formatted.substring(0, maxLength - 3);
+  const compact = COMPACT_SECTOR_CODES[formatted.toLowerCase()] ?? COMPACT_SECTOR_CODES[name.toLowerCase()];
+  if (compact && compact.length <= maxLength) return compact;
+  if (maxLength <= 4) return (compact ?? formatted).substring(0, maxLength);
+  const truncated = formatted.substring(0, maxLength - 1);
   const lastSpace = truncated.lastIndexOf(' ');
-  if (lastSpace > maxLength * 0.6) {
-    return truncated.substring(0, lastSpace) + '...';
+  if (lastSpace > maxLength * 0.55) {
+    return truncated.substring(0, lastSpace) + '…';
   }
-  return truncated + '...';
+  return truncated + '…';
 }
 
 /**

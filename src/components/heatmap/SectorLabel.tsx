@@ -89,9 +89,10 @@ export function SectorLabel({
         ? calculateSectorSummary(node, metric)
         : null;
 
-    const maxChars = calculateMaxCharsForWidth(scaledWidth, fontSizeValue, labelConfig.LEFT + 20);
+    const summaryReservePx = sectorSummary ? Math.ceil(sectorSummary.length * fontSizeValue * 0.68) + 18 : 0;
+    const maxChars = calculateMaxCharsForWidth(scaledWidth - summaryReservePx, fontSizeValue, labelConfig.LEFT + 14);
     const defaultMaxLength = sectorLabelVariant === 'full' ? 25 : 20;
-    const maxLength = Math.max(4, Math.min(maxChars, defaultMaxLength));
+    const maxLength = Math.max(3, Math.min(maxChars, defaultMaxLength));
     const displayName = truncateSectorName(data.name, maxLength);
 
     const isInteractive = !!(onMouseEnter || onClick);
@@ -120,6 +121,9 @@ export function SectorLabel({
                         fontSize: responsiveFontSize,
                         borderLeft: `3px solid ${accentColor}`,
                         paddingLeft: '6px',
+                        maxWidth: '100%',
+                        minWidth: 0,
+                        overflow: 'hidden',
                         pointerEvents: isInteractive ? 'auto' : 'none',
                         ...(isMobile ? {
                             width: 'fit-content',
@@ -132,9 +136,9 @@ export function SectorLabel({
                     onMouseLeave={onMouseLeave}
                     onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined}
                 >
-                    <span>{displayName}</span>
+                    <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displayName}</span>
                     {sectorSummary && (
-                        <span className={styles.sectorLabelSummary}>{sectorSummary}</span>
+                        <span className={styles.sectorLabelSummary} style={{ flexShrink: 0 }}>{sectorSummary}</span>
                     )}
                 </div>
             ) : (

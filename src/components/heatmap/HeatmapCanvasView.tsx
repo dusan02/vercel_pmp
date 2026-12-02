@@ -28,6 +28,7 @@ interface HeatmapCanvasViewProps {
     colorScale: (v: number) => string;
     hoveredSector?: string | null | undefined;
     zoomedSector?: string | null | undefined;
+    highlightedSymbol?: string | null | undefined;
     onTileClick?: ((company: CompanyNode) => void) | undefined;
     onHover: (company: CompanyNode | null, x: number, y: number) => void;
     onSectorMouseEnter?: ((name: string) => void) | undefined;
@@ -51,6 +52,7 @@ export function HeatmapCanvasView({
     colorScale,
     hoveredSector,
     zoomedSector,
+    highlightedSymbol,
     onTileClick,
     onHover,
     onSectorMouseEnter,
@@ -131,6 +133,7 @@ export function HeatmapCanvasView({
                 metric={metric}
                 timeframe={timeframe}
                 colorScale={colorScale}
+                highlightedSymbol={highlightedSymbol}
             />
 
             {/* Sector labels */}

@@ -16,7 +16,7 @@ loadEnvFromFiles();
 
 import { prisma } from '../src/lib/db/prisma';
 import { syncFinancials } from '../src/services/analysis/financialsSync';
-import { computeMetrics } from '../src/services/analysisCompute';
+import { calculateScores } from '../src/services/analysis/scoreCalculator';
 import { loadFxRateTable } from '../src/lib/utils/fxRates';
 
 const symbolsArg = process.argv.find(a => a.startsWith('--symbols='));
@@ -55,7 +55,7 @@ async function main() {
             await syncFinancials(sym);
             const count = await prisma.financialStatement.count({ where: { symbol: sym } });
             if (count > 0) {
-                await computeMetrics(sym);
+                await calculateScores(sym);
                 populated.push(sym);
                 console.log(`[backfill] (${i + 1}/${symbols.length}) ${sym}: OK (${count} statements)`);
             } else {
@@ -77,4 +77,7 @@ async function main() {
 
 main()
     .catch((e) => { console.error(e); process.exit(1); })
-    .finally(() => prisma.$disconnect());
+    .finally(async () => {
+        await prisma.$disconnect();
+        process.exit(0);
+    });
