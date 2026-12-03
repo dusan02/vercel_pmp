@@ -7,7 +7,10 @@ import { getEligibleValuationTickers } from '@/lib/seo/eligibleValuation';
 import { StandaloneHeader } from '@/components/StandaloneHeader';
 import { formatMarketCapUsd } from '@/lib/utils/format';
 
-export const revalidate = 3600; // 1 hour
+// Never prerender at build time: CI builds have no DB, so a static/ISR bake
+// ships an empty 0-ticker /stocks page until cache expiry. Render per-request
+// against the live DB (cached at the HTTP layer via Cache-Control s-maxage=60).
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = generatePageMetadata({
   title: 'All Stocks — US Stock List',
@@ -98,6 +101,12 @@ function scoreColor(score: number | null): string {
 
 export default async function StocksHubPage() {
   const stocks = await getAllStocks();
+
+  // Outage guard — prod always has hundreds of eligible tickers. Refuse to
+  // render a 200 OK empty directory if SQLite transiently timed out.
+  if (process.env.NEXT_PHASE !== 'phase-production-build' && stocks.length === 0) {
+    throw new Error('stocks: empty ticker universe — refusing to serve an empty directory');
+  }
 
   // Group by sector for sector filter chips
   const sectorCounts = new Map<string, number>();
