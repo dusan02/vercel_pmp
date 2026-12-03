@@ -80,7 +80,6 @@ export interface PriceChartHeaderToolbarProps {
   drawSave: 'idle' | 'saving' | 'saved' | 'error';
   loggedIn: boolean;
   saveToAccount: () => void;
-  clearDrawings: () => void;
   fairPremium: FairPremiumState | null;
   fvInfoAnchor: 'top' | 'bottom' | null;
   toggleFvInfo: (anchor: 'top' | 'bottom') => void;
@@ -124,7 +123,6 @@ export function PriceChartHeaderToolbar({
   drawSave,
   loggedIn,
   saveToAccount,
-  clearDrawings,
   fairPremium,
   fvInfoAnchor,
   toggleFvInfo,
@@ -387,9 +385,9 @@ export function PriceChartHeaderToolbar({
             onClick={() => setOpenMenu((m) => (m === 'tools' ? null : 'tools'))}
             aria-haspopup="true"
             aria-expanded={openMenu === 'tools'}
-            title="Chart mode (Valuation multiples), benchmark comparison, and drawing tools"
+            title="Chart mode (Valuation multiples) and benchmark comparison"
             className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
-              openMenu === 'tools' || mode === 'pe' || bmSym || drawTool
+              openMenu === 'tools' || mode === 'pe' || bmSym
                 ? 'bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 shadow-sm'
                 : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
             }`}
@@ -475,47 +473,6 @@ export function PriceChartHeaderToolbar({
                   ))}
                 </>
               )}
-
-              <div className="my-1.5 h-px bg-gray-100 dark:bg-gray-700" />
-              <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
-                Draw on Chart
-              </div>
-              {([
-                ['measure', 'Measure move', <Ruler key="r" size={13} />],
-                ['trend', 'Trendline', <TrendingUp key="t" size={13} />],
-                ['ray', 'Ray', <ArrowUpRight key="a" size={13} />],
-                ['hline', 'Horizontal level', <Minus key="h" size={13} />],
-                ['zone', 'Zone', <Square key="z" size={13} />],
-                ['fibo', 'Fib retracement', <Percent key="f" size={13} />],
-              ] as [DrawTool & string, string, React.ReactNode][]).map(([k, label, icon]) => (
-                <button
-                  key={k}
-                  type="button"
-                  disabled={bmActive}
-                  onClick={() => {
-                    setOpenMenu(null);
-                    setMode('price');
-                    setDrawTool(drawTool === k ? null : k);
-                    gaEvent('chart_draw', { tool: k, ticker });
-                  }}
-                  className={`flex items-center gap-2 w-full px-3 py-1.5 text-xs text-left transition-colors hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed ${
-                    drawTool === k ? 'text-gray-900 dark:text-white font-semibold' : 'text-gray-500 dark:text-gray-400'
-                  }`}
-                >
-                  <span className="shrink-0">{icon}</span>
-                  <span>{label}</span>
-                  {drawTool === k && <span className="ml-auto text-[10px]">✓</span>}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => { setOpenMenu(null); setDrawTool(null); clearDrawings(); }}
-                disabled={!drawingsCount}
-                className="flex items-center gap-2 w-full px-3 py-1.5 text-xs text-left transition-colors hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <Eraser size={13} className="shrink-0" />
-                Clear drawings{drawingsCount ? ` (${drawingsCount})` : ''}
-              </button>
             </div>
           )}
         </div>
@@ -537,6 +494,93 @@ export function PriceChartHeaderToolbar({
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+export interface ChartDrawingRailProps {
+  ticker: string;
+  drawTool: DrawTool;
+  setDrawTool: (t: DrawTool) => void;
+  drawingsCount: number;
+  clearDrawings: () => void;
+  disabled?: boolean;
+}
+
+const DRAW_TOOLS: Array<[DrawTool & string, string, React.ReactNode]> = [
+  ['measure', 'Measure move', <Ruler key="r" size={15} />],
+  ['trend', 'Trendline', <TrendingUp key="t" size={15} />],
+  ['ray', 'Ray', <ArrowUpRight key="a" size={15} />],
+  ['hline', 'Horizontal level', <Minus key="h" size={15} />],
+  ['zone', 'Zone', <Square key="z" size={15} />],
+  ['fibo', 'Fib retracement', <Percent key="f" size={15} />],
+];
+
+/**
+ * Always-visible TradingView-style drawing rail for the Price History chart:
+ * vertical icon strip on the left edge on desktop (sm+), compact horizontal
+ * strip above the chart on mobile so users can draw with 1 click without
+ * opening the Tools dropdown.
+ */
+export function ChartDrawingRail({
+  ticker,
+  drawTool,
+  setDrawTool,
+  drawingsCount,
+  clearDrawings,
+  disabled = false,
+}: ChartDrawingRailProps) {
+  return (
+    <div
+      role="toolbar"
+      aria-label="Chart drawing tools"
+      className="flex sm:flex-col items-center gap-1 p-1 rounded-lg bg-gray-50/90 dark:bg-gray-800/70 border border-gray-200/80 dark:border-gray-700/60 shrink-0 self-start sm:self-center overflow-x-auto max-w-full"
+    >
+      {DRAW_TOOLS.map(([k, label, icon]) => {
+        const active = drawTool === k;
+        return (
+          <button
+            key={k}
+            type="button"
+            disabled={disabled}
+            aria-label={label}
+            aria-pressed={active}
+            title={active ? `${label} (active — click to exit)` : label}
+            onClick={() => {
+              setDrawTool(active ? null : k);
+              gaEvent('chart_draw', { tool: k, ticker });
+            }}
+            className={`w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-md transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
+              active
+                ? 'bg-violet-600 text-white shadow-sm'
+                : 'text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-gray-100'
+            }`}
+          >
+            {icon}
+          </button>
+        );
+      })}
+
+      <div className="w-px h-5 sm:w-5 sm:h-px bg-gray-200 dark:bg-gray-700 mx-0.5 sm:my-0.5 shrink-0" />
+
+      <button
+        type="button"
+        disabled={disabled || drawingsCount === 0}
+        aria-label={drawingsCount ? `Clear drawings (${drawingsCount})` : 'Clear drawings'}
+        title={drawingsCount ? `Clear drawings (${drawingsCount})` : 'No drawings to clear'}
+        onClick={() => {
+          setDrawTool(null);
+          clearDrawings();
+        }}
+        className="relative w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-md text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 hover:text-rose-600 dark:hover:text-rose-400 transition-colors shrink-0 disabled:opacity-35 disabled:cursor-not-allowed"
+      >
+        <Eraser size={15} />
+        {drawingsCount > 0 && (
+          <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-violet-600 text-white text-[9px] font-bold flex items-center justify-center leading-none">
+            {drawingsCount}
+          </span>
+        )}
+      </button>
     </div>
   );
 }

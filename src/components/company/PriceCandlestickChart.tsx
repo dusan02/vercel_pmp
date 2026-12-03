@@ -68,7 +68,7 @@ import {
   type PriceReadoutStripHandle,
   PriceOscillatorPanes,
 } from './chart/PriceChartPrimitives';
-import { PriceChartHeaderToolbar } from './chart/PriceChartToolbar';
+import { PriceChartHeaderToolbar, ChartDrawingRail } from './chart/PriceChartToolbar';
 
 interface PriceCandlestickChartProps {
   ticker: string;
@@ -754,7 +754,6 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
         drawSave={drawSave}
         loggedIn={loggedIn}
         saveToAccount={saveToAccount}
-        clearDrawings={clearDrawings}
         fairPremium={fairPremium}
         fvInfoAnchor={fvInfoAnchor}
         toggleFvInfo={toggleFvInfo}
@@ -904,6 +903,17 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
         inds={inds}
         medianPe={peStats?.median ?? null}
       />
+      <div className="flex flex-col sm:flex-row items-stretch gap-1.5">
+        {!bmActive && (
+          <ChartDrawingRail
+            ticker={ticker}
+            drawTool={drawTool}
+            setDrawTool={setDrawTool}
+            drawingsCount={drawings.length}
+            clearDrawings={clearDrawings}
+          />
+        )}
+        <div className="flex-1 min-w-0">
       <ResponsiveContainer width="100%" height={narrow ? 340 : 420}>
         <ComposedChart data={data} syncId="pmp-price" margin={{ top: 8, right: narrow ? 4 : 16, left: narrow ? 0 : 8, bottom: 24 }}
           onMouseMove={(s: { activeTooltipIndex?: unknown }) => readoutRef.current?.setHoverIndex(typeof s?.activeTooltipIndex === 'number' ? s.activeTooltipIndex : null)}
@@ -1069,6 +1079,8 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
           )}
         </ComposedChart>
       </ResponsiveContainer>
+        </div>
+      </div>
       </>
       )}
       </div>
