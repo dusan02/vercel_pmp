@@ -9,10 +9,21 @@ import type { HeatmapMetric } from '@/lib/heatmap/types';
 export type Timeframe = 'day' | 'week' | 'month';
 export type HeatmapColorMetric = HeatmapMetric;
 
-// Deep Finviz-inspired diverging palette — richer mid-red/mid-green keeps white
-// canvas labels crisp without heavy black text strokes.
-const DIVERGING_POS = ['#991b1b', '#dc2626', '#262931', '#16a34a', '#15803d'];
-const DIVERGING_INV = ['#15803d', '#16a34a', '#262931', '#dc2626', '#991b1b'];
+// Soft monotonic diverging palette — gentle muted tones for small/medium moves
+// (±1–3%) so tiles don't scream, reserving vivid red/green for big moves (±5–6%).
+const DIVERGING_POS = ['#dc2626', '#7f262a', '#262931', '#1c643c', '#16a34a'];
+const DIVERGING_INV = ['#16a34a', '#1c643c', '#262931', '#7f262a', '#dc2626'];
+
+// 7-stop palette for daily % moves: extra-gentle ramp around ±1–2%, wider ±6% range.
+const DIVERGING_7_POS = [
+  '#dc2626', // -6% (vivid red)
+  '#8b262a', // -3% (muted crimson)
+  '#4b262a', // -1% (subtle dark wine)
+  '#262931', //  0% (neutral slate)
+  '#1e3d31', // +1% (subtle dark pine)
+  '#1c643c', // +3% (muted emerald)
+  '#16a34a', // +6% (vivid green)
+];
 
 // Scores (0-100): <35 red, ~50 neutral, >65 green
 const scoreScale = {
@@ -124,15 +135,15 @@ function adaptiveMcapDomain(values: number[] | undefined, fallback: number[]): n
 
 const percentScales = {
   day: {
-    domain: [-5, -2, 0, 2, 5],
-    range: DIVERGING_POS,
+    domain: [-6, -3, -1, 0, 1, 3, 6],
+    range: DIVERGING_7_POS,
   },
   week: {
-    domain: [-10, -5, 0, 5, 10],
+    domain: [-12, -5, 0, 5, 12],
     range: DIVERGING_POS,
   },
   month: {
-    domain: [-20, -10, 0, 10, 20],
+    domain: [-24, -10, 0, 10, 24],
     range: DIVERGING_POS,
   },
 };
