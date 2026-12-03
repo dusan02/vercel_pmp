@@ -39,7 +39,7 @@ export const metadata: Metadata = {
     default: 'PreMarketPrice - Real-time Stock Data & Earnings Calendar',
     template: '%s | PreMarketPrice',
   },
-  description: 'Real-time pre-market live stock prices for US stocks traded on NYSE, NASDAQ, and other US exchanges. Track pre-market movements, earnings calendar, and market analysis for 1,000+ US companies. Get live stock prices, market cap changes, and earnings reports for S&P 500 companies.',
+  description: 'Track live pre-market stock prices, market movers, earnings calendar, and stock analysis for 1,000+ US companies on NYSE and NASDAQ.',
   keywords: [
     'US stocks',
     'NYSE stocks',
@@ -77,9 +77,6 @@ export const metadata: Metadata = {
     telephone: false,
   },
   metadataBase: new URL('https://premarketprice.com'),
-  alternates: {
-    canonical: '/',
-  },
   openGraph: {
     title: 'PreMarketPrice - Real-time Stock Data & Earnings Calendar',
     description: 'Real-time pre-market live stock prices for US stocks traded on NYSE, NASDAQ, and other US exchanges. Track pre-market movements, earnings calendar, and market analysis for 1,000+ US companies.',
@@ -162,35 +159,8 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* PWA Meta Tags */}
-        <meta name="application-name" content="PreMarketPrice" />
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-        <meta name="apple-mobile-web-app-title" content="PreMarketPrice" />
-        {/* description meta tag is set by Next.js metadata API per page — do NOT hardcode here */}
-        <meta name="format-detection" content="telephone=no" />
-        <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="msapplication-config" content="/browserconfig.xml" />
-        <meta name="msapplication-TileColor" content="#2563eb" />
-        <meta name="msapplication-tap-highlight" content="no" />
-        <meta name="theme-color" content="#2563eb" />
-
-        {/* Apple Touch Icons */}
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-        <link rel="apple-touch-icon" sizes="152x152" href="/apple-touch-icon.png" />
-        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-        <link rel="apple-touch-icon" sizes="167x167" href="/apple-touch-icon.png" />
-
-        {/* Favicon — PNG bull mark */}
-        <link rel="icon" type="image/png" href="/favicon.png?v=1" />
-
-        {/* Resource Hints - Preconnect to external APIs */}
-        <link rel="preconnect" href="https://api.polygon.io" crossOrigin="anonymous" />
-        <link rel="preconnect" href="https://finnhub.io" crossOrigin="anonymous" />
         {/* Preconnect to Google Analytics for faster loading */}
         <link rel="preconnect" href="https://www.googletagmanager.com" crossOrigin="anonymous" />
-        {/* DNS prefetch pre API endpoints (rýchlejšie načítanie) */}
-        <link rel="dns-prefetch" href="/api" />
       </head>
       <body className={`${inter.variable} ${spaceGrotesk.variable} ${inter.className} lg:mb-0 mb-20`}>
         {/* Global recovery for deploy-time chunk 404s (stale cached HTML/SW) */}
@@ -252,7 +222,7 @@ export default function RootLayout({
               '@type': 'Organization',
               name: 'PreMarketPrice',
               url: 'https://premarketprice.com',
-              logo: 'https://premarketprice.com/og-image.png',
+              logo: 'https://premarketprice.com/apple-touch-icon.png',
               description: 'Real-time pre-market live stock prices for US stocks traded on NYSE, NASDAQ, and other US exchanges. Track pre-market movements, earnings calendar, and market analysis for 1,000+ US companies.',
               sameAs: [
                 'https://twitter.com/premarketprice',

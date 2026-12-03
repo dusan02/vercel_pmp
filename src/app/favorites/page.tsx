@@ -3,7 +3,7 @@ import { FavoritesStandalone } from '@/components/home/StandaloneTools';
 import { StandaloneHeader } from '@/components/StandaloneHeader';
 
 export const metadata: Metadata = {
-  title: 'Favorites | PreMarketPrice',
+  title: 'Favorites',
   description: 'Your favorite stocks — personal watchlist saved in your browser.',
   robots: { index: false, follow: true },
 };

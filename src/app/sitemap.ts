@@ -216,46 +216,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: allTickers.indexOf(ticker) < 50 ? 0.85 : 0.7,
   }));
 
-  // -------------------------------------------------------
-  // 3c. MOVER PAGES — /premarket/[ticker]
-  //     Only include tickers with enough significant moves (quality filter).
-  //     A page with 0-2 moves is thin content → noindex on the page itself
-  //     and excluded from sitemap to avoid wasting crawl budget.
-  // -------------------------------------------------------
-  const moverPages: MetadataRoute.Sitemap = [];
-  try {
-    const since = new Date();
-    since.setDate(since.getDate() - 30);
-
-    // Count significant moves (|zScore| >= 2.0) per ticker in last 30 days
-    const moveCounts = await prisma.sessionPrice.groupBy({
-      by: ['symbol'],
-      where: {
-        symbol: { in: allTickers },
-        date: { gte: since },
-        OR: [
-          { zScore: { gte: 2.0 } },
-          { zScore: { lte: -2.0 } },
-        ],
-      },
-      _count: { _all: true },
-    });
-
-    // Filter in JS — only tickers with >= 3 significant moves (quality threshold)
-    for (const row of moveCounts) {
-      if (row._count._all >= 3) {
-        moverPages.push({
-          url: `${baseUrl}/premarket/${row.symbol}`,
-          lastModified: currentDate,
-          changeFrequency: 'daily' as const,
-          priority: 0.75,
-        });
-      }
-    }
-  } catch {
-    // Fallback: no mover pages if DB unavailable
-  }
-
   // Outage guard — if ALL dynamic ticker sections are empty, the DB layer is
   // almost certainly down (prod always has hundreds of eligible tickers).
   // Throw so ISR keeps serving the previous good sitemap instead of caching
@@ -315,13 +275,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       archivePages.push(
         {
           url: `${baseUrl}/premarket-gainers/${dateStr}`,
-          lastModified: currentDate,
+          lastModified: isFresh ? currentDate : dateStr,
           changeFrequency: (isFresh ? 'hourly' : 'monthly') as 'hourly' | 'monthly',
           priority: isFresh ? 0.8 : 0.5,
         },
         {
           url: `${baseUrl}/premarket-losers/${dateStr}`,
-          lastModified: currentDate,
+          lastModified: isFresh ? currentDate : dateStr,
           changeFrequency: (isFresh ? 'hourly' : 'monthly') as 'hourly' | 'monthly',
           priority: isFresh ? 0.8 : 0.5,
         },

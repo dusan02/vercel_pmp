@@ -4,9 +4,9 @@ import { StandaloneHeader } from '@/components/StandaloneHeader';
 import { EmbedSnippets } from './EmbedSnippets';
 
 export const metadata: Metadata = generatePageMetadata({
-  title: 'Free Stock Market Widgets — Embed Live Movers & Heatmap',
+  title: 'Free Stock Widgets — Embed Movers & Heatmap',
   description:
-    'Free embeddable stock market widgets: live premarket movers list and sector heatmap. Copy-paste iframe snippet, real-time data, free for blogs and newsletters.',
+    'Free embeddable stock market widgets: live premarket movers list and sector heatmap. Copy-paste iframe snippet for blogs and newsletters.',
   path: '/embed',
 });
 

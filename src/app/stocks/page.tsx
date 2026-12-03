@@ -121,6 +121,21 @@ export default async function StocksHubPage() {
     })),
   };
 
+  // Show Top 200 by market cap in the rich table, and list all stocks in a
+  // lightweight A–Z directory below using native <a> links so the page stays
+  // well under ~350 KB (vs 7.6 MB with 8,400 Next.js <Link> RSC nodes) while
+  // preserving a direct SSR internal link to every eligible /analysis/[ticker].
+  const topStocks = stocks.slice(0, 200);
+  const byLetter = new Map<string, StockRow[]>();
+  for (const s of [...stocks].sort((a, b) => a.symbol.localeCompare(b.symbol))) {
+    const ch = (s.symbol[0] || '#').toUpperCase();
+    const key = ch >= 'A' && ch <= 'Z' ? ch : '#';
+    const arr = byLetter.get(key) ?? [];
+    arr.push(s);
+    byLetter.set(key, arr);
+  }
+  const letters = [...byLetter.keys()].sort();
+
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListSchema) }} />
@@ -165,7 +180,10 @@ export default async function StocksHubPage() {
             ))}
           </div>
 
-          {/* Stocks table — server-rendered, sortable by market cap */}
+          {/* Top 200 Stocks table — server-rendered, sorted by market cap */}
+          <h2 className="text-xl font-semibold text-slate-900 dark:text-white mb-3">
+            Top {topStocks.length} US Stocks by Market Cap
+          </h2>
           <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
             <table className="w-full text-sm">
               <thead>
@@ -178,24 +196,22 @@ export default async function StocksHubPage() {
                   <th className="py-3 px-2.5 sm:px-4 text-right font-semibold text-slate-700 dark:text-slate-300">Mkt Cap</th>
                   <th className="py-3 px-2 sm:px-4 text-center font-semibold text-slate-700 dark:text-slate-300">Health</th>
                   <th className="py-3 px-2 sm:px-4 text-center font-semibold text-slate-700 dark:text-slate-300">Val</th>
-                  <th className="py-3 px-4 text-center font-semibold text-slate-700 dark:text-slate-300 hidden lg:table-cell">Links</th>
                 </tr>
               </thead>
               <tbody>
-                {stocks.map((s, i) => (
+                {topStocks.map((s, i) => (
                   <tr
                     key={s.symbol}
                     className="border-b border-slate-100 dark:border-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-800/30"
                   >
                     <td className="py-2 px-2.5 sm:px-4 text-slate-400 tabular-nums hidden sm:table-cell">{i + 1}</td>
                     <td className="py-2 px-2.5 sm:px-4">
-                      <Link
+                      <a
                         href={`/analysis/${s.symbol}`}
-                        prefetch={false}
                         className="font-semibold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400"
                       >
                         {s.symbol}
-                      </Link>
+                      </a>
                       <div className="sm:hidden text-[11px] text-slate-400 truncate max-w-[115px]">{s.name}</div>
                     </td>
                     <td className="py-2 px-4 text-slate-700 dark:text-slate-300 max-w-xs truncate hidden sm:table-cell">
@@ -203,9 +219,9 @@ export default async function StocksHubPage() {
                     </td>
                     <td className="py-2 px-4 text-slate-600 dark:text-slate-400 text-xs hidden md:table-cell">
                       {s.sector ? (
-                        <Link href={`/sectors/${encodeURIComponent(s.sector)}`} prefetch={false} className="hover:underline">
+                        <a href={`/sectors/${encodeURIComponent(s.sector)}`} className="hover:underline">
                           {s.sector}
-                        </Link>
+                        </a>
                       ) : '—'}
                     </td>
                     <td className="py-2 px-2.5 sm:px-4 text-right tabular-nums text-slate-700 dark:text-slate-300">
@@ -220,28 +236,50 @@ export default async function StocksHubPage() {
                     <td className={`py-2 px-2 sm:px-4 text-center tabular-nums font-semibold ${scoreColor(s.valuationScore)}`}>
                       {s.valuationScore != null ? `${s.valuationScore.toFixed(0)}` : '—'}
                     </td>
-                    <td className="py-2 px-4 text-center text-xs whitespace-nowrap hidden lg:table-cell">
-                      <Link
-                        href={`/analysis/${s.symbol}`}
-                        prefetch={false}
-                        className="text-blue-600 dark:text-blue-400 hover:underline"
-                      >
-                        Analysis
-                      </Link>
-                      {' · '}
-                      <Link
-                        href={`/premarket/${s.symbol}`}
-                        prefetch={false}
-                        className="text-blue-600 dark:text-blue-400 hover:underline"
-                      >
-                        Premarket
-                      </Link>
-                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+
+          {/* Complete A–Z Directory — lightweight native links for full crawl coverage */}
+          <section aria-label="Complete A-Z Stock Directory" className="mt-10">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-white">
+                Complete A–Z Stock Directory ({stocks.length} Tickers)
+              </h2>
+              <div className="flex flex-wrap gap-1.5 text-xs">
+                {letters.map((l) => (
+                  <a
+                    key={l}
+                    href={`#letter-${l}`}
+                    className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600"
+                  >
+                    {l}
+                  </a>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-4">
+              {letters.map((l) => (
+                <div key={l} id={`letter-${l}`} className="border-t border-slate-100 dark:border-slate-800 pt-3">
+                  <h3 className="text-sm font-bold text-slate-500 dark:text-slate-400 mb-2">{l}</h3>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                    {(byLetter.get(l) ?? []).map((s) => (
+                      <a
+                        key={s.symbol}
+                        href={`/analysis/${s.symbol}`}
+                        title={s.name}
+                        className="text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:underline font-medium"
+                      >
+                        {s.symbol}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
 
           {/* Summary stats */}
           <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-4">

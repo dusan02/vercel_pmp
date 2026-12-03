@@ -3,7 +3,7 @@ import { PortfolioStandalone } from '@/components/home/StandaloneTools';
 import { StandaloneHeader } from '@/components/StandaloneHeader';
 
 export const metadata: Metadata = {
-  title: 'Portfolio | PreMarketPrice',
+  title: 'Portfolio',
   description: 'Your stock portfolio — personal holdings saved in your browser.',
   robots: { index: false, follow: true },
 };

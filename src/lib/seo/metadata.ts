@@ -106,13 +106,11 @@ export function generateCompanyMetadata({
               : `${ticker} Stock Analysis`;
   const fullTitle = `${title} | ${siteName}`;
 
-  // Keyword-rich description matching search intent
+  // Keyword-rich description targeting <=155 chars for clean SERP snippets
   const descParts = [
-    `${short} (${ticker}) stock price${priceText ? `: ${priceText}` : ''}${changeText ? ` ${changeText}` : ''}.`,
+    `${short} (${ticker}) stock${priceText ? ` ${priceText}` : ''}${changeText ? ` (${changeText})` : ''}.`,
     marketCapText ? `${marketCapText}.` : '',
-    sector ? `Sector: ${sector}.` : '',
-    'Real-time pre-market price, earnings calendar, financial health score, valuation metrics (P/E, P/S, Altman Z-Score),',
-    'and analyst estimates. Free stock analysis for NYSE & NASDAQ.',
+    'Live pre-market price, valuation (P/E, P/S), financial health score & earnings.',
   ].filter(Boolean);
   const description = descParts.join(' ').replace(/\s+/g, ' ').trim();
 

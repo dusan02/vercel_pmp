@@ -181,7 +181,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const companyName = data?.name || getCompanyName(tickerUpper);
   const short = shortName(companyName);
   const moves = await getRecentMoves(tickerUpper);
-  const hasEnoughData = moves.length >= MIN_MOVES_FOR_INDEX;
 
   const pct = data.lastChangePct;
   const pctStr = pct != null ? ` (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}% today)` : '';
@@ -213,13 +212,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   // Canonicalize to /analysis/[ticker] to eliminate keyword cannibalization in Google
   // (both pages cover premarket moves and fundamentals; consolidating onto /analysis
-  // prevents splitting ranking signals and lifts both to top 5).
+  // prevents splitting ranking signals). Avoid combining noindex with cross-page
+  // canonical — Google recommends using canonical alone so signals transfer cleanly.
   return {
     ...metadata,
     alternates: {
       canonical: `${baseUrl}/analysis/${tickerUpper}`,
     },
-    ...(!hasEnoughData ? { robots: { index: false, follow: true } } : {}),
   };
 }
 

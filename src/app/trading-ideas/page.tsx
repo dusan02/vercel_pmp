@@ -7,9 +7,9 @@ import { TradingIdeasBoard } from '@/components/tradingIdeas/TradingIdeasBoard';
 export const revalidate = 60;
 
 export const metadata: Metadata = generatePageMetadata({
-  title: 'Trading Ideas (Long / Dip-Buying Engine) — RSI Gaussian & 3-Tranche Pyramid',
+  title: 'Trading Ideas — Dip-Buying & RSI Signals',
   description:
-    'Contrarian dip-buying system for stocks, index ETFs and leveraged ETFs (SOXX/SOXL, QQQ/TQQQ, MSFT/MSFL, MELI/KMLI, NFLX/NFLU). Daily & Weekly Wilder RSI (14), Gaussian tail probability, Premarket Anti-FOMO Semafor and 28:28:44 weighted tranche calculator.',
+    'Contrarian dip-buying engine for stocks and leveraged ETFs (SOXL, TQQQ). Daily & weekly RSI (14), Gaussian tail probability, and 3-tranche sizing.',
   path: '/trading-ideas',
   keywords: [
     'trading ideas',

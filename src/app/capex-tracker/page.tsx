@@ -10,9 +10,9 @@ import { StandaloneHeader } from '@/components/StandaloneHeader';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = generatePageMetadata({
-    title: 'Capex Tracker — Companies Spending the Most on Capital Expenditures',
+    title: 'Capex Tracker — Top US Capex Spenders',
     description:
-        'Which US companies spend the most on capex? Track capital expenditures, capex/revenue intensity, year-over-year changes and free cash flow after capex for the biggest infrastructure spenders.',
+        'Track US companies spending the most on capital expenditures (capex), capex-to-revenue intensity, YoY growth, and free cash flow after capex.',
     path: '/capex-tracker',
     keywords: [
         'capex tracker',

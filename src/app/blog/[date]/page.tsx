@@ -67,20 +67,20 @@ function safeJson<T>(raw: string | null | undefined, fallback: T): T {
 export async function generateMetadata({ params }: { params: Promise<{ date: string }> }): Promise<Metadata> {
   const { date } = await params;
   const snapshot = await prisma.dailyBlogSnapshot.findUnique({ where: { date } });
-  if (!snapshot) return { title: 'Report Not Found | PreMarketPrice' };
+  if (!snapshot) return { title: 'Report Not Found' };
 
   const overview: Overview = safeJson<Overview>(snapshot.overviewJson, {});
   const isWeekly = isWeeklyDate(date);
 
   if (isWeekly) {
-    const title = overview.title || `Earnings This Week — ${date} | PreMarketPrice`;
+    const title = overview.title || `Earnings This Week — ${date}`;
     const description = overview.summary || `Weekly earnings report for ${formatDateLong(date)}.`;
     return {
       title,
       description,
       alternates: { canonical: `https://premarketprice.com/blog/${date}` },
       openGraph: {
-        title,
+        title: `${title} | PreMarketPrice`,
         description,
         url: `https://premarketprice.com/blog/${date}`,
         type: 'article',
@@ -92,7 +92,7 @@ export async function generateMetadata({ params }: { params: Promise<{ date: str
   const gainers: TickerSnapshot[] = safeJson<TickerSnapshot[]>(snapshot.gainersJson, []);
   const top3 = gainers.slice(0, 3).map(g => `${g.ticker} ${g.percentChange > 0 ? '+' : ''}${(g.percentChange ?? 0).toFixed(1)}%`).join(', ');
 
-  const title = `Premarket Report ${formatDateLong(date)} | PreMarketPrice`;
+  const title = `Premarket Report ${formatDateLong(date)}`;
   const description = `${overview.sentiment ?? 'Mixed'} market: ${overview.gainers ?? 0} gainers, ${overview.losers ?? 0} losers. Top movers: ${top3}. Total market cap change: ${(overview.totalMcapChange ?? 0) >= 0 ? '+' : ''}$${(overview.totalMcapChange ?? 0).toFixed(0)}B.`;
 
   return {
@@ -100,7 +100,7 @@ export async function generateMetadata({ params }: { params: Promise<{ date: str
     description,
     alternates: { canonical: `https://premarketprice.com/blog/${date}` },
     openGraph: {
-      title,
+      title: `${title} | PreMarketPrice`,
       description,
       url: `https://premarketprice.com/blog/${date}`,
       type: 'article',
