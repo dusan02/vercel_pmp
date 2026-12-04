@@ -38,6 +38,7 @@ import {
   MA50,
   MA200,
   FAIR_COLOR,
+  PE_FAIR,
   PE_LINE,
   VOL_SPIKE,
   BB_COLOR,
@@ -360,6 +361,7 @@ export const PriceReadoutStrip = React.forwardRef<
     bmLabel: string;
     inds: Set<IndKey>;
     medianPe: number | null;
+    onOpenPe?: (() => void) | undefined;
   }
 >(function PriceReadoutStrip({
   data,
@@ -369,6 +371,7 @@ export const PriceReadoutStrip = React.forwardRef<
   bmLabel,
   inds,
   medianPe,
+  onOpenPe,
 }, ref) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
@@ -384,58 +387,187 @@ export const PriceReadoutStrip = React.forwardRef<
     [],
   );
 
-  const point = (hoverIdx != null ? data?.[hoverIdx] : undefined) ?? hd;
+  const isHovering = hoverIdx != null && data?.[hoverIdx] != null;
+  const point = (isHovering ? data?.[hoverIdx!] : undefined) ?? hd;
   if (!point) return null;
   const up = point.c >= point.o;
   const chg = point.o > 0 ? ((point.c - point.o) / point.o) * 100 : 0;
 
   return (
-    <div className="mb-0.5 flex items-baseline gap-x-2.5 overflow-x-auto whitespace-nowrap text-[11px] tabular-nums text-gray-500 dark:text-gray-400 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <span className="font-medium">{new Date(point.date).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+    <div className="mb-1 flex items-center gap-x-2 overflow-x-auto whitespace-nowrap text-[11px] tabular-nums text-gray-500 dark:text-gray-400 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <span
+        className={`font-medium transition-colors ${
+          isHovering
+            ? 'px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100'
+            : 'text-gray-600 dark:text-gray-300'
+        }`}
+      >
+        {new Date(point.date).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
+      </span>
       {bmActive ? (
-        <>
-          <span className="font-semibold" style={{ color: (point.chgPct ?? 0) >= 0 ? UP : DOWN }}>{ticker} {(point.chgPct ?? 0) >= 0 ? '+' : ''}{(point.chgPct ?? 0).toFixed(1)}%</span>
-          <span className="font-semibold" style={{ color: '#0ea5e9' }}>{bmLabel} {(point.bmPct ?? 0) >= 0 ? '+' : ''}{(point.bmPct ?? 0).toFixed(1)}%</span>
+        <span className="flex items-center gap-x-2.5 border-l border-gray-200 dark:border-gray-700 pl-2">
+          <span className="inline-flex items-center gap-1 font-semibold" style={{ color: (point.chgPct ?? 0) >= 0 ? UP : DOWN }}>
+            <span className="w-2.5 border-t-2" style={{ borderColor: (point.chgPct ?? 0) >= 0 ? UP : DOWN }} />
+            {ticker} {(point.chgPct ?? 0) >= 0 ? '+' : ''}{(point.chgPct ?? 0).toFixed(1)}%
+          </span>
+          <span className="inline-flex items-center gap-1 font-semibold" style={{ color: '#0ea5e9' }}>
+            <span className="w-2.5 border-t-2" style={{ borderColor: '#0ea5e9' }} />
+            {bmLabel} {(point.bmPct ?? 0) >= 0 ? '+' : ''}{(point.bmPct ?? 0).toFixed(1)}%
+          </span>
           {point.chgPct != null && point.bmPct != null && (
-            <span>Δ {(point.chgPct - point.bmPct) >= 0 ? '+' : ''}{(point.chgPct - point.bmPct).toFixed(1)}pp</span>
-          )}
-        </>
-      ) : (
-        <>
-          <span>O ${point.o.toFixed(2)}</span>
-          <span>H ${point.h.toFixed(2)}</span>
-          <span>L ${point.l.toFixed(2)}</span>
-          <span>C <b className="font-semibold" style={{ color: up ? UP : DOWN }}>${point.c.toFixed(2)} ({chg >= 0 ? '+' : ''}{chg.toFixed(2)}%)</b></span>
-          <span>Vol {fmtVol(point.v)}{point.volSpike ? ' ⚡' : ''}</span>
-          {inds.has('ma20') && point.sma20 != null && <span style={{ color: MA20 }}>MA20 ${point.sma20.toFixed(2)}</span>}
-          {inds.has('ma50') && point.sma50 != null && <span style={{ color: MA50 }}>MA50 ${point.sma50.toFixed(2)}</span>}
-          {inds.has('ma200') && point.sma200 != null && <span style={{ color: MA200 }}>MA200 ${point.sma200.toFixed(2)}</span>}
-          {inds.has('bb') && point.bbLo != null && point.bbUp != null && <span style={{ color: BB_COLOR }}>BB ${point.bbLo.toFixed(0)}–${point.bbUp.toFixed(0)}</span>}
-          {point.pe != null && point.pe > 0 && (
-            <span>P/E {point.pe.toFixed(1)}×{medianPe != null && medianPe !== 0 && (
-              <span style={{ color: point.pe >= medianPe ? DOWN : UP }}> ({((point.pe - medianPe) / medianPe) * 100 >= 0 ? '+' : ''}{(((point.pe - medianPe) / medianPe) * 100).toFixed(0)}% vs med)</span>
-            )}</span>
-          )}
-          {inds.has('fair') && point.fv != null && (
-            <span style={{ color: FAIR_COLOR }}>
-              Fair {formatFairDollar(point.fv)}
-              {point.fvBear != null && point.fvBull != null && ` (${formatFairDollar(point.fvBear)}–${formatFairDollar(point.fvBull)})`}
-              {(() => {
-                const uv = ((point.fv - point.c) / point.fv) * 100;
-                return (
-                  <span style={{ color: uv >= 0 ? UP : DOWN }}>
-                    {' '}({Math.abs(uv) < 1 ? 'fair' : uv > 0 ? `${uv.toFixed(0)}% under` : `${Math.abs(uv).toFixed(0)}% over`})
-                  </span>
-                );
-              })()}
+            <span className="text-gray-600 dark:text-gray-300 font-medium">
+              Δ {(point.chgPct - point.bmPct) >= 0 ? '+' : ''}{(point.chgPct - point.bmPct).toFixed(1)}pp
             </span>
           )}
-          {inds.has('fair') && point.fvChanged && <span style={{ color: FAIR_COLOR }}>↑ earnings update</span>}
+        </span>
+      ) : (
+        <>
+          <span className="flex items-center gap-x-2 border-l border-gray-200 dark:border-gray-700 pl-2">
+            <span><span className="text-gray-400 dark:text-gray-500 mr-0.5">O</span><span className="text-gray-800 dark:text-gray-200 font-medium">${point.o.toFixed(2)}</span></span>
+            <span><span className="text-gray-400 dark:text-gray-500 mr-0.5">H</span><span className="text-gray-800 dark:text-gray-200 font-medium">${point.h.toFixed(2)}</span></span>
+            <span><span className="text-gray-400 dark:text-gray-500 mr-0.5">L</span><span className="text-gray-800 dark:text-gray-200 font-medium">${point.l.toFixed(2)}</span></span>
+            <span>
+              <span className="text-gray-400 dark:text-gray-500 mr-0.5">C</span>
+              <b className="font-semibold" style={{ color: up ? UP : DOWN }}>${point.c.toFixed(2)} ({chg >= 0 ? '+' : ''}{chg.toFixed(2)}%)</b>
+            </span>
+          </span>
+          <span className="border-l border-gray-200 dark:border-gray-700 pl-2">
+            <span className="text-gray-400 dark:text-gray-500 mr-0.5">Vol</span>
+            <span className="text-gray-700 dark:text-gray-300 font-medium">{fmtVol(point.v)}</span>
+            {point.volSpike ? ' ⚡' : ''}
+          </span>
+          {point.pe != null && point.pe > 0 && (
+            onOpenPe ? (
+              <button
+                type="button"
+                onClick={onOpenPe}
+                title="Switch to P/E history chart"
+                className="border-l border-gray-200 dark:border-gray-700 pl-2 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+              >
+                <span className="text-gray-400 dark:text-gray-500 mr-0.5">P/E</span>
+                <span className="text-gray-800 dark:text-gray-200 font-medium">{point.pe.toFixed(1)}×</span>
+                {medianPe != null && medianPe !== 0 && (
+                  <span style={{ color: point.pe >= medianPe ? DOWN : UP }}>
+                    {' '}({((point.pe - medianPe) / medianPe) * 100 >= 0 ? '+' : ''}{(((point.pe - medianPe) / medianPe) * 100).toFixed(0)}% vs med)
+                  </span>
+                )}
+              </button>
+            ) : (
+              <span className="border-l border-gray-200 dark:border-gray-700 pl-2">
+                <span className="text-gray-400 dark:text-gray-500 mr-0.5">P/E</span>
+                <span className="text-gray-800 dark:text-gray-200 font-medium">{point.pe.toFixed(1)}×</span>
+                {medianPe != null && medianPe !== 0 && (
+                  <span style={{ color: point.pe >= medianPe ? DOWN : UP }}>
+                    {' '}({((point.pe - medianPe) / medianPe) * 100 >= 0 ? '+' : ''}{(((point.pe - medianPe) / medianPe) * 100).toFixed(0)}% vs med)
+                  </span>
+                )}
+              </span>
+            )
+          )}
+          {(inds.has('ma20') || inds.has('ma50') || inds.has('ma200') || inds.has('bb') || (inds.has('fair') && point.fv != null)) && (
+            <span className="flex items-center gap-x-2 border-l border-gray-200 dark:border-gray-700 pl-2">
+              {inds.has('ma20') && point.sma20 != null && (
+                <span className="inline-flex items-center gap-1 font-medium" style={{ color: MA20 }}>
+                  <span className="w-2 border-t-2" style={{ borderColor: MA20 }} />
+                  MA20 ${point.sma20.toFixed(2)}
+                </span>
+              )}
+              {inds.has('ma50') && point.sma50 != null && (
+                <span className="inline-flex items-center gap-1 font-medium" style={{ color: MA50 }}>
+                  <span className="w-2 border-t-2" style={{ borderColor: MA50 }} />
+                  MA50 ${point.sma50.toFixed(2)}
+                </span>
+              )}
+              {inds.has('ma200') && point.sma200 != null && (
+                <span className="inline-flex items-center gap-1 font-medium" style={{ color: MA200 }}>
+                  <span className="w-2 border-t-2" style={{ borderColor: MA200 }} />
+                  MA200 ${point.sma200.toFixed(2)}
+                </span>
+              )}
+              {inds.has('bb') && point.bbLo != null && point.bbUp != null && (
+                <span className="inline-flex items-center gap-1" style={{ color: BB_COLOR }}>
+                  <span className="w-2 border-t border-dashed" style={{ borderColor: BB_COLOR }} />
+                  BB ${point.bbLo.toFixed(0)}–${point.bbUp.toFixed(0)}
+                </span>
+              )}
+              {inds.has('fair') && point.fv != null && (
+                <span className="inline-flex items-center gap-1 font-medium" style={{ color: FAIR_COLOR }}>
+                  <span className="w-2.5 border-t-2 border-dashed" style={{ borderColor: FAIR_COLOR }} />
+                  Fair {formatFairDollar(point.fv)}
+                  {point.fvBear != null && point.fvBull != null && ` (${formatFairDollar(point.fvBear)}–${formatFairDollar(point.fvBull)})`}
+                  {(() => {
+                    const uv = ((point.fv - point.c) / point.fv) * 100;
+                    return (
+                      <span style={{ color: uv >= 0 ? UP : DOWN }}>
+                        {' '}({Math.abs(uv) < 1 ? 'fair' : uv > 0 ? `${uv.toFixed(0)}% under` : `${Math.abs(uv).toFixed(0)}% over`})
+                      </span>
+                    );
+                  })()}
+                </span>
+              )}
+              {inds.has('fair') && point.fvChanged && <span style={{ color: FAIR_COLOR }}>↑ earnings update</span>}
+            </span>
+          )}
         </>
       )}
     </div>
   );
 });
+
+/** Inline legend strip above the valuation-multiple chart so line, median, IQR band, and consensus dot are self-explanatory. */
+export function ValuationLegendStrip({
+  activeMetric,
+  stats,
+  currentValue,
+  avg1y,
+  fwdPeNow,
+}: {
+  activeMetric: MetricDef;
+  stats: MetricStats;
+  currentValue: number | null;
+  avg1y: number | null;
+  fwdPeNow: number | null;
+}) {
+  const seriesLabel = activeMetric.seriesLabel ?? activeMetric.label;
+  return (
+    <div className="mb-1 flex items-center flex-wrap gap-x-3 gap-y-1 text-[11px] tabular-nums text-gray-500 dark:text-gray-400">
+      <span className="inline-flex items-center gap-1.5">
+        <span className="w-3 border-t-2" style={{ borderColor: PE_LINE }} />
+        <span className="font-semibold text-gray-800 dark:text-gray-200">{seriesLabel}</span>
+        {currentValue != null && (
+          <span className="font-semibold" style={{ color: PE_LINE }}>
+            {fmtMetric(currentValue, activeMetric.unit)}
+          </span>
+        )}
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="w-3 border-t-2 border-dashed" style={{ borderColor: PE_FAIR }} />
+        <span>
+          Median <b className="font-semibold text-gray-700 dark:text-gray-200">{fmtMetric(stats.median, activeMetric.unit)}</b>
+        </span>
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="w-3 h-2.5 rounded-sm inline-block" style={{ backgroundColor: PE_LINE, opacity: 0.16, border: `1px solid ${PE_LINE}44` }} />
+        <span>
+          Typical (25th–75th): {fmtMetric(stats.p25, activeMetric.unit)}–{fmtMetric(stats.p75, activeMetric.unit)}
+        </span>
+      </span>
+      {avg1y != null && (
+        <span className="border-l border-gray-200 dark:border-gray-700 pl-2.5">
+          1Y avg <b className="font-medium text-gray-700 dark:text-gray-200">{fmtMetric(avg1y, activeMetric.unit)}</b>
+        </span>
+      )}
+      {activeMetric.field === 'peFwd' && fwdPeNow != null && (
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: FWD_CONS }} />
+          <span className="font-semibold" style={{ color: FWD_CONS }}>
+            Consensus {fmtMetric(fwdPeNow, '×')}
+          </span>
+        </span>
+      )}
+    </div>
+  );
+}
 
 /** Synchronized RSI(14) and MACD(12,26,9) panes under the price chart. */
 export function PriceOscillatorPanes({
@@ -449,45 +581,82 @@ export function PriceOscillatorPanes({
   showRsi: boolean;
   showMacd: boolean;
 }) {
+  const lastRsi = showRsi ? [...data].reverse().find((d) => d.rsi14 != null)?.rsi14 ?? null : null;
+  const lastMacdPt = showMacd ? [...data].reverse().find((d) => d.macdL != null) ?? null : null;
+
   return (
     <>
       {showRsi && (
-        <ResponsiveContainer width="100%" height={80}>
-          <ComposedChart data={data} syncId="pmp-price" margin={{ top: 2, right: narrow ? 4 : 16, left: narrow ? 0 : 8, bottom: 2 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" vertical={false} />
-            <XAxis dataKey="date" scale="band" hide />
-            <YAxis domain={[0, 100]} orientation="right" ticks={[30, 50, 70]}
-              tick={{ fontSize: CHART_FONT.axis, fill: 'currentColor' }}
-              className="text-gray-500 dark:text-gray-500" tickLine={false} axisLine={false}
-              width={narrow ? 44 : 56} />
-            <Tooltip content={() => null} cursor={{ stroke: 'rgba(148,163,184,0.4)' }} isAnimationActive={false} />
-            <ReferenceLine y={70} stroke={DOWN} strokeDasharray="3 3" strokeOpacity={0.5} />
-            <ReferenceLine y={50} stroke="rgba(148,163,184,0.35)" strokeDasharray="3 3" />
-            <ReferenceLine y={30} stroke={UP} strokeDasharray="3 3" strokeOpacity={0.5} />
-            <Line type="monotone" dataKey="rsi14" name="RSI 14" stroke={RSI_COLOR} strokeWidth={1.5} dot={false} isAnimationActive={false} connectNulls />
-          </ComposedChart>
-        </ResponsiveContainer>
+        <div className="relative mt-1 pt-1 border-t border-gray-100 dark:border-gray-800">
+          <div className="pointer-events-none absolute left-2 top-1.5 z-10 flex items-center gap-2 text-[10px] tabular-nums">
+            <span className="font-semibold text-gray-500 dark:text-gray-400">RSI (14)</span>
+            {lastRsi != null && (
+              <span
+                className="font-semibold"
+                style={{ color: lastRsi >= 70 ? DOWN : lastRsi <= 30 ? UP : RSI_COLOR }}
+              >
+                {lastRsi.toFixed(1)}
+                {lastRsi >= 70 ? ' Overbought' : lastRsi <= 30 ? ' Oversold' : ''}
+              </span>
+            )}
+          </div>
+          <ResponsiveContainer width="100%" height={80}>
+            <ComposedChart data={data} syncId="pmp-price" margin={{ top: 14, right: narrow ? 4 : 16, left: narrow ? 0 : 8, bottom: 2 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" vertical={false} />
+              <XAxis dataKey="date" scale="band" hide />
+              <YAxis domain={[0, 100]} orientation="right" ticks={[30, 50, 70]}
+                tick={{ fontSize: CHART_FONT.axis, fill: 'currentColor' }}
+                className="text-gray-500 dark:text-gray-500" tickLine={false} axisLine={false}
+                width={narrow ? 44 : 56} />
+              <Tooltip content={() => null} cursor={{ stroke: 'rgba(148,163,184,0.4)' }} isAnimationActive={false} />
+              <ReferenceLine y={70} stroke={DOWN} strokeDasharray="3 3" strokeOpacity={0.5} />
+              <ReferenceLine y={50} stroke="rgba(148,163,184,0.35)" strokeDasharray="3 3" />
+              <ReferenceLine y={30} stroke={UP} strokeDasharray="3 3" strokeOpacity={0.5} />
+              <Line type="monotone" dataKey="rsi14" name="RSI 14" stroke={RSI_COLOR} strokeWidth={1.5} dot={false} isAnimationActive={false} connectNulls />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
       )}
       {showMacd && (
-        <ResponsiveContainer width="100%" height={80}>
-          <ComposedChart data={data} syncId="pmp-price" margin={{ top: 2, right: narrow ? 4 : 16, left: narrow ? 0 : 8, bottom: 2 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" vertical={false} />
-            <XAxis dataKey="date" scale="band" hide />
-            <YAxis orientation="right" tickFormatter={(v: number) => v.toFixed(1)}
-              tick={{ fontSize: CHART_FONT.axis, fill: 'currentColor' }}
-              className="text-gray-500 dark:text-gray-500" tickLine={false} axisLine={false}
-              width={narrow ? 44 : 56} />
-            <Tooltip content={() => null} cursor={{ stroke: 'rgba(148,163,184,0.4)' }} isAnimationActive={false} />
-            <ReferenceLine y={0} stroke="rgba(148,163,184,0.4)" />
-            <Bar dataKey="macdH" isAnimationActive={false}>
-              {data.map((d, i) => (
-                <Cell key={i} fill={(d.macdH ?? 0) >= 0 ? UP : DOWN} fillOpacity={0.45} />
-              ))}
-            </Bar>
-            <Line type="monotone" dataKey="macdL" name="MACD" stroke={MACD_COLOR} strokeWidth={1.5} dot={false} isAnimationActive={false} connectNulls />
-            <Line type="monotone" dataKey="macdS" name="Signal" stroke="#f59e0b" strokeWidth={1.2} dot={false} isAnimationActive={false} connectNulls />
-          </ComposedChart>
-        </ResponsiveContainer>
+        <div className="relative mt-1 pt-1 border-t border-gray-100 dark:border-gray-800">
+          <div className="pointer-events-none absolute left-2 top-1.5 z-10 flex items-center gap-2 text-[10px] tabular-nums">
+            <span className="font-semibold text-gray-500 dark:text-gray-400">MACD (12, 26, 9)</span>
+            {lastMacdPt?.macdL != null && (
+              <span className="font-medium" style={{ color: MACD_COLOR }}>
+                {lastMacdPt.macdL.toFixed(2)}
+              </span>
+            )}
+            {lastMacdPt?.macdS != null && (
+              <span className="font-medium" style={{ color: '#f59e0b' }}>
+                Sig {lastMacdPt.macdS.toFixed(2)}
+              </span>
+            )}
+            {lastMacdPt?.macdH != null && (
+              <span className="font-medium" style={{ color: lastMacdPt.macdH >= 0 ? UP : DOWN }}>
+                Hist {lastMacdPt.macdH >= 0 ? '+' : ''}{lastMacdPt.macdH.toFixed(2)}
+              </span>
+            )}
+          </div>
+          <ResponsiveContainer width="100%" height={80}>
+            <ComposedChart data={data} syncId="pmp-price" margin={{ top: 14, right: narrow ? 4 : 16, left: narrow ? 0 : 8, bottom: 2 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" vertical={false} />
+              <XAxis dataKey="date" scale="band" hide />
+              <YAxis orientation="right" tickFormatter={(v: number) => v.toFixed(1)}
+                tick={{ fontSize: CHART_FONT.axis, fill: 'currentColor' }}
+                className="text-gray-500 dark:text-gray-500" tickLine={false} axisLine={false}
+                width={narrow ? 44 : 56} />
+              <Tooltip content={() => null} cursor={{ stroke: 'rgba(148,163,184,0.4)' }} isAnimationActive={false} />
+              <ReferenceLine y={0} stroke="rgba(148,163,184,0.4)" />
+              <Bar dataKey="macdH" isAnimationActive={false}>
+                {data.map((d, i) => (
+                  <Cell key={i} fill={(d.macdH ?? 0) >= 0 ? UP : DOWN} fillOpacity={0.45} />
+                ))}
+              </Bar>
+              <Line type="monotone" dataKey="macdL" name="MACD" stroke={MACD_COLOR} strokeWidth={1.5} dot={false} isAnimationActive={false} connectNulls />
+              <Line type="monotone" dataKey="macdS" name="Signal" stroke="#f59e0b" strokeWidth={1.2} dot={false} isAnimationActive={false} connectNulls />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
       )}
     </>
   );

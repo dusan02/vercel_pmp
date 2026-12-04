@@ -55,6 +55,8 @@ import {
   fmtMetric,
   impliedPerShare,
   formatXTick,
+  niceTicks,
+  formatPriceTick,
   enrichCandles,
 } from './chart/priceChartMath';
 import {
@@ -65,6 +67,7 @@ import {
   ChartNavArrow,
   SimilarChips,
   PriceReadoutStrip,
+  ValuationLegendStrip,
   type PriceReadoutStripHandle,
   PriceOscillatorPanes,
 } from './chart/PriceChartPrimitives';
@@ -90,9 +93,12 @@ interface PriceCandlestickChartProps {
   /** Reports the active benchmark label while compare view is on (null when
    *  off) so the section header can swap its subtitle. */
   onCompareChange?: (label: string | null) => void;
+  /** Reports active chart mode (price vs valuation multiple) so the section
+   *  header subtitle stays accurate. */
+  onModeChange?: (info: { mode: ModeKey; metricLabel: string }) => void;
 }
 
-export function PriceCandlestickChart({ ticker, companyName, nav, similar, currentPrice, currentChangePct, changeLabel = 'day', onCompareChange }: PriceCandlestickChartProps) {
+export function PriceCandlestickChart({ ticker, companyName, nav, similar, currentPrice, currentChangePct, changeLabel = 'day', onCompareChange, onModeChange }: PriceCandlestickChartProps) {
   const { mode: navMode, result: navRes } = useTickerNavMode(nav);
   const [allCandles, setAllCandles] = useState<Candle[] | null>(null);
   const [valStats, setValStats] = useState<Partial<Record<MetricField, MetricStats>>>({});
@@ -328,6 +334,10 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
   useEffect(() => {
     onCompareChange?.(bmActive ? bmLabel : null);
   }, [bmActive, bmLabel, onCompareChange]);
+
+  useEffect(() => {
+    onModeChange?.({ mode, metricLabel: activeMetric.label });
+  }, [mode, activeMetric.label, onModeChange]);
 
   const bmByWeek = useMemo(() => {
     const m = new Map<number, number>();
@@ -573,8 +583,8 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
     };
   }, [data, inds, currentPrice, fairMeta]);
 
-  const { yDomain, volFrac } = useMemo(() => {
-    if (!data.length) return { yDomain: [0, 1] as [number, number], volFrac: 0.16 };
+  const { yDomain, yTicks, volFrac } = useMemo(() => {
+    if (!data.length) return { yDomain: [0, 1] as [number, number], yTicks: [] as number[], volFrac: 0.16 };
     if (bmActive) {
       let mn = Infinity, mx = -Infinity;
       for (const d of data) {
@@ -582,10 +592,12 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
           if (v != null && Number.isFinite(v)) { if (v < mn) mn = v; if (v > mx) mx = v; }
         }
       }
-      if (!Number.isFinite(mn)) return { yDomain: [0, 1] as [number, number], volFrac: 0 };
+      if (!Number.isFinite(mn)) return { yDomain: [0, 1] as [number, number], yTicks: [] as number[], volFrac: 0 };
       const pad = (mx - mn) * 0.08 || 2;
+      const dom: [number, number] = [Math.floor((mn - pad) / 5) * 5, Math.ceil((mx + pad) / 5) * 5];
       return {
-        yDomain: [Math.floor((mn - pad) / 5) * 5, Math.ceil((mx + pad) / 5) * 5] as [number, number],
+        yDomain: dom,
+        yTicks: niceTicks(dom[0], dom[1], 5),
         volFrac: 0,
       };
     }
@@ -607,13 +619,23 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
       if (hiLo52.lo < min) min = hiLo52.lo;
       if (hiLo52.hi > max) max = hiLo52.hi;
     }
-    const pad = (max - min) * 0.06 || 1;
-    const hi = Math.ceil((max + pad) / 10) * 10;
-    const lo = Math.floor((min - pad) / 10) * 10;
+    const span = max - min || 1;
+    const pad = span * 0.06;
+    const hi = max + pad;
+    const lo = Math.max(0, min - pad);
     const domMin = Math.max(0, (lo - 0.16 * hi) / 0.84);
     const volFrac = Math.max(0, Math.min(0.4, (lo - domMin) / (hi - domMin)));
-    return { yDomain: [domMin, hi] as [number, number], volFrac };
+    return {
+      yDomain: [domMin, hi] as [number, number],
+      yTicks: niceTicks(lo, hi, 5),
+      volFrac,
+    };
   }, [data, inds, hiLo52, bmActive]);
+
+  const peYTicks = useMemo(
+    () => niceTicks(peDomain[0], peDomain[1], 5),
+    [peDomain],
+  );
 
   const bmDelta = useMemo(() => {
     if (!bmActive || !data.length) return null;
@@ -640,6 +662,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
     const out: { label: string; pct: number; color: string }[] = [];
     if (inds.has('ma20') && last.sma20) out.push({ label: '20W', pct: ((px - last.sma20) / last.sma20) * 100, color: MA20 });
     if (inds.has('ma50') && last.sma50) out.push({ label: '50W', pct: ((px - last.sma50) / last.sma50) * 100, color: MA50 });
+    if (inds.has('ma200') && last.sma200) out.push({ label: '200D', pct: ((px - last.sma200) / last.sma200) * 100, color: MA200 });
     return out.length ? out : null;
   }, [data, inds, currentPrice]);
 
@@ -772,6 +795,13 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
       <div className={`pmp-chart-swap relative${fading ? ' pmp-fading' : ''}`}>
       {mode === 'pe' && metricStats ? (
         <>
+        <ValuationLegendStrip
+          activeMetric={activeMetric}
+          stats={metricStats}
+          currentValue={peHeadline?.peLive ?? null}
+          avg1y={peHeadline?.avg1y ?? null}
+          fwdPeNow={fwdPeNow}
+        />
         <ResponsiveContainer width="100%" height={narrow ? 400 : 470}>
           <ComposedChart key={`pe-${ticker}-${metric}-${peEpoch}`} data={metricSeries} margin={{ top: 8, right: narrow ? 4 : 16, left: narrow ? 0 : 8, bottom: 4 }}>
             <defs>
@@ -793,6 +823,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
             />
             <YAxis
               domain={peDomain}
+              {...(peYTicks.length > 0 ? { ticks: peYTicks } : {})}
               orientation="right"
               tickFormatter={(v: number) => fmtMetric(v, activeMetric.unit, 0)}
               tick={{ fontSize: CHART_FONT.axis, fill: 'currentColor' }}
@@ -902,6 +933,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
         bmLabel={bmLabel}
         inds={inds}
         medianPe={peStats?.median ?? null}
+        onOpenPe={Object.keys(valStats).length > 0 ? () => animatedSet(() => { setMode('pe'); gaEvent('chart_mode', { mode: 'valuation', ticker }); }) : undefined}
       />
       <div className="flex flex-col sm:flex-row items-stretch gap-1.5">
         {!bmActive && (
@@ -931,21 +963,57 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
           />
           <YAxis
             domain={yDomain}
+            {...(yTicks.length > 0 ? { ticks: yTicks } : {})}
             orientation="right"
             tickFormatter={bmActive
               ? (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(0)}%`
-              : (v: number) => `$${v.toFixed(0)}`}
+              : formatPriceTick}
             tick={{ fontSize: CHART_FONT.axis, fill: 'currentColor' }}
             className="text-gray-500 dark:text-gray-500"
             tickLine={false}
             axisLine={false}
-            width={narrow ? 44 : 56}
+            width={narrow ? 48 : 58}
           />
           <Tooltip
             content={() => null}
-            cursor={{ fill: 'rgba(148,163,184,0.12)' }}
+            cursor={{ fill: 'rgba(148,163,184,0.08)', stroke: 'rgba(100,116,139,0.35)', strokeDasharray: '3 3' }}
             isAnimationActive={false}
           />
+          {bmActive && (
+            <ReferenceLine y={0} stroke="rgba(148,163,184,0.45)" strokeDasharray="3 3" />
+          )}
+          {!bmActive && stats && (
+            <ReferenceLine
+              y={stats.headline}
+              stroke={stats.up ? UP : DOWN}
+              strokeDasharray="2 3"
+              strokeOpacity={0.5}
+              label={(props: { viewBox?: { x?: number; y?: number; width?: number } }) => {
+                const vb = props.viewBox;
+                if (!vb || typeof vb.x !== 'number' || typeof vb.y !== 'number' || typeof vb.width !== 'number') return null;
+                const text = `$${stats.headline.toFixed(2)}`;
+                const pillW = Math.max(46, text.length * 6.2 + 10);
+                const px = vb.x + vb.width - pillW - 4;
+                const py = Math.max(2, vb.y - 9);
+                const color = stats.up ? UP : DOWN;
+                return (
+                  <g style={{ pointerEvents: 'none' }}>
+                    <rect x={px} y={py} width={pillW} height={18} rx={4} fill={color} fillOpacity={0.92} />
+                    <text
+                      x={px + pillW / 2}
+                      y={py + 12.5}
+                      textAnchor="middle"
+                      fontSize={10}
+                      fontWeight={700}
+                      fill="#ffffff"
+                    >
+                      {text}
+                    </text>
+                  </g>
+                );
+              }}
+            />
+          )}
           {!bmActive && inds.has('fair') && <FairValueZoneLayer data={data} />}
           {!bmActive && (
           <Bar

@@ -22,6 +22,8 @@ jest.mock('recharts', () => {
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { PriceCandlestickChart } = require('@/components/company/PriceCandlestickChart');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { niceTicks, formatPriceTick } = require('@/components/company/chart/priceChartMath');
 
 // ~5.7Y of deterministic weekly candles with a declining P/E multiple.
 function fixtureCandles() {
@@ -91,8 +93,7 @@ async function clickButton(container: HTMLElement, label: string) {
 }
 
 async function enterValuationMode(container: HTMLElement) {
-  await clickButton(container, 'Tools');
-  await clickButton(container, 'Valuation Multiples (P/E)');
+  await clickButton(container, 'P/E');
 }
 
 describe('PriceCandlestickChart P/E mode (financecharts-style)', () => {
@@ -242,9 +243,9 @@ describe('PriceCandlestickChart P/E mode (financecharts-style)', () => {
     expect(container.innerHTML).toMatch(/FCF yield [\d.]+% = TTM FCF ÷ market cap/);
   });
 
-  it('offers SPY/QQQ/sector-ETF in the Tools compare section; select fetches benchmark weekly series', async () => {
+  it('offers SPY/QQQ/sector-ETF in the Compare dropdown; select fetches benchmark weekly series', async () => {
     const { container } = await renderChart();
-    await clickButton(container, 'Tools'); // open consolidated Tools menu
+    await clickButton(container, 'Compare');
     const labels = [...container.querySelectorAll('button')].map((b) => b.textContent?.trim());
     expect(labels).toEqual(expect.arrayContaining(['SPY', 'QQQ', 'XLF']));
 
@@ -258,14 +259,29 @@ describe('PriceCandlestickChart P/E mode (financecharts-style)', () => {
     expect(container.textContent).toMatch(/[+-][\d.]+pp/);
   });
 
-  it('back-to-price exit button appears in valuation mode and returns cleanly', async () => {
+  it('Price segmented button returns cleanly from valuation mode', async () => {
     const { container } = await renderChart();
     await enterValuationMode(container);
-    await clickButton(container, '← Price');
+    await clickButton(container, 'Price');
     const ovBtn = [...container.querySelectorAll('button')].find((b) =>
       b.textContent?.includes('Overlays'),
     );
     expect(ovBtn).toBeTruthy();
+  });
+
+  it('shows inline valuation legend (Median, Typical 25th–75th, 1Y avg) in P/E mode', async () => {
+    const { container } = await renderChart();
+    await enterValuationMode(container);
+    expect(container.textContent).toContain('Typical (25th–75th)');
+    expect(container.textContent).toContain('21.0×–33.0×');
+    expect(container.textContent).toContain('1Y avg');
+  });
+
+  it('generates clean round Y-axis ticks via niceTicks and formatPriceTick', () => {
+    expect(niceTicks(250, 710, 5)).toEqual([300, 400, 500, 600, 700]);
+    expect(formatPriceTick(600)).toBe('$600');
+    expect(formatPriceTick(1200)).toBe('$1,200');
+    expect(formatPriceTick(4.5)).toBe('$4.50');
   });
 
   it('clicking the active benchmark chip exits compare and reports it', async () => {
@@ -281,7 +297,7 @@ describe('PriceCandlestickChart P/E mode (financecharts-style)', () => {
     });
     onCompareChange.mockClear();
 
-    await clickButton(container, 'Tools');
+    await clickButton(container, 'Compare');
     await clickButton(container, 'SPY');
     await act(async () => { await Promise.resolve(); });
     expect(onCompareChange).toHaveBeenLastCalledWith('SPY');

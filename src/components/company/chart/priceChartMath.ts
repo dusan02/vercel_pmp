@@ -253,6 +253,34 @@ export function fmtVol(v: number) {
 }
 
 /**
+ * Generate clean 1-2-5 round tick values within [min, max] so Y-axes never
+ * display awkward numbers like $162 / $312 / $462.
+ */
+export function niceTicks(min: number, max: number, targetCount = 5): number[] {
+  if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return [];
+  const rawStep = (max - min) / Math.max(2, targetCount - 1);
+  const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const norm = rawStep / mag;
+  const niceNorm = norm <= 1.5 ? 1 : norm <= 3 ? 2 : norm <= 7 ? 5 : 10;
+  const step = niceNorm * mag;
+  const start = Math.ceil((min - step * 1e-6) / step) * step;
+  const out: number[] = [];
+  for (let v = start; v <= max + step * 1e-6 && out.length < 12; v += step) {
+    // Avoid floating-point dust like 0.30000000000000004
+    out.push(Number(v.toPrecision(10)));
+  }
+  return out;
+}
+
+/** Format Y-axis price ticks cleanly ($4.50 for low-priced stocks, $200 / $1,200 otherwise). */
+export function formatPriceTick(v: number): string {
+  if (!Number.isFinite(v)) return '';
+  if (Math.abs(v) < 10 && Math.abs(v % 1) > 1e-6) return `$${v.toFixed(2)}`;
+  if (Math.abs(v) >= 1000) return `$${Math.round(v).toLocaleString('en-US')}`;
+  return `$${Math.round(v)}`;
+}
+
+/**
  * Enrich raw weekly candles with technical indicators (SMA20/50/200, Bollinger,
  * RSI14, MACD), volume-spike flags, implied EPS, and fair-value step markers.
  */
