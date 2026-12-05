@@ -137,7 +137,7 @@ export function AnalysisHero({
   return (
     <div className="min-w-0 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 px-4 py-3 sm:px-5 sm:py-3.5">
       {/* Tier 1: Identity + Inline Quote (left) | Action CTAs (right) */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-x-4 gap-y-2.5">
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <img
             src={`/api/logo/${encodeURIComponent(ticker)}?s=64&prefer=icon`}
