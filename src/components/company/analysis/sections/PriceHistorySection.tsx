@@ -34,7 +34,7 @@ export function PriceHistorySection({ ticker, companyName, nav, similar, current
                     as="h2"
                     compact={embedded}
                 >
-                    <PriceCandlestickChart ticker={ticker} companyName={companyName ?? null} nav={nav ?? null} similar={similar ?? null} currentPrice={currentPrice ?? null} currentChangePct={currentChangePct ?? null} changeLabel={changeLabel ?? 'day'} onCompareChange={setCmpLabel} onModeChange={setModeInfo} />
+                    <PriceCandlestickChart ticker={ticker} companyName={companyName ?? null} nav={nav ?? null} similar={similar ?? null} currentPrice={currentPrice ?? null} currentChangePct={currentChangePct ?? null} changeLabel={changeLabel ?? 'day'} onCompareChange={setCmpLabel} onModeChange={setModeInfo} compactHeader={embedded} />
                 </ChartSection>
             </ChartErrorBoundary>
         </div>

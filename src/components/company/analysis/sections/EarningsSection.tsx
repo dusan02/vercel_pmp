@@ -62,7 +62,7 @@ export function EarningsSection({ upcoming, recent, embedded = false }: Earnings
   };
 
   return (
-    <div className={`${embedded ? '' : 'mb-6 '}bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-4 sm:p-6`}>
+    <div className={`${embedded ? '' : 'mb-6 '}bg-white dark:bg-gray-900 rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-200/80 dark:border-gray-800 p-4 sm:p-5`}>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Earnings</h2>
         <Link href="/earnings" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">

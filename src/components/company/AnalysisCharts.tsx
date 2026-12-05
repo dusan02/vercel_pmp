@@ -84,7 +84,16 @@ function DeferredChartSlot({
     );
 }
 
+type ChartTab = 'income-cf' | 'balance-shares' | 'valuation';
+
+const CHART_TABS: { id: ChartTab; label: string; count: number }[] = [
+    { id: 'income-cf', label: 'Income & Cash Flow', count: 4 },
+    { id: 'balance-shares', label: 'Balance Sheet & Shares', count: 3 },
+    { id: 'valuation', label: 'Valuation & Scenarios', count: 4 },
+];
+
 export function AnalysisCharts({ ticker, data, flowPeriods }: AnalysisChartsProps) {
+    const [tab, setTab] = useState<ChartTab>('income-cf');
     const hasStatements = !!(data.statements && data.statements.length > 0);
     const hasFlows = !!(flowPeriods && (flowPeriods.annual || flowPeriods.quarterly));
     const hasValuationHistory = !!(data.valuationHistory?.length || data.valuationHistoryPE?.length || data.valuationHistoryPS?.length);
@@ -96,7 +105,54 @@ export function AnalysisCharts({ ticker, data, flowPeriods }: AnalysisChartsProp
     );
 
     return (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+        <div className="space-y-4">
+            {/* Compact segmented tab bar — keeps the page scannable instead of a 3,600px vertical wall */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 px-4 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                <div className="min-w-0">
+                    <h2 className="text-base font-bold text-gray-900 dark:text-white leading-tight">
+                        Financials, Sankey &amp; Deep-Dive
+                    </h2>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                        Statements, cash-flow structure, balance sheet &amp; scenario projections
+                    </p>
+                </div>
+                <div
+                    role="tablist"
+                    aria-label="Financial chart categories"
+                    className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-gray-100 dark:bg-gray-800 p-1"
+                >
+                    {CHART_TABS.map((t) => {
+                        const active = tab === t.id;
+                        return (
+                            <button
+                                key={t.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={active}
+                                onClick={() => setTab(t.id)}
+                                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
+                                    active
+                                        ? 'bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm'
+                                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                                }`}
+                            >
+                                <span>{t.label}</span>
+                                <span className={`text-[10px] px-1.5 py-0.5 leading-none rounded-full tabular-nums ${
+                                    active
+                                        ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400'
+                                        : 'bg-gray-200/70 dark:bg-gray-700/70 text-gray-500 dark:text-gray-400'
+                                }`}>
+                                    {t.count}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+            {tab === 'income-cf' && (
+            <>
             {/* Income Statement History */}
             <ChartErrorBoundary>
                 <ChartSection
@@ -156,41 +212,41 @@ export function AnalysisCharts({ ticker, data, flowPeriods }: AnalysisChartsProp
                     </ChartSection>
                 </ChartErrorBoundary>
             </DeferredChartSlot>
+            </>
+            )}
 
+            {tab === 'balance-shares' && (
+            <>
             {/* Debt vs Cash */}
-            <DeferredChartSlot>
-                <ChartErrorBoundary>
-                    <ChartSection
-                        iconBgClass="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400"
-                        icon={<svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3" /></svg>}
-                        title="Debt vs Cash"
-                        subtitle="Total Debt, Liquidity & Net Debt History"
-                        hasData={hasStatements}
-                        emptyMessage="No balance sheet data available for this ticker. Click Refresh Analysis to fetch data."
-                    >
-                        <DebtCashChart statements={data.statements ?? []} />
-                    </ChartSection>
-                </ChartErrorBoundary>
-            </DeferredChartSlot>
+            <ChartErrorBoundary>
+                <ChartSection
+                    iconBgClass="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400"
+                    icon={<svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3" /></svg>}
+                    title="Debt vs Cash"
+                    subtitle="Total Debt, Liquidity & Net Debt History"
+                    hasData={hasStatements}
+                    emptyMessage="No balance sheet data available for this ticker. Click Refresh Analysis to fetch data."
+                >
+                    <DebtCashChart statements={data.statements ?? []} />
+                </ChartSection>
+            </ChartErrorBoundary>
 
             {/* Balance Sheet Sankey — asset funding structure */}
-            <DeferredChartSlot>
-                <ChartErrorBoundary>
-                    <ChartSection
-                        iconBgClass="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400"
-                        icon={<svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3" /></svg>}
-                        title="Balance Sheet Breakdown"
-                        subtitle="Assets → Liabilities + Equity — latest period"
-                        hasData={hasFlows}
-                        emptyMessage="No balance sheet data available"
-                    >
-                        <SankeyCell kind="balance" annual={flowPeriods?.annual ?? null} quarterly={flowPeriods?.quarterly ?? null} />
-                    </ChartSection>
-                </ChartErrorBoundary>
-            </DeferredChartSlot>
+            <ChartErrorBoundary>
+                <ChartSection
+                    iconBgClass="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400"
+                    icon={<svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3" /></svg>}
+                    title="Balance Sheet Breakdown"
+                    subtitle="Assets → Liabilities + Equity — latest period"
+                    hasData={hasFlows}
+                    emptyMessage="No balance sheet data available"
+                >
+                    <SankeyCell kind="balance" annual={flowPeriods?.annual ?? null} quarterly={flowPeriods?.quarterly ?? null} />
+                </ChartSection>
+            </ChartErrorBoundary>
 
             {/* Shares Outstanding & Buybacks */}
-            <DeferredChartSlot>
+            <div className="lg:col-span-2">
                 <ChartErrorBoundary>
                     <ChartSection
                         iconBgClass="bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400"
@@ -203,85 +259,14 @@ export function AnalysisCharts({ ticker, data, flowPeriods }: AnalysisChartsProp
                         <ShareDilutionChart statements={data.statements ?? []} />
                     </ChartSection>
                 </ChartErrorBoundary>
-            </DeferredChartSlot>
+            </div>
+            </>
+            )}
 
-            {/* Valuation History (Intrinsic vs Price) */}
-            <DeferredChartSlot>
-                <ChartErrorBoundary>
-                    <ChartSection
-                        iconBgClass="bg-gray-50 dark:bg-gray-800/60 text-gray-700 dark:text-gray-200"
-                        icon={<svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3v18h18" /></svg>}
-                        title="Valuation History"
-                        subtitle="Fair value vs Price (multiple + DCF)"
-                        hasData={hasValuationHistory}
-                        emptyMessage="No valuation history available"
-                    >
-                        <ValuationHistoryChart
-                            valuationHistory={data.valuationHistory ?? []}
-                            valuationHistoryPE={data.valuationHistoryPE ?? []}
-                            valuationHistoryPS={data.valuationHistoryPS ?? []}
-                            valuationBasis={data.valuationBasis ?? null}
-                            fairValueMethod={data.fairValueMethod ?? null}
-                            valuationForecast={data.valuationForecast ?? []}
-                            valuationForecastPE={data.valuationForecastPE ?? []}
-                            valuationForecastPS={data.valuationForecastPS ?? []}
-                            summary={data.valuationSummary ?? null}
-                            summaryPE={data.valuationSummaryPE ?? null}
-                            summaryPS={data.valuationSummaryPS ?? null}
-                            stats={data.valuationStats ?? null}
-                            trendSignal={data.trendSignal ?? null}
-                            ticker={ticker}
-                        />
-                    </ChartSection>
-                </ChartErrorBoundary>
-            </DeferredChartSlot>
-
-            {/* Historical Valuation Charts (P/E & P/S Bands) */}
-            <DeferredChartSlot>
-                <ChartErrorBoundary>
-                    <ChartSection
-                        iconBgClass="bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400"
-                        icon={<svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>}
-                        title="Historical Valuation Charts"
-                        subtitle="Historical P/E & P/S Multiples vs. Percentile Regime"
-                    >
-                        <Suspense fallback={suspenseFallback('border-blue-500')}>
-                            <ValuationCharts
-                                ticker={ticker}
-                                peHistory={data.peHistory ?? []}
-                                psHistory={data.psHistory ?? []}
-                                current={{ pe: data.metrics.currentPe, ps: data.metrics.psRatio }}
-                                stats={data.valuationStats ?? null}
-                            />
-                        </Suspense>
-                    </ChartSection>
-                </ChartErrorBoundary>
-            </DeferredChartSlot>
-
-            {/* Correlation Analysis */}
-            <DeferredChartSlot>
-                <ChartErrorBoundary>
-                    <ChartSection
-                        iconBgClass="bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400"
-                        icon={<svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3v18h18" /></svg>}
-                        title="Price vs Fundamentals"
-                        subtitle="Co-movement of price with revenue- and EPS-implied value — multiple re-rating view, not fair value"
-                        hasData={!!(data.priceHistory && data.priceHistory.length > 0)}
-                        emptyMessage="No price history available for correlation analysis"
-                    >
-                        <CorrelationChart
-                            priceHistory={data.priceHistory ?? []}
-                            impliedPS={data.impliedPricePS ?? []}
-                            impliedPE={data.impliedPricePE ?? []}
-                            corrPS={data.correlation?.priceVsImpliedPS ?? null}
-                            corrPE={data.correlation?.priceVsImpliedPE ?? null}
-                        />
-                    </ChartSection>
-                </ChartErrorBoundary>
-            </DeferredChartSlot>
-
-            {/* Scenario Lab — interactive tool gets the full row */}
-            <DeferredChartSlot className="lg:col-span-2" minHeight={420}>
+            {tab === 'valuation' && (
+            <>
+            {/* Scenario Lab — interactive tool gets the full top row */}
+            <div className="lg:col-span-2">
                 <ChartErrorBoundary>
                     <ChartSection
                         iconBgClass="bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400"
@@ -310,7 +295,81 @@ export function AnalysisCharts({ ticker, data, flowPeriods }: AnalysisChartsProp
                         )}
                     </ChartSection>
                 </ChartErrorBoundary>
-            </DeferredChartSlot>
+            </div>
+
+            {/* Valuation History (Intrinsic vs Price + 6Q Forecast) */}
+            <ChartErrorBoundary>
+                <ChartSection
+                    iconBgClass="bg-gray-50 dark:bg-gray-800/60 text-gray-700 dark:text-gray-200"
+                    icon={<svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3v18h18" /></svg>}
+                    title="Valuation History & 6Q Forecast"
+                    subtitle="Fair value vs Price (multiple + DCF)"
+                    hasData={hasValuationHistory}
+                    emptyMessage="No valuation history available"
+                >
+                    <ValuationHistoryChart
+                        valuationHistory={data.valuationHistory ?? []}
+                        valuationHistoryPE={data.valuationHistoryPE ?? []}
+                        valuationHistoryPS={data.valuationHistoryPS ?? []}
+                        valuationBasis={data.valuationBasis ?? null}
+                        fairValueMethod={data.fairValueMethod ?? null}
+                        valuationForecast={data.valuationForecast ?? []}
+                        valuationForecastPE={data.valuationForecastPE ?? []}
+                        valuationForecastPS={data.valuationForecastPS ?? []}
+                        summary={data.valuationSummary ?? null}
+                        summaryPE={data.valuationSummaryPE ?? null}
+                        summaryPS={data.valuationSummaryPS ?? null}
+                        stats={data.valuationStats ?? null}
+                        trendSignal={data.trendSignal ?? null}
+                        ticker={ticker}
+                    />
+                </ChartSection>
+            </ChartErrorBoundary>
+
+            {/* Historical Valuation Charts (P/E & P/S Bands) */}
+            <ChartErrorBoundary>
+                <ChartSection
+                    iconBgClass="bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400"
+                    icon={<svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>}
+                    title="Historical Valuation Bands"
+                    subtitle="Historical P/E & P/S Multiples vs. Percentile Regime"
+                >
+                    <Suspense fallback={suspenseFallback('border-blue-500')}>
+                        <ValuationCharts
+                            ticker={ticker}
+                            peHistory={data.peHistory ?? []}
+                            psHistory={data.psHistory ?? []}
+                            current={{ pe: data.metrics.currentPe, ps: data.metrics.psRatio }}
+                            stats={data.valuationStats ?? null}
+                        />
+                    </Suspense>
+                </ChartSection>
+            </ChartErrorBoundary>
+
+            {/* Correlation Analysis */}
+            <div className="lg:col-span-2">
+                <ChartErrorBoundary>
+                    <ChartSection
+                        iconBgClass="bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400"
+                        icon={<svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3v18h18" /></svg>}
+                        title="Price vs Fundamentals"
+                        subtitle="Co-movement of price with revenue- and EPS-implied value — multiple re-rating view, not fair value"
+                        hasData={!!(data.priceHistory && data.priceHistory.length > 0)}
+                        emptyMessage="No price history available for correlation analysis"
+                    >
+                        <CorrelationChart
+                            priceHistory={data.priceHistory ?? []}
+                            impliedPS={data.impliedPricePS ?? []}
+                            impliedPE={data.impliedPricePE ?? []}
+                            corrPS={data.correlation?.priceVsImpliedPS ?? null}
+                            corrPE={data.correlation?.priceVsImpliedPE ?? null}
+                        />
+                    </ChartSection>
+                </ChartErrorBoundary>
+            </div>
+            </>
+            )}
+        </div>
         </div>
     );
 }

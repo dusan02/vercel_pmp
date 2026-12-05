@@ -96,9 +96,11 @@ interface PriceCandlestickChartProps {
   /** Reports active chart mode (price vs valuation multiple) so the section
    *  header subtitle stays accurate. */
   onModeChange?: (info: { mode: ModeKey; metricLabel: string }) => void;
+  /** Hide duplicate ticker nav + price headline when embedded directly below AnalysisHero. */
+  compactHeader?: boolean;
 }
 
-export function PriceCandlestickChart({ ticker, companyName, nav, similar, currentPrice, currentChangePct, changeLabel = 'day', onCompareChange, onModeChange }: PriceCandlestickChartProps) {
+export function PriceCandlestickChart({ ticker, companyName, nav, similar, currentPrice, currentChangePct, changeLabel = 'day', onCompareChange, onModeChange, compactHeader = false }: PriceCandlestickChartProps) {
   const { mode: navMode, result: navRes } = useTickerNavMode(nav);
   const [allCandles, setAllCandles] = useState<Candle[] | null>(null);
   const [valStats, setValStats] = useState<Partial<Record<MetricField, MetricStats>>>({});
@@ -731,24 +733,27 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
 
   return (
     <div className="min-w-0">
-      <div className="flex items-center gap-0.5 mb-2 -mt-1 min-w-0">
-        {navRes && (
-          <ChartNavArrow direction="previous" neighbor={navRes.prev} navMode={navMode} fromTicker={ticker} />
-        )}
-        <div className="min-w-0 flex items-baseline gap-1.5 px-1">
-          <span className="text-sm font-semibold text-gray-800 dark:text-gray-100 truncate">
-            {companyName ?? ticker}
-          </span>
-          {companyName && companyName !== ticker && (
-            <span className="text-xs font-medium text-gray-400 dark:text-gray-500 shrink-0">{ticker}</span>
+      {!compactHeader && (
+        <div className="flex items-center gap-0.5 mb-2 -mt-1 min-w-0">
+          {navRes && (
+            <ChartNavArrow direction="previous" neighbor={navRes.prev} navMode={navMode} fromTicker={ticker} />
+          )}
+          <div className="min-w-0 flex items-baseline gap-1.5 px-1">
+            <span className="text-sm font-semibold text-gray-800 dark:text-gray-100 truncate">
+              {companyName ?? ticker}
+            </span>
+            {companyName && companyName !== ticker && (
+              <span className="text-xs font-medium text-gray-400 dark:text-gray-500 shrink-0">{ticker}</span>
+            )}
+          </div>
+          {navRes && (
+            <ChartNavArrow direction="next" neighbor={navRes.next} navMode={navMode} fromTicker={ticker} />
           )}
         </div>
-        {navRes && (
-          <ChartNavArrow direction="next" neighbor={navRes.next} navMode={navMode} fromTicker={ticker} />
-        )}
-      </div>
+      )}
 
       <PriceChartHeaderToolbar
+        compactHeader={compactHeader}
         ticker={ticker}
         mode={mode}
         metric={metric}

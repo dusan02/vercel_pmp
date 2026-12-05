@@ -492,7 +492,7 @@ export function KeyMetricsTable({ data, insiderTransactions, insiderActivity }: 
     return (
         <section
             aria-label="Key financial metrics"
-            className="min-w-0 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-4 sm:p-5"
+            className="min-w-0 bg-white dark:bg-gray-900 rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-200/80 dark:border-gray-800 p-4 sm:p-5"
         >
             <div className="flex items-center gap-2.5 mb-3">
                 <div className="p-1.5 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 rounded-lg flex-shrink-0">

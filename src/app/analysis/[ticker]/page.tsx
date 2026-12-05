@@ -27,6 +27,7 @@ import { buildStockSchema } from '@/lib/seo/analysisSchemas';
 import { buildFlowPeriods, type StatementRow } from '@/components/company/analysis/sections/FinancialFlowsSection';
 import { AnalysisHero } from '@/components/company/analysis/sections/AnalysisHero';
 import { TickerNavigator } from '@/components/company/analysis/TickerNavigator';
+import { AnalysisSectionNav, type SectionNavItem } from '@/components/company/analysis/AnalysisSectionNav';
 import { getTickerNav, getSimilarTickers } from '@/lib/analysis/tickerNav';
 import { TrackPageEvent } from '@/components/analytics/TrackPageEvent';
 import { KeyInsightsSection } from '@/components/company/analysis/sections/KeyInsightsSection';
@@ -454,76 +455,20 @@ export default async function AnalysisPage({ params }: PageProps) {
             </div>
           </div>
 
-          {/* Sticky quick-jump section navigation bar */}
-          <nav
-            aria-label="Analysis sections"
-            className="sticky top-0 z-20 mb-4 -mx-4 px-4 sm:mx-0 sm:px-3 py-1.5 sm:py-2 bg-gray-50/90 dark:bg-gray-900/90 backdrop-blur-md border-b sm:border sm:rounded-xl border-gray-200/80 dark:border-gray-800/80 flex items-center justify-between gap-3 overflow-x-auto scrollbar-none"
-          >
-            <div className="flex items-center gap-1 shrink-0">
-              <span className="hidden sm:inline-flex items-center gap-1.5 pr-2.5 mr-1 border-r border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-800 dark:text-gray-100 tabular-nums">
-                {tickerUpper}
-                {displayPrice != null && (
-                  <span className="font-semibold text-gray-500 dark:text-gray-400">
-                    ${formatPrice(displayPrice)}
-                  </span>
-                )}
-              </span>
-              <a
-                href="#price-chart"
-                className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-gray-800 transition-colors whitespace-nowrap"
-              >
-                Price &amp; Valuation
-              </a>
-              <a
-                href="#verdict-grid"
-                className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-gray-800 transition-colors whitespace-nowrap"
-              >
-                Verdict &amp; Intraday
-              </a>
-              <a
-                href="#market-profile"
-                className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-gray-800 transition-colors whitespace-nowrap"
-              >
-                {isEtf ? 'Alpha & Dividends' : 'Alpha, Peers & Dividends'}
-              </a>
-              {!isEtf && (
-                <a
-                  href="#key-metrics"
-                  className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-gray-800 transition-colors whitespace-nowrap"
-                >
-                  Key Metrics
-                </a>
-              )}
-              {!isEtf && (
-                <a
-                  href="#financial-charts"
-                  className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-gray-800 transition-colors whitespace-nowrap"
-                >
-                  Financials &amp; Sankey
-                </a>
-              )}
-              <a
-                href="#earnings-moves"
-                className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-gray-800 transition-colors whitespace-nowrap"
-              >
-                {isEtf ? 'Moves & News' : 'Earnings & News'}
-              </a>
-              {faqItems.length > 0 && (
-                <a
-                  href="#faq"
-                  className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-gray-800 transition-colors whitespace-nowrap"
-                >
-                  FAQ
-                </a>
-              )}
-            </div>
-            <a
-              href="#top"
-              className="hidden md:inline-flex items-center text-[11px] font-medium text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap shrink-0"
-            >
-              ↑ Top
-            </a>
-          </nav>
+          {/* Sticky quick-jump section navigation bar with active scroll-spy */}
+          <AnalysisSectionNav
+            ticker={tickerUpper}
+            formattedPrice={displayPrice != null ? formatPrice(displayPrice) : null}
+            items={[
+              { id: 'price-chart', label: 'Price & Valuation' },
+              { id: 'verdict-grid', label: 'Verdict & Intraday' },
+              { id: 'market-profile', label: isEtf ? 'Alpha & Dividends' : 'Alpha, Peers & Dividends' },
+              ...(!isEtf ? [{ id: 'key-metrics', label: 'Key Metrics' }] : []),
+              ...(!isEtf ? [{ id: 'financial-charts', label: 'Financials & Sankey' }] : []),
+              { id: 'earnings-moves', label: isEtf ? 'Moves & News' : 'Earnings & News' },
+              ...(faqItems.length > 0 ? [{ id: 'faq', label: 'FAQ' }] : []),
+            ] as SectionNavItem[]}
+          />
 
           {/* ROW 3: 2-Column 50/50 Decision & Intraday Grid
               Col 1: Unified PMP Verdict & Thesis (Strengths + Bull Case + Risk Flags)
@@ -574,6 +519,8 @@ export default async function AnalysisPage({ params }: PageProps) {
             companyName={companyName}
             initialData={marketProfile}
             isEtf={isEtf}
+            currentPrice={displayPrice}
+            currentChangePct={displayChangePct}
           />
 
           {/* ETF related basket — constituents / sector leaders / underlying (ETFs only) */}

@@ -91,11 +91,14 @@ export interface PriceChartHeaderToolbarProps {
   setPeEpoch: React.Dispatch<React.SetStateAction<number>>;
   setBmSym: React.Dispatch<React.SetStateAction<string | null>>;
   toggleInd: (k: IndKey) => void;
+  /** When embedded right below AnalysisHero, omit duplicate price headline in price mode. */
+  compactHeader?: boolean;
 }
 
 /** Price / valuation headline + overlays / tools / period controls for PriceCandlestickChart. */
 export function PriceChartHeaderToolbar({
   ticker,
+  compactHeader = false,
   mode,
   metric,
   activeMetric,
@@ -164,19 +167,23 @@ export function PriceChartHeaderToolbar({
           )}
         </div>
       ) : stats && (
-        <div key="price" className="flex items-baseline gap-2 flex-wrap flex-1 min-w-0 pmp-fade-up">
-          <span className="text-2xl font-bold text-gray-900 dark:text-white tabular-nums">
-            ${stats.headline.toFixed(2)}
-          </span>
-          <span
-            className={`text-sm font-semibold ${stats.up ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
-          >
-            {stats.changePct >= 0 ? '+' : ''}{stats.changePct.toFixed(2)}%{currentChangePct == null ? ` (${activePeriod})` : ` (${changeLabel})`}
-          </span>
-          {currentPrice != null && (
-            <span className="text-xs text-gray-500 dark:text-gray-400">
-              last candle ${stats.last.toFixed(2)} on {stats.date}
-            </span>
+        <div key="price" className="flex items-center gap-2 flex-wrap flex-1 min-w-0 pmp-fade-up">
+          {!compactHeader && (
+            <>
+              <span className="text-2xl font-bold text-gray-900 dark:text-white tabular-nums">
+                ${stats.headline.toFixed(2)}
+              </span>
+              <span
+                className={`text-sm font-semibold ${stats.up ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
+              >
+                {stats.changePct >= 0 ? '+' : ''}{stats.changePct.toFixed(2)}%{currentChangePct == null ? ` (${activePeriod})` : ` (${changeLabel})`}
+              </span>
+              {currentPrice != null && (
+                <span className="text-xs text-gray-500 dark:text-gray-400">
+                  last candle ${stats.last.toFixed(2)} on {stats.date}
+                </span>
+              )}
+            </>
           )}
           {!bmActive && fairPremium && (
             <button

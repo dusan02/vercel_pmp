@@ -59,7 +59,7 @@ export function ChartSection({
     }, [title]);
 
     return (
-        <div ref={rootRef} className={`bg-white dark:bg-gray-800 shadow-sm border border-gray-100 dark:border-gray-700 overflow-visible h-full flex flex-col min-w-0 ${
+        <div ref={rootRef} className={`bg-white dark:bg-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-200/80 dark:border-gray-800 overflow-visible h-full flex flex-col min-w-0 ${
             bleed
                 ? '-mx-4 rounded-none border-x-0 p-3 sm:mx-0 sm:rounded-xl sm:border-x sm:p-6'
                 : compact
