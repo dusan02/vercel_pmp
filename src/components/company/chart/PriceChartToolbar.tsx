@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Ruler, TrendingUp, Eraser, Minus, Square, ArrowUpRight, Percent, Save, Check, CloudOff } from 'lucide-react';
+import { Ruler, TrendingUp, Eraser, Minus, Square, ArrowUpRight, Percent, Save, Check, CloudOff, Pencil, MoveRight, Type } from 'lucide-react';
 import { event as gaEvent } from '@/lib/ga';
 import type { DrawTool } from './ChartDrawTools';
 import { formatFairDollar, formatFairStatus, type FairMethod } from '@/lib/valuation/fairValue';
@@ -530,12 +530,16 @@ export interface ChartDrawingRailProps {
 }
 
 const DRAW_TOOLS: Array<[DrawTool & string, string, React.ReactNode]> = [
-  ['measure', 'Measure move', <Ruler key="r" size={15} />],
-  ['trend', 'Trendline', <TrendingUp key="t" size={15} />],
-  ['ray', 'Ray', <ArrowUpRight key="a" size={15} />],
-  ['hline', 'Horizontal level', <Minus key="h" size={15} />],
-  ['zone', 'Zone', <Square key="z" size={15} />],
-  ['fibo', 'Fib retracement', <Percent key="f" size={15} />],
+  ['pen', 'Freehand pen (draw freely)', <Pencil key="p" size={14} />],
+  ['measure', 'Measure move', <Ruler key="r" size={14} />],
+  ['trend', 'Trendline', <TrendingUp key="t" size={14} />],
+  ['ray', 'Ray', <ArrowUpRight key="a" size={14} />],
+  ['arrow', 'Arrow callout', <MoveRight key="ar" size={14} />],
+  ['hline', 'Horizontal price level', <Minus key="h" size={14} />],
+  ['vline', 'Vertical date line', <Minus key="v" size={14} className="rotate-90" />],
+  ['zone', 'Supply / demand zone', <Square key="z" size={14} />],
+  ['fibo', 'Fib retracement', <Percent key="f" size={14} />],
+  ['note', 'Text note', <Type key="n" size={14} />],
 ];
 
 /**
@@ -572,7 +576,7 @@ export function ChartDrawingRail({
               setDrawTool(active ? null : k);
               gaEvent('chart_draw', { tool: k, ticker });
             }}
-            className={`w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-md transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
+            className={`w-7 h-7 sm:w-7 sm:h-7 flex items-center justify-center rounded-md transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
               active
                 ? 'bg-violet-600 text-white shadow-sm'
                 : 'text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-gray-100'
@@ -594,9 +598,9 @@ export function ChartDrawingRail({
           setDrawTool(null);
           clearDrawings();
         }}
-        className="relative w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-md text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 hover:text-rose-600 dark:hover:text-rose-400 transition-colors shrink-0 disabled:opacity-35 disabled:cursor-not-allowed"
+        className="relative w-7 h-7 sm:w-7 sm:h-7 flex items-center justify-center rounded-md text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 hover:text-rose-600 dark:hover:text-rose-400 transition-colors shrink-0 disabled:opacity-35 disabled:cursor-not-allowed"
       >
-        <Eraser size={15} />
+        <Eraser size={14} />
         {drawingsCount > 0 && (
           <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-violet-600 text-white text-[9px] font-bold flex items-center justify-center leading-none">
             {drawingsCount}

@@ -4,10 +4,11 @@ import { prisma } from '@/lib/prisma';
 
 export const runtime = 'nodejs';
 
-const DRAW_KINDS = new Set(['measure', 'trend', 'ray', 'hline', 'zone', 'fibo']);
+const DRAW_KINDS = new Set(['measure', 'trend', 'ray', 'hline', 'vline', 'zone', 'fibo', 'arrow', 'pen', 'note']);
 const MAX_DRAWINGS = 20; // mirrors the client-side cap in saveDrawings
+const MAX_PEN_PTS = 250;
 
-function validDrawings(v: unknown): { kind: string; a: { date: string; v: number }; b: { date: string; v: number } }[] | null {
+function validDrawings(v: unknown): { kind: string; a: { date: string; v: number }; b: { date: string; v: number }; pts?: { date: string; v: number }[]; text?: string }[] | null {
     if (!Array.isArray(v) || v.length > MAX_DRAWINGS) return null;
     for (const d of v) {
         if (!d || typeof d !== 'object') return null;
@@ -17,6 +18,15 @@ function validDrawings(v: unknown): { kind: string; a: { date: string; v: number
         if (typeof o.b?.date !== 'string' || o.b.date.length > 10) return null;
         if (typeof o.a?.v !== 'number' || typeof o.b?.v !== 'number') return null;
         if (!Number.isFinite(o.a.v) || !Number.isFinite(o.b.v)) return null;
+        if (o.pts !== undefined) {
+            if (!Array.isArray(o.pts) || o.pts.length > MAX_PEN_PTS) return null;
+            for (const pt of o.pts) {
+                if (!pt || typeof pt.date !== 'string' || pt.date.length > 10 || typeof pt.v !== 'number' || !Number.isFinite(pt.v)) return null;
+            }
+        }
+        if (o.text !== undefined) {
+            if (typeof o.text !== 'string' || o.text.length > 80) return null;
+        }
     }
     return v as any;
 }

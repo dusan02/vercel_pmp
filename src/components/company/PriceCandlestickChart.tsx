@@ -413,7 +413,8 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
   const addDrawing = (d: Drawing) => {
     setDrawings((prev) => { const next = [...prev, d]; saveDrawings(ticker, next); return next; });
     markDirty();
-    setDrawTool(null);
+    // Keep freehand pen armed so users can sketch multiple strokes without re-clicking
+    if (d.kind !== 'pen') setDrawTool(null);
   };
   const updateDrawing = (idx: number, d: Drawing) => {
     setDrawings((prev) => { const next = prev.map((x, j) => (j === idx ? d : x)); saveDrawings(ticker, next); return next; });

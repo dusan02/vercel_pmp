@@ -24,9 +24,13 @@ import {
 
 export interface DrawPoint { date: string; v: number }
 export interface Drawing {
-  kind: 'measure' | 'trend' | 'ray' | 'hline' | 'zone' | 'fibo';
+  kind: 'measure' | 'trend' | 'ray' | 'hline' | 'vline' | 'zone' | 'fibo' | 'arrow' | 'pen' | 'note';
   a: DrawPoint;
   b: DrawPoint;
+  /** Freehand pen polyline points (data-anchored so strokes zoom/rescale with the chart). */
+  pts?: DrawPoint[];
+  /** Text content for 'note' callout annotations. */
+  text?: string;
 }
 export type DrawTool = Drawing['kind'] | null;
 
@@ -44,14 +48,20 @@ const UP = '#16a34a';
 const DOWN = '#dc2626';
 const TREND = '#8b5cf6'; // violet — distinct from candle/indicator colors
 const HLINE = '#0891b2'; // teal — horizontal S/R levels
+const VLINE = '#6366f1'; // indigo — vertical date markers
 const ZONE = '#d97706';  // amber — supply/demand zones
 const FIBO = '#7c3aed';  // purple — fibonacci levels
+const ARROW = '#e11d48'; // rose — callout pointer arrow
+const PEN = '#2563eb';   // blue — freehand pen ink
+const NOTE = '#334155';  // slate — text note callout
 const FIBO_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+const MAX_PEN_PTS = 240;
 
 type DragRef = {
   idx: number;
   part: 'a' | 'b' | 'all';
   px0: { x1: number; y1: number; x2: number; y2: number };
+  ptsPx0?: { x: number; y: number }[];
   cx: number;
   cy: number;
 };
@@ -63,12 +73,14 @@ export function ChartDrawLayer({ tool, drawings, onAdd, onUpdate, onDelete, date
   const yInv = useYAxisInverseScale();              // px → value
   const plot = usePlotArea();                       // {x,y,width,height} in svg px
   const [draft, setDraft] = useState<Drawing | null>(null);
+  const [noteDraft, setNoteDraft] = useState<{ p: DrawPoint; x: number; y: number; text: string } | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const [edit, setEdit] = useState<{ idx: number; d: Drawing } | null>(null);
   const dragRef = useRef<DragRef | null>(null);
+  const lastPenPxRef = useRef<{ x: number; y: number } | null>(null);
 
   // Leaving draw mode clears any stale selection; indices shift on delete.
-  useEffect(() => { setSel(null); setEdit(null); dragRef.current = null; }, [tool]);
+  useEffect(() => { setSel(null); setEdit(null); setNoteDraft(null); dragRef.current = null; lastPenPxRef.current = null; }, [tool]);
 
   if (!xs || !ys || !xInv || !yInv || !plot) return null;
   const L = plot.x, T = plot.y, R = plot.x + plot.width, B = plot.y + plot.height;
@@ -95,28 +107,73 @@ export function ChartDrawLayer({ tool, drawings, onAdd, onUpdate, onDelete, date
     snapPoint((e.currentTarget as SVGElement).ownerSVGElement, e.clientX, e.clientY);
 
   // ---- draw mode ------------------------------------------------------------
+  const commitNote = (nd: { p: DrawPoint; x: number; y: number; text: string } | null) => {
+    if (!nd) return;
+    const trimmed = nd.text.trim().slice(0, 80);
+    setNoteDraft(null);
+    if (trimmed) {
+      onAdd({ kind: 'note', a: nd.p, b: nd.p, text: trimmed });
+    }
+  };
+
   const down = (e: React.PointerEvent) => {
     if (!tool) return;
     e.preventDefault();
     const p = toPoint(e);
     if (!p) return;
-    // Horizontal level is a single click — place it immediately.
+    // Single-click tools: horizontal price level, vertical date line, text note.
     if (tool === 'hline') { onAdd({ kind: 'hline', a: p, b: p }); return; }
+    if (tool === 'vline') { onAdd({ kind: 'vline', a: p, b: p }); return; }
+    if (tool === 'note') {
+      const svg = (e.currentTarget as SVGElement).ownerSVGElement;
+      const r = svg?.getBoundingClientRect();
+      const px = r ? Math.min(Math.max(e.clientX - r.left, L + 6), R - 150) : L + 12;
+      const py = r ? Math.min(Math.max(e.clientY - r.top, T + 6), B - 34) : T + 12;
+      setNoteDraft({ p, x: px, y: py, text: '' });
+      return;
+    }
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    if (tool === 'pen') {
+      lastPenPxRef.current = { x: e.clientX, y: e.clientY };
+      setDraft({ kind: 'pen', a: p, b: p, pts: [p] });
+      return;
+    }
     setDraft({ kind: tool, a: p, b: p });
   };
   const move = (e: React.PointerEvent) => {
     if (!draft) return;
     e.stopPropagation(); // keep the chart tooltip out of the way while dragging
     const p = toPoint(e);
-    if (p) setDraft({ ...draft, b: p });
+    if (!p) return;
+    if (draft.kind === 'pen') {
+      const last = lastPenPxRef.current;
+      if (last && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 4) return;
+      const curPts = draft.pts ?? [draft.a];
+      if (curPts.length >= MAX_PEN_PTS) return;
+      lastPenPxRef.current = { x: e.clientX, y: e.clientY };
+      setDraft({ ...draft, b: p, pts: [...curPts, p] });
+      return;
+    }
+    setDraft({ ...draft, b: p });
   };
   const up = (e: React.PointerEvent) => {
     if (!draft) return;
     const p = toPoint(e);
+    if (draft.kind === 'pen') {
+      const pts = p ? [...(draft.pts ?? [draft.a]), p] : (draft.pts ?? [draft.a]);
+      lastPenPxRef.current = null;
+      if (pts.length >= 2) {
+        onAdd({ kind: 'pen', a: pts[0]!, b: pts[pts.length - 1]!, pts });
+      }
+      setDraft(null);
+      return;
+    }
     const final = p ? { ...draft, b: p } : draft;
     // Ignore plain clicks (no drag) — a zero-width annotation is noise.
-    if (Math.abs(dates.indexOf(final.b.date) - dates.indexOf(final.a.date)) >= 1) {
+    if (
+      Math.abs(dates.indexOf(final.b.date) - dates.indexOf(final.a.date)) >= 1 ||
+      (final.kind === 'arrow' && Math.abs(final.b.v - final.a.v) > 0)
+    ) {
       onAdd(final);
     }
     setDraft(null);
@@ -136,8 +193,18 @@ export function ChartDrawLayer({ tool, drawings, onAdd, onUpdate, onDelete, date
     if (!d) return;
     const px0 = { x1: xOf(d.a.date), y1: yOf(d.a.v), x2: xOf(d.b.date), y2: yOf(d.b.v) };
     if (px0.x1 == null || px0.y1 == null || px0.x2 == null || px0.y2 == null) return;
+    const ptsPx0 = d.kind === 'pen' && d.pts?.length
+      ? d.pts.map((pt) => ({ x: xOf(pt.date) ?? px0.x1!, y: yOf(pt.v) ?? px0.y1! }))
+      : undefined;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    dragRef.current = { idx, part, px0: { x1: px0.x1, y1: px0.y1, x2: px0.x2, y2: px0.y2 }, cx: e.clientX, cy: e.clientY };
+    dragRef.current = {
+      idx,
+      part,
+      px0: { x1: px0.x1, y1: px0.y1, x2: px0.x2, y2: px0.y2 },
+      ...(ptsPx0 ? { ptsPx0 } : {}),
+      cx: e.clientX,
+      cy: e.clientY,
+    };
     setSel(idx);
   };
   const editMove = (e: React.PointerEvent) => {
@@ -147,6 +214,13 @@ export function ChartDrawLayer({ tool, drawings, onAdd, onUpdate, onDelete, date
     const dx = e.clientX - dr.cx, dy = e.clientY - dr.cy;
     const d = drawings[dr.idx];
     if (!d) return;
+    if (d.kind === 'pen' && dr.ptsPx0?.length) {
+      const nextPts = dr.ptsPx0.map((pt) => invert(pt.x + dx, pt.y + dy)).filter((pt): pt is DrawPoint => pt != null);
+      if (nextPts.length >= 2) {
+        setEdit({ idx: dr.idx, d: { kind: 'pen', a: nextPts[0]!, b: nextPts[nextPts.length - 1]!, pts: nextPts } });
+      }
+      return;
+    }
     let a = d.a, b = d.b;
     if (dr.part === 'all') {
       const na = invert(dr.px0.x1 + dx, dr.px0.y1 + dy);
@@ -158,7 +232,7 @@ export function ChartDrawLayer({ tool, drawings, onAdd, onUpdate, onDelete, date
         : invert(dr.px0.x2 + dx, dr.px0.y2 + dy);
       if (p) { if (dr.part === 'a') a = p; else b = p; }
     }
-    setEdit({ idx: dr.idx, d: { kind: d.kind, a, b } });
+    setEdit({ idx: dr.idx, d: { ...d, a, b } });
   };
   const editUp = () => {
     if (!dragRef.current) return;
@@ -196,8 +270,12 @@ export function ChartDrawLayer({ tool, drawings, onAdd, onUpdate, onDelete, date
         const selected = sel === i;
         const color = d.kind === 'trend' || d.kind === 'ray' ? TREND
           : d.kind === 'hline' ? HLINE
+          : d.kind === 'vline' ? VLINE
           : d.kind === 'zone' ? ZONE
           : d.kind === 'fibo' ? FIBO
+          : d.kind === 'arrow' ? ARROW
+          : d.kind === 'pen' ? PEN
+          : d.kind === 'note' ? NOTE
           : (d.b.v / d.a.v - 1) >= 0 ? UP : DOWN;
 
         const handles = editable && (
@@ -226,6 +304,124 @@ export function ChartDrawLayer({ tool, drawings, onAdd, onUpdate, onDelete, date
             <text x={delX} y={Math.min(y1, y2) - 8} textAnchor="middle" fontSize={11} fontWeight={700} fill={color}>×</text>
           </g>
         );
+
+        if (d.kind === 'vline') {
+          // Single-point vertical date marker across the full plot height.
+          const dateLbl = new Date(d.a.date).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: '2-digit' });
+          return (
+            <g key={i}>
+              {editable && (
+                <line x1={x1} y1={T} x2={x1} y2={B} stroke="transparent" strokeWidth={14}
+                  style={{ cursor: 'ew-resize', touchAction: 'none' }}
+                  onPointerDown={(e) => editDown(e, i, 'all')}
+                  onPointerMove={editMove} onPointerUp={editUp} />
+              )}
+              <line x1={x1} y1={T} x2={x1} y2={B} stroke={color}
+                strokeWidth={selected ? 2.5 : 1.5} strokeDasharray="5 4" style={{ pointerEvents: 'none' }} />
+              <text x={x1 + 4} y={T + 12} textAnchor="start" fontSize={10} fontWeight={600} fill={color}
+                style={{ paintOrder: 'stroke', stroke: 'rgba(255,255,255,0.88)', strokeWidth: 3, pointerEvents: 'none' }}>
+                {dateLbl}
+              </text>
+              {editable && selected && (
+                <g style={{ cursor: 'pointer' }} onPointerDown={(e) => { e.stopPropagation(); onDelete(i); setSel(null); }}>
+                  <circle cx={x1} cy={T + 26} r={8} fill="#fff" stroke={color} strokeWidth={1.2} />
+                  <text x={x1} y={T + 30} textAnchor="middle" fontSize={11} fontWeight={700} fill={color}>×</text>
+                </g>
+              )}
+            </g>
+          );
+        }
+
+        if (d.kind === 'pen') {
+          // Freehand ink stroke anchored to (date, price) coordinates.
+          const rawPts = d.pts && d.pts.length >= 2 ? d.pts : [d.a, d.b];
+          const coords = rawPts
+            .map((pt) => { const x = xOf(pt.date); const y = yOf(pt.v); return x != null && y != null ? [x, y] as const : null; })
+            .filter((c): c is readonly [number, number] => c !== null);
+          if (coords.length < 2) return null;
+          const pathD = coords.map(([x, y], idx) => `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+          const minY = Math.min(...coords.map((c) => c[1]));
+          const midX = coords[Math.floor(coords.length / 2)]![0];
+          return (
+            <g key={i} opacity={isDraft ? 0.85 : 1}>
+              {editable && (
+                <path d={pathD} fill="none" stroke="transparent" strokeWidth={14}
+                  style={{ cursor: 'move', touchAction: 'none' }}
+                  onPointerDown={(e) => editDown(e, i, 'all')}
+                  onPointerMove={editMove} onPointerUp={editUp} />
+              )}
+              <path d={pathD} fill="none" stroke={color}
+                strokeWidth={selected ? 3 : 2.2} strokeLinecap="round" strokeLinejoin="round"
+                style={{ pointerEvents: 'none' }} />
+              {editable && selected && (
+                <g style={{ cursor: 'pointer' }} onPointerDown={(e) => { e.stopPropagation(); onDelete(i); setSel(null); }}>
+                  <circle cx={midX} cy={Math.max(T + 10, minY - 12)} r={8} fill="#fff" stroke={color} strokeWidth={1.2} />
+                  <text x={midX} y={Math.max(T + 14, minY - 8)} textAnchor="middle" fontSize={11} fontWeight={700} fill={color}>×</text>
+                </g>
+              )}
+            </g>
+          );
+        }
+
+        if (d.kind === 'arrow') {
+          // Directional callout arrow from a → b with a crisp filled arrowhead.
+          const angle = Math.atan2(y2 - y1, x2 - x1);
+          const headLen = 10;
+          const ax1 = x2 - headLen * Math.cos(angle - Math.PI / 6);
+          const ay1 = y2 - headLen * Math.sin(angle - Math.PI / 6);
+          const ax2 = x2 - headLen * Math.cos(angle + Math.PI / 6);
+          const ay2 = y2 - headLen * Math.sin(angle + Math.PI / 6);
+          return (
+            <g key={i} opacity={isDraft ? 0.8 : 1}>
+              {editable && (
+                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={14}
+                  style={{ cursor: 'move', touchAction: 'none' }}
+                  onPointerDown={(e) => editDown(e, i, 'all')}
+                  onPointerMove={editMove} onPointerUp={editUp} />
+              )}
+              <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color}
+                strokeWidth={selected ? 2.6 : 2} strokeLinecap="round" style={{ pointerEvents: 'none' }} />
+              <polygon
+                points={`${x2.toFixed(1)},${y2.toFixed(1)} ${ax1.toFixed(1)},${ay1.toFixed(1)} ${ax2.toFixed(1)},${ay2.toFixed(1)}`}
+                fill={color}
+                style={{ pointerEvents: 'none' }}
+              />
+              {handles}
+              {deleteBtn}
+            </g>
+          );
+        }
+
+        if (d.kind === 'note') {
+          // Anchored text callout pill on the chart.
+          const label = d.text?.trim() || 'Note';
+          const pillW = Math.max(44, label.length * 6.4 + 16);
+          const pillX = Math.min(Math.max(x1 - pillW / 2, L + 4), R - pillW - 4);
+          const pillY = Math.max(T + 4, y1 - 24);
+          return (
+            <g key={i}>
+              <circle cx={x1} cy={y1} r={3} fill={color} style={{ pointerEvents: 'none' }} />
+              <g
+                style={editable ? { cursor: 'move', touchAction: 'none' } : { pointerEvents: 'none' }}
+                onPointerDown={editable ? (e) => editDown(e, i, 'all') : undefined}
+                onPointerMove={editable ? editMove : undefined}
+                onPointerUp={editable ? editUp : undefined}
+              >
+                <rect x={pillX} y={pillY} width={pillW} height={20} rx={5}
+                  fill="#ffffff" fillOpacity={0.95} stroke={selected ? '#2563eb' : '#cbd5e1'} strokeWidth={selected ? 1.5 : 1} />
+                <text x={pillX + pillW / 2} y={pillY + 13.5} textAnchor="middle" fontSize={10.5} fontWeight={600} fill={color}>
+                  {label}
+                </text>
+              </g>
+              {editable && selected && (
+                <g style={{ cursor: 'pointer' }} onPointerDown={(e) => { e.stopPropagation(); onDelete(i); setSel(null); }}>
+                  <circle cx={pillX + pillW + 2} cy={pillY} r={7.5} fill="#fff" stroke="#ef4444" strokeWidth={1.2} />
+                  <text x={pillX + pillW + 2} y={pillY + 3.5} textAnchor="middle" fontSize={10.5} fontWeight={700} fill="#ef4444">×</text>
+                </g>
+              )}
+            </g>
+          );
+        }
 
         if (d.kind === 'hline') {
           // Single-point level line across the whole plot with a price label.
@@ -401,6 +597,25 @@ export function ChartDrawLayer({ tool, drawings, onAdd, onUpdate, onDelete, date
           </g>
         );
       })}
+      {noteDraft && (
+        <foreignObject x={noteDraft.x} y={noteDraft.y} width={156} height={32}>
+          <input
+            type="text"
+            autoFocus
+            maxLength={80}
+            value={noteDraft.text}
+            placeholder="Type note… Enter"
+            onChange={(e) => setNoteDraft((prev) => (prev ? { ...prev, text: e.target.value } : null))}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === 'Enter') { e.preventDefault(); commitNote(noteDraft); }
+              if (e.key === 'Escape') { e.preventDefault(); setNoteDraft(null); }
+            }}
+            onBlur={() => commitNote(noteDraft)}
+            className="w-full h-7 px-2 text-xs font-medium rounded-md border border-blue-500 bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-md outline-none"
+          />
+        </foreignObject>
+      )}
     </g>
   );
 }
@@ -413,7 +628,7 @@ export function loadDrawings(ticker: string): Drawing[] {
     const arr = raw ? JSON.parse(raw) : [];
     return Array.isArray(arr) ? arr.filter((d: any) =>
       d?.a?.date && d?.b?.date &&
-      ['measure', 'trend', 'ray', 'hline', 'zone', 'fibo'].includes(d.kind)) : [];
+      ['measure', 'trend', 'ray', 'hline', 'vline', 'zone', 'fibo', 'arrow', 'pen', 'note'].includes(d.kind)) : [];
   } catch { return []; }
 }
 

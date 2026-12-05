@@ -158,15 +158,20 @@ export const PERIOD_LABELS: PeriodLabel[] = ['3M', '6M', 'YTD', '1Y', '3Y', '5Y'
 // Draw-tool labels for the armed toolbar button + under-chart hint.
 export const TOOL_LABEL: Record<string, string> = {
   measure: '📐 Measure', trend: '╱ Trend', ray: '➚ Ray',
-  hline: '― Level', zone: '▦ Zone', fibo: 'ƒ Fibo',
+  hline: '― Level', vline: '│ Date', zone: '▦ Zone',
+  fibo: 'ƒ Fibo', arrow: '➔ Arrow', pen: '✎ Pen', note: 'T Note',
 };
 export const TOOL_HINT: Record<string, string> = {
   measure: 'Drag to measure a move',
   trend: 'Drag to draw a segment between two points',
   ray: 'Drag to draw a ray — extends forward only',
-  hline: 'Click to place the price level',
+  hline: 'Click to place a horizontal price level',
+  vline: 'Click to mark a vertical date line',
   zone: 'Drag a rectangle to mark a zone',
   fibo: 'Drag from swing low to swing high',
+  arrow: 'Drag from start to target to place an arrow',
+  pen: 'Drag freely to sketch on the chart',
+  note: 'Click anywhere on the chart to add a text note',
 };
 
 export const INDICATORS: { key: IndKey; label: string; color: string }[] = [
