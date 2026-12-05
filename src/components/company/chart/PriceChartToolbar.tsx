@@ -561,57 +561,97 @@ export function ChartDrawingRail({
   clearDrawings,
   disabled = false,
 }: ChartDrawingRailProps) {
+  const [mobileOpen, setMobileOpen] = React.useState(false);
+
   return (
-    <div
-      role="toolbar"
-      aria-label="Chart drawing tools"
-      className="flex sm:flex-col items-center gap-0.5 p-1 rounded-lg bg-gray-50/90 dark:bg-gray-800/70 border border-gray-200/80 dark:border-gray-700/60 shrink-0 self-start sm:self-center overflow-x-auto max-w-full"
-    >
-      {DRAW_TOOLS.map(([k, label, icon]) => {
-        const active = drawTool === k;
-        return (
+    <div className="shrink-0 self-start sm:self-center max-w-full">
+      {/* Mobile (<sm) compact toggle so 11 icons don't clip off-screen or eat vertical space */}
+      <div className="flex sm:hidden items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setMobileOpen((v) => !v)}
+          aria-expanded={mobileOpen}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition-colors ${
+            mobileOpen || drawTool
+              ? 'bg-violet-50 dark:bg-violet-950/40 border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300'
+              : 'bg-gray-50 dark:bg-gray-800/70 border-gray-200/80 dark:border-gray-700/60 text-gray-600 dark:text-gray-300'
+          }`}
+        >
+          <Pencil size={12} />
+          <span>{drawTool ? (TOOL_LABEL[drawTool] ?? 'Drawing') : 'Draw'}</span>
+          {drawingsCount > 0 && (
+            <span className="min-w-[15px] h-[15px] px-1 rounded-full bg-violet-600 text-white text-[9px] font-bold inline-flex items-center justify-center leading-none">
+              {drawingsCount}
+            </span>
+          )}
+          <span className="text-[9px] opacity-60">{mobileOpen ? '▴' : '▾'}</span>
+        </button>
+        {drawingsCount > 0 && !mobileOpen && (
           <button
-            key={k}
             type="button"
             disabled={disabled}
-            aria-label={label}
-            aria-pressed={active}
-            title={active ? `${label} (active — click to exit)` : label}
-            onClick={() => {
-              setDrawTool(active ? null : k);
-              gaEvent('chart_draw', { tool: k, ticker });
-            }}
-            className={`w-7 h-7 sm:w-7 sm:h-6 flex items-center justify-center rounded-md transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
-              active
-                ? 'bg-violet-600 text-white shadow-sm'
-                : 'text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-gray-100'
-            }`}
+            onClick={() => { setDrawTool(null); clearDrawings(); }}
+            aria-label={`Clear drawings (${drawingsCount})`}
+            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-lg border border-gray-200/80 dark:border-gray-700/60 text-gray-500 hover:text-rose-600"
           >
-            {icon}
+            <Eraser size={12} />
+            <span>Clear</span>
           </button>
-        );
-      })}
-
-      <div className="w-px h-5 sm:w-5 sm:h-px bg-gray-200 dark:bg-gray-700 mx-0.5 sm:my-0.5 shrink-0" />
-
-      <button
-        type="button"
-        disabled={disabled || drawingsCount === 0}
-        aria-label={drawingsCount ? `Clear drawings (${drawingsCount})` : 'Clear drawings'}
-        title={drawingsCount ? `Clear drawings (${drawingsCount})` : 'No drawings to clear'}
-        onClick={() => {
-          setDrawTool(null);
-          clearDrawings();
-        }}
-        className="relative w-7 h-7 sm:w-7 sm:h-6 flex items-center justify-center rounded-md text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 hover:text-rose-600 dark:hover:text-rose-400 transition-colors shrink-0 disabled:opacity-35 disabled:cursor-not-allowed"
-      >
-        <Eraser size={14} />
-        {drawingsCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-violet-600 text-white text-[9px] font-bold flex items-center justify-center leading-none">
-            {drawingsCount}
-          </span>
         )}
-      </button>
+      </div>
+
+      {/* Tool strip: wrapped cleanly on mobile when open, always-visible vertical rail on sm+ */}
+      <div
+        role="toolbar"
+        aria-label="Chart drawing tools"
+        className={`${mobileOpen ? 'mt-1.5 flex flex-wrap' : 'hidden'} sm:flex sm:flex-col items-center gap-1 sm:gap-0.5 p-1 rounded-lg bg-gray-50/90 dark:bg-gray-800/70 border border-gray-200/80 dark:border-gray-700/60`}
+      >
+        {DRAW_TOOLS.map(([k, label, icon]) => {
+          const active = drawTool === k;
+          return (
+            <button
+              key={k}
+              type="button"
+              disabled={disabled}
+              aria-label={label}
+              aria-pressed={active}
+              title={active ? `${label} (active — click to exit)` : label}
+              onClick={() => {
+                setDrawTool(active ? null : k);
+                gaEvent('chart_draw', { tool: k, ticker });
+              }}
+              className={`w-7 h-7 sm:w-7 sm:h-6 flex items-center justify-center rounded-md transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
+                active
+                  ? 'bg-violet-600 text-white shadow-sm'
+                  : 'text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-gray-100'
+              }`}
+            >
+              {icon}
+            </button>
+          );
+        })}
+
+        <div className="w-px h-5 sm:w-5 sm:h-px bg-gray-200 dark:bg-gray-700 mx-0.5 sm:my-0.5 shrink-0" />
+
+        <button
+          type="button"
+          disabled={disabled || drawingsCount === 0}
+          aria-label={drawingsCount ? `Clear drawings (${drawingsCount})` : 'Clear drawings'}
+          title={drawingsCount ? `Clear drawings (${drawingsCount})` : 'No drawings to clear'}
+          onClick={() => {
+            setDrawTool(null);
+            clearDrawings();
+          }}
+          className="relative w-7 h-7 sm:w-7 sm:h-6 flex items-center justify-center rounded-md text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 hover:text-rose-600 dark:hover:text-rose-400 transition-colors shrink-0 disabled:opacity-35 disabled:cursor-not-allowed"
+        >
+          <Eraser size={14} />
+          {drawingsCount > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-violet-600 text-white text-[9px] font-bold flex items-center justify-center leading-none">
+              {drawingsCount}
+            </span>
+          )}
+        </button>
+      </div>
     </div>
   );
 }

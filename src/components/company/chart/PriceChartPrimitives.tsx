@@ -394,7 +394,7 @@ export const PriceReadoutStrip = React.forwardRef<
   const chg = point.o > 0 ? ((point.c - point.o) / point.o) * 100 : 0;
 
   return (
-    <div className="mb-1 flex items-center gap-x-2 overflow-x-auto whitespace-nowrap text-[11px] tabular-nums text-gray-500 dark:text-gray-400 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="mb-1 flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-0.5 sm:overflow-x-auto sm:whitespace-nowrap text-[11px] tabular-nums text-gray-500 dark:text-gray-400 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <span
         className={`font-medium transition-colors ${
           isHovering

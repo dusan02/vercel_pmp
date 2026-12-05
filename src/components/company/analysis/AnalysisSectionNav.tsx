@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export interface SectionNavItem {
   id: string;
@@ -17,6 +17,18 @@ export function AnalysisSectionNav({
   items: SectionNavItem[];
 }) {
   const [activeId, setActiveId] = useState<string>(items[0]?.id ?? 'price-chart');
+  const navRef = useRef<HTMLElement | null>(null);
+  const itemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+
+  // Keep the active pill centered inside the horizontal sticky bar on mobile
+  // without ever interfering with vertical page scrolling.
+  useEffect(() => {
+    const nav = navRef.current;
+    const el = itemRefs.current[activeId];
+    if (!nav || !el || nav.scrollWidth <= nav.clientWidth) return;
+    const targetLeft = el.offsetLeft - nav.clientWidth / 2 + el.clientWidth / 2;
+    nav.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+  }, [activeId]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return;
@@ -52,6 +64,7 @@ export function AnalysisSectionNav({
 
   return (
     <nav
+      ref={navRef}
       aria-label="Analysis sections"
       className="sticky top-0 z-20 mb-4 -mx-4 px-4 sm:mx-0 sm:px-3 py-1.5 sm:py-2 bg-gray-50/95 dark:bg-gray-900/95 backdrop-blur-md border-b sm:border sm:rounded-xl border-gray-200/80 dark:border-gray-800/80 flex items-center justify-between gap-3 overflow-x-auto scrollbar-none shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
     >
@@ -69,6 +82,7 @@ export function AnalysisSectionNav({
           return (
             <a
               key={item.id}
+              ref={(node) => { itemRefs.current[item.id] = node; }}
               href={`#${item.id}`}
               onClick={() => setActiveId(item.id)}
               aria-current={active ? 'location' : undefined}

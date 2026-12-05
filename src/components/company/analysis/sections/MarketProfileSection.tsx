@@ -154,7 +154,8 @@ function IndustryPeersTable({ peers }: { peers: PeerRow[] }) {
         </h3>
         <span className="text-[11px] text-gray-400 dark:text-gray-500">Finnhub industry peers</span>
       </div>
-      <div className="overflow-x-auto sm:overflow-visible rounded-xl border border-gray-100 dark:border-gray-700/80">
+      <div className="relative rounded-xl border border-gray-100 dark:border-gray-700/80 overflow-hidden sm:overflow-visible">
+        <div className="overflow-x-auto sm:overflow-visible">
         <table className="pmp-clean-table w-full text-xs">
           <thead className="bg-gray-50/90 dark:bg-gray-900/60 text-left text-[11px] text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-700 whitespace-nowrap">
             <tr>
@@ -233,6 +234,11 @@ function IndustryPeersTable({ peers }: { peers: PeerRow[] }) {
             })}
           </tbody>
         </table>
+        </div>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none sm:hidden absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-white dark:from-gray-900 to-transparent"
+        />
       </div>
     </div>
   );

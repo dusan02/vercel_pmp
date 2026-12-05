@@ -80,20 +80,20 @@ export default function ScrollToTopButton({ showAfterPx = 300 }: ScrollToTopButt
         pointerEvents: 'auto',
       }}
       className={[
-        'fixed bottom-24 lg:bottom-10 right-6',
+        'fixed bottom-20 right-3 md:bottom-10 md:right-6',
         hideOnDesktop ? 'flex md:hidden' : 'flex',
-        'rounded-full shadow-xl',
-        'bg-blue-600 text-white',
+        'rounded-full shadow-lg md:shadow-xl',
+        'bg-blue-600/85 md:bg-blue-600 backdrop-blur-sm text-white',
         'hover:bg-blue-700 hover:shadow-2xl active:scale-95',
         'transition-all duration-300 ease-in-out',
-        'w-12 h-12',
+        'w-9 h-9 md:w-11 md:h-11',
         'items-center justify-center',
         'focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2',
         'dark:focus:ring-offset-slate-900',
         'opacity-100 translate-y-0',
       ].join(' ')}
     >
-      <ChevronUp size={28} strokeWidth={3} />
+      <ChevronUp className="w-5 h-5 md:w-6 md:h-6" strokeWidth={2.75} />
     </button>
   );
 }

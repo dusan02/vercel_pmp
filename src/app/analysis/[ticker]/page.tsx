@@ -338,7 +338,7 @@ export default async function AnalysisPage({ params }: PageProps) {
         {/* Unified compact utility bar: Breadcrumb | Inline Stock Navigator (lg+) | Search */}
         <nav className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700" aria-label="Breadcrumb">
           <div className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8 py-1.5 sm:py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
-            <ol className="flex items-center space-x-1.5 text-xs sm:text-sm min-w-0 overflow-hidden shrink-0">
+            <ol className="hidden sm:flex items-center space-x-1.5 text-xs sm:text-sm min-w-0 overflow-hidden shrink-0">
               <li className="shrink-0"><Link href="/" className="text-gray-500 hover:text-blue-600 dark:text-gray-400">Home</Link></li>
               <li className="text-gray-400 shrink-0" aria-hidden="true">/</li>
               <li className="min-w-0"><Link href={breadcrumbMid.url.replace(baseUrl, '')} className="block text-gray-500 hover:text-blue-600 dark:text-gray-400 truncate max-w-[11rem] sm:max-w-[14rem]">{breadcrumbMid.name}</Link></li>
