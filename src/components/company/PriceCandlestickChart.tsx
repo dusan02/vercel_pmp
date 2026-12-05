@@ -977,7 +977,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
             className="text-gray-500 dark:text-gray-500"
             tickLine={false}
             axisLine={false}
-            width={narrow ? 48 : 58}
+            width={narrow ? 54 : 64}
           />
           <Tooltip
             content={() => null}
@@ -997,13 +997,14 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
                 const vb = props.viewBox;
                 if (!vb || typeof vb.x !== 'number' || typeof vb.y !== 'number' || typeof vb.width !== 'number') return null;
                 const text = `$${stats.headline.toFixed(2)}`;
-                const pillW = Math.max(46, text.length * 6.2 + 10);
-                const px = vb.x + vb.width - pillW - 4;
+                const pillW = Math.max(48, text.length * 6.0 + 10);
+                // Place directly in the right Y-axis gutter (TradingView style) so it never covers recent candles
+                const px = vb.x + vb.width + 4;
                 const py = Math.max(2, vb.y - 9);
                 const color = stats.up ? UP : DOWN;
                 return (
                   <g style={{ pointerEvents: 'none' }}>
-                    <rect x={px} y={py} width={pillW} height={18} rx={4} fill={color} fillOpacity={0.92} />
+                    <rect x={px} y={py} width={pillW} height={18} rx={4} fill={color} />
                     <text
                       x={px + pillW / 2}
                       y={py + 12.5}
