@@ -28,6 +28,7 @@ import { buildFlowPeriods, type StatementRow } from '@/components/company/analys
 import { AnalysisHero } from '@/components/company/analysis/sections/AnalysisHero';
 import { TickerNavigator } from '@/components/company/analysis/TickerNavigator';
 import { AnalysisSectionNav, type SectionNavItem } from '@/components/company/analysis/AnalysisSectionNav';
+import { ChartWorkspaceSplit } from '@/components/company/analysis/ChartWorkspaceSplit';
 import { getTickerNav, getSimilarTickers } from '@/lib/analysis/tickerNav';
 import { TrackPageEvent } from '@/components/analytics/TrackPageEvent';
 import { KeyInsightsSection } from '@/components/company/analysis/sections/KeyInsightsSection';
@@ -429,9 +430,10 @@ export default async function AnalysisPage({ params }: PageProps) {
             </div>
           )}
 
-          {/* ROW 2 (Above the fold): Main Price & Valuation Chart (left) + Profile Radar & Gaussian RSI/Dip (right rail) */}
-          <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_23.5rem] lg:items-stretch">
-            <div id="price-chart" className="scroll-mt-16 min-w-0 h-full">
+          {/* ROW 2 (Above the fold): Main Price & Valuation Chart (left) + vertical expand handle + Profile Radar & Gaussian RSI/Dip (right rail) */}
+          <ChartWorkspaceSplit
+            ticker={tickerUpper}
+            chart={
               <PriceHistorySection
                 ticker={tickerUpper}
                 companyName={companyName}
@@ -442,18 +444,20 @@ export default async function AnalysisPage({ params }: PageProps) {
                 changeLabel={marketSession === 'closed' ? 'at last close' : marketSession === 'pre' ? 'pre-market' : marketSession === 'after' ? 'after-hours' : 'day'}
                 embedded
               />
-            </div>
-            <div className="flex flex-col gap-4 min-w-0">
-              {hasPillars && pillarVals && (
-                <div className="hidden lg:block shrink-0">
-                  <PillarsRadar pillars={pillarVals} previous={analysisData?.pillarsPrev ?? null} peer={peerPillars} />
+            }
+            sidebar={
+              <>
+                {hasPillars && pillarVals && (
+                  <div className="hidden lg:block shrink-0">
+                    <PillarsRadar pillars={pillarVals} previous={analysisData?.pillarsPrev ?? null} peer={peerPillars} />
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <TechnicalDipSection ticker={tickerUpper} initialItem={dipData} />
                 </div>
-              )}
-              <div className="flex-1 min-w-0">
-                <TechnicalDipSection ticker={tickerUpper} initialItem={dipData} />
-              </div>
-            </div>
-          </div>
+              </>
+            }
+          />
 
           {/* Sticky quick-jump section navigation bar with active scroll-spy */}
           <AnalysisSectionNav
