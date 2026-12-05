@@ -135,7 +135,8 @@ export function AnalysisHero({
     !isPeDistorted(peHistory.current, peHistory.median);
 
   return (
-    <div className="min-w-0 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 px-4 py-3 sm:px-5 sm:py-3.5">
+    <div className="h-full flex flex-col justify-between min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] px-4 py-3 sm:px-5 sm:py-3.5">
+      <div>
       {/* Tier 1: Identity + Inline Quote (left) | Action CTAs (right) */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-x-4 gap-y-2.5">
         <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -428,6 +429,7 @@ export function AnalysisHero({
             )}
         </div>
       )}
+      </div>
       {/* Integrated Company Overview, Screen Badges & Quick Deep-Dive Links Footer */}
       {(() => {
         const hasOverview = !!(description || headquarters || employees != null || websiteUrl);

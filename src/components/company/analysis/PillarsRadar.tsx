@@ -128,13 +128,13 @@ export default function PillarsRadar({
         hasPrev ? score - (previous!.scores[k] ?? score) : 0;
 
     return (
-        <section className="flex flex-col gap-1.5 rounded-xl border border-gray-200 bg-white p-3.5 sm:p-4 dark:border-gray-800 dark:bg-gray-900" aria-label="Company profile scores">
+        <section className="h-full flex flex-col justify-between gap-1 rounded-xl border border-gray-200/80 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:border-gray-800 dark:bg-gray-900" aria-label="Company profile scores">
             <h2 className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 Profile
             </h2>
             <svg
                 viewBox="0 0 284 206"
-                className="mt-0.5 w-full max-h-[190px]"
+                className="w-full max-h-[172px]"
                 role="img"
                 aria-label={`Radar profile: ${axes.map((p, i) => `${p?.label ?? SHORT_LABEL[AXIS_ORDER[i]!]} ${p?.score ?? 0}`).join(', ')}`}
             >

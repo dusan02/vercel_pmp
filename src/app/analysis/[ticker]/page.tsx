@@ -28,7 +28,6 @@ import { buildFlowPeriods, type StatementRow } from '@/components/company/analys
 import { AnalysisHero } from '@/components/company/analysis/sections/AnalysisHero';
 import { TickerNavigator } from '@/components/company/analysis/TickerNavigator';
 import { AnalysisSectionNav, type SectionNavItem } from '@/components/company/analysis/AnalysisSectionNav';
-import { ChartWorkspaceSplit } from '@/components/company/analysis/ChartWorkspaceSplit';
 import { getTickerNav, getSimilarTickers } from '@/lib/analysis/tickerNav';
 import { TrackPageEvent } from '@/components/analytics/TrackPageEvent';
 import { KeyInsightsSection } from '@/components/company/analysis/sections/KeyInsightsSection';
@@ -374,8 +373,8 @@ export default async function AnalysisPage({ params }: PageProps) {
             />
           )}
 
-          {/* ROW 1: Compact full-width Hero Card (Quote, Stats, Range Bars, About, Reports & Screen Badges) */}
-          <div className="mb-3">
+          {/* ROW 1: Compact Hero Card (left) + Compact 6-Axis Profile Radar (right) */}
+          <div className={`mb-3 grid grid-cols-1 gap-4 ${hasPillars ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : ''} lg:items-stretch`}>
             <AnalysisHero
               ticker={tickerUpper}
               companyName={companyName}
@@ -421,6 +420,11 @@ export default async function AnalysisPage({ params }: PageProps) {
                 </div>
               ) : undefined}
             />
+            {hasPillars && pillarVals && (
+              <div className="hidden lg:block h-full">
+                <PillarsRadar pillars={pillarVals} previous={analysisData?.pillarsPrev ?? null} peer={peerPillars} />
+              </div>
+            )}
           </div>
 
           {/* Mobile-only profile chips — quick score strip right above the chart on phones */}
@@ -430,34 +434,19 @@ export default async function AnalysisPage({ params }: PageProps) {
             </div>
           )}
 
-          {/* ROW 2 (Above the fold): Main Price & Valuation Chart (left) + vertical expand handle + Profile Radar & Gaussian RSI/Dip (right rail) */}
-          <ChartWorkspaceSplit
-            ticker={tickerUpper}
-            chart={
-              <PriceHistorySection
-                ticker={tickerUpper}
-                companyName={companyName}
-                nav={tickerNav}
-                similar={similarTickers}
-                currentPrice={displayPrice}
-                currentChangePct={displayChangePct}
-                changeLabel={marketSession === 'closed' ? 'at last close' : marketSession === 'pre' ? 'pre-market' : marketSession === 'after' ? 'after-hours' : 'day'}
-                embedded
-              />
-            }
-            sidebar={
-              <>
-                {hasPillars && pillarVals && (
-                  <div className="hidden lg:block shrink-0">
-                    <PillarsRadar pillars={pillarVals} previous={analysisData?.pillarsPrev ?? null} peer={peerPillars} />
-                  </div>
-                )}
-                <div className="flex-1 min-w-0">
-                  <TechnicalDipSection ticker={tickerUpper} initialItem={dipData} />
-                </div>
-              </>
-            }
-          />
+          {/* ROW 2 (Above the fold): Full-width Price & Valuation Chart */}
+          <div id="price-chart" className="scroll-mt-16 mb-4 min-w-0">
+            <PriceHistorySection
+              ticker={tickerUpper}
+              companyName={companyName}
+              nav={tickerNav}
+              similar={similarTickers}
+              currentPrice={displayPrice}
+              currentChangePct={displayChangePct}
+              changeLabel={marketSession === 'closed' ? 'at last close' : marketSession === 'pre' ? 'pre-market' : marketSession === 'after' ? 'after-hours' : 'day'}
+              embedded
+            />
+          </div>
 
           {/* Sticky quick-jump section navigation bar with active scroll-spy */}
           <AnalysisSectionNav
@@ -465,7 +454,7 @@ export default async function AnalysisPage({ params }: PageProps) {
             formattedPrice={displayPrice != null ? formatPrice(displayPrice) : null}
             items={[
               { id: 'price-chart', label: 'Price & Valuation' },
-              { id: 'verdict-grid', label: 'Verdict & Intraday' },
+              { id: 'verdict-grid', label: 'Dip, Verdict & Intraday' },
               { id: 'market-profile', label: isEtf ? 'Alpha & Dividends' : 'Alpha, Peers & Dividends' },
               ...(!isEtf ? [{ id: 'key-metrics', label: 'Key Metrics' }] : []),
               ...(!isEtf ? [{ id: 'financial-charts', label: 'Financials & Sankey' }] : []),
@@ -474,10 +463,12 @@ export default async function AnalysisPage({ params }: PageProps) {
             ] as SectionNavItem[]}
           />
 
-          {/* ROW 3: 2-Column 50/50 Decision & Intraday Grid
-              Col 1: Unified PMP Verdict & Thesis (Strengths + Bull Case + Risk Flags)
-              Col 2: Live Intraday 5-min Chart + What's Happening Catalyst */}
-          <div id="verdict-grid" className="scroll-mt-16 mb-6 grid gap-4 grid-cols-1 lg:grid-cols-2 lg:items-stretch">
+          {/* ROW 3: 3-Column Balanced Grid
+              Col 1: Gaussian RSI & Dip Curve + 3-Tranche Plan
+              Col 2: Unified PMP Verdict & Thesis (Strengths + Bull Case + Risk Flags)
+              Col 3: Live Intraday 5-min Chart + What's Happening Catalyst */}
+          <div id="verdict-grid" className="scroll-mt-16 mb-6 grid gap-4 grid-cols-1 lg:grid-cols-[23.5rem_minmax(0,1fr)_minmax(0,1fr)] lg:items-stretch">
+            <TechnicalDipSection ticker={tickerUpper} initialItem={dipData} />
             <PmpVerdict
               pillars={pillarVals}
               insufficientData={effectiveInsufficientData}
