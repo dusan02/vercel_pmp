@@ -39,6 +39,7 @@
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",
     "db:seed": "tsx prisma/seed.ts",
+    "db:seed:e2e": "tsx prisma/seed.e2e.ts",
     "db:add-sp500": "tsx scripts/add-sp500-tickers.ts",
     "db:add-international": "tsx scripts/add-international-tickers.ts",
     "db:bootstrap-static": "tsx scripts/bootstrap-static-data.ts",
