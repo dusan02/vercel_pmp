@@ -70,7 +70,7 @@ jobs:
 
   smoke-test:
     name: Build & Smoke Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       DATABASE_URL: "file:./prisma/data/dev.db"
       POLYGON_API_KEY: "dummy_key_for_ci_build"
@@ -168,13 +168,13 @@ jobs:
 
       - name: Run Playwright E2E smoke tests
         env:
-          PLAYWRIGHT_BASE_URL: http://localhost:3000
+          PLAYWRIGHT_BASE_URL: http://localhost:3005
         run: |
-          npx next start -p 3000 &
+          npx next start -p 3005 &
           SERVER_PID=$!
           trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
-            curl -sf -o /dev/null http://localhost:3000/api/health && break
+            curl -sf -o /dev/null http://localhost:3005/api/health && break
             sleep 2
           done
           npm run test:e2e:smoke
