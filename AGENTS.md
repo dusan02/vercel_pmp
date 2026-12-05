@@ -192,3 +192,21 @@ Stav: **Ship → Measure → Learn**. Žiadny nový feature development kým nep
 - `ew-scores.json` = externý manuálny export; importer beží denne, ale freshness závisí od upstream mtime — kontrolovať `ls -la data/ew-scores.json`
 - SQLite single-writer — prvý scaling bottleneck pri raste traffic; migrácia na Postgres až pri dôkaze loadu
 - Homepage SSR self-fetchuje vlastné API (`localhost:3001`) — náchylné na cold-start timeouty
+
+## E2E Testing Rules (Playwright)
+
+- **Priorita lokátorov (prísne poradie)**: `getByTestId` > `getByRole` > `getByLabel` > `getByText`. **Prísny zákaz XPath** a krehkých generovaných CSS selektorov (Tailwind utility reťazce, náhodné triedy, hlboké `nth-child`). Ak chýba stabilný selektor, radšej pridaj `data-testid` do komponentu.
+- **Zákaz `page.waitForTimeout()`**: žiadne pevné časové pauzy. Vždy používaj web-first assertions (`await expect(locator).toBeVisible()`) alebo explicitné čakanie na sieť (`await page.waitForResponse(...)`).
+- **Povinný monitoring runtime chýb a 5xx**: každý browser E2E test musí importovať zdieľanú fixture z `e2e/fixtures/base.ts`, ktorá automaticky sleduje `pageerror`, `console.error` a 5xx API odpovede a zhodí test pri akejkoľvek neočakávanej chybe.
+- **Overenie stability pred dokončením**: každý nový alebo upravený E2E test musí pred dokončením prejsť lokálne cez `npx playwright test --repeat-each=3` bez retry (0 flaky behov).
+- **Spúšťanie**: `npm run test:e2e` (všetky testy), `npm run test:e2e:smoke` (`@smoke` Golden Path), `npm run test:e2e:ui` (interaktívny UI runner). Cieľovú URL možno prepísať cez `PLAYWRIGHT_BASE_URL` (default `http://localhost:3000`).
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

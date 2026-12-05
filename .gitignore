@@ -104,3 +104,7 @@ data/quant/
 data/sec/
 src/lib/heatmap/data/
 src/lib/quant/p4-engine/db/client/
+
+# Playwright E2E artifacts
+playwright-report/
+test-results/
