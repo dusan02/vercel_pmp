@@ -334,25 +334,30 @@ export default async function AnalysisPage({ params }: PageProps) {
       <TrackPageEvent name="view_item" params={{ item_id: tickerUpper, item_type: 'analysis' }} />
 
       <div id="top" className="min-h-screen bg-gray-50 dark:bg-gray-900">
-        {/* Breadcrumb */}
+        {/* Unified compact utility bar: Breadcrumb | Inline Stock Navigator (lg+) | Search */}
         <nav className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700" aria-label="Breadcrumb">
-          <div className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-            <ol className="flex items-center space-x-2 text-sm min-w-0 overflow-hidden">
+          <div className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8 py-1.5 sm:py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
+            <ol className="flex items-center space-x-1.5 text-xs sm:text-sm min-w-0 overflow-hidden shrink-0">
               <li className="shrink-0"><Link href="/" className="text-gray-500 hover:text-blue-600 dark:text-gray-400">Home</Link></li>
-              <li className="text-gray-500 shrink-0" aria-hidden="true">/</li>
-              <li className="min-w-0"><Link href={breadcrumbMid.url.replace(baseUrl, '')} className="block text-gray-500 hover:text-blue-600 dark:text-gray-400 truncate max-w-[12rem] sm:max-w-none">{breadcrumbMid.name}</Link></li>
-              <li className="text-gray-500 shrink-0" aria-hidden="true">/</li>
-              <li className="text-gray-900 dark:text-gray-100 font-medium shrink-0" aria-current="page">{tickerUpper}</li>
+              <li className="text-gray-400 shrink-0" aria-hidden="true">/</li>
+              <li className="min-w-0"><Link href={breadcrumbMid.url.replace(baseUrl, '')} className="block text-gray-500 hover:text-blue-600 dark:text-gray-400 truncate max-w-[11rem] sm:max-w-[14rem]">{breadcrumbMid.name}</Link></li>
+              <li className="text-gray-400 shrink-0" aria-hidden="true">/</li>
+              <li className="text-gray-900 dark:text-gray-100 font-semibold shrink-0" aria-current="page">{tickerUpper}</li>
             </ol>
-            <div className="w-full sm:max-w-xs sm:ml-auto shrink-0">
+            {tickerNav && (
+              <div className="hidden lg:flex items-center justify-center min-w-0">
+                <TickerNavigator symbol={tickerUpper} nav={tickerNav} inline />
+              </div>
+            )}
+            <div className="w-full sm:w-64 sm:ml-auto lg:ml-0 shrink-0">
               <AnalysisStockSearch placeholder="Analyze another stock…" />
             </div>
           </div>
         </nav>
 
-        <main className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <main className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-6">
           {tickerNav && (
-            <div className="mb-4">
+            <div className="mb-2.5 lg:hidden">
               <TickerNavigator symbol={tickerUpper} nav={tickerNav} />
             </div>
           )}
@@ -367,26 +372,8 @@ export default async function AnalysisPage({ params }: PageProps) {
             />
           )}
 
-          {/* Screen badges — which quick screens this stock currently passes.
-              SSR chips double as internal links to the filtered screener. */}
-          {matchedScreens.length > 0 && (
-            <div className="mb-4 flex flex-wrap items-center gap-1.5" data-testid="screen-badges">
-              <span className="text-[11px] font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mr-1">In screens:</span>
-              {matchedScreens.map((s) => (
-                <Link
-                  key={s.label}
-                  href={s.href}
-                  title={s.tip}
-                  className="text-[11px] px-2.5 py-1 rounded-full border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:border-indigo-400 transition-colors"
-                >
-                  <span className="inline-flex items-center gap-1">{renderPresetIcon(s.icon)}{s.label}</span>
-                </Link>
-              ))}
-            </div>
-          )}
-
-          {/* ROW 1: Hero Card (with integrated About & Report Pills) + 6-Axis Profile Radar */}
-          <div className={`mb-4 grid grid-cols-1 gap-4 ${hasPillars ? 'lg:grid-cols-[minmax(0,1fr)_23.5rem]' : ''} lg:items-stretch`}>
+          {/* ROW 1: Compact full-width Hero Card (Quote, Stats, Range Bars, About, Reports & Screen Badges) */}
+          <div className="mb-3">
             <AnalysisHero
               ticker={tickerUpper}
               companyName={companyName}
@@ -416,7 +403,45 @@ export default async function AnalysisPage({ params }: PageProps) {
               headquarters={data?.headquarters ?? null}
               employees={data?.employees ?? null}
               websiteUrl={data?.websiteUrl ?? null}
+              screenBadges={matchedScreens.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1" data-testid="screen-badges">
+                  <span className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mr-0.5">Screens:</span>
+                  {matchedScreens.map((s) => (
+                    <Link
+                      key={s.label}
+                      href={s.href}
+                      title={s.tip}
+                      className="text-[11px] px-2 py-0.5 rounded-full border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:border-indigo-400 transition-colors"
+                    >
+                      <span className="inline-flex items-center gap-1">{renderPresetIcon(s.icon)}{s.label}</span>
+                    </Link>
+                  ))}
+                </div>
+              ) : undefined}
             />
+          </div>
+
+          {/* Mobile-only profile chips — quick score strip right above the chart on phones */}
+          {hasPillars && pillarVals && (
+            <div className="mb-3 lg:hidden">
+              <PillarChips pillars={pillarVals} />
+            </div>
+          )}
+
+          {/* ROW 2 (Above the fold): Main Price & Valuation Chart (left) + 6-Axis Profile Radar (right) */}
+          <div className={`mb-4 grid grid-cols-1 gap-4 ${hasPillars ? 'lg:grid-cols-[minmax(0,1fr)_23.5rem]' : ''} lg:items-stretch`}>
+            <div id="price-chart" className="scroll-mt-16 min-w-0 h-full">
+              <PriceHistorySection
+                ticker={tickerUpper}
+                companyName={companyName}
+                nav={tickerNav}
+                similar={similarTickers}
+                currentPrice={displayPrice}
+                currentChangePct={displayChangePct}
+                changeLabel={marketSession === 'closed' ? 'at last close' : marketSession === 'pre' ? 'pre-market' : marketSession === 'after' ? 'after-hours' : 'day'}
+                embedded
+              />
+            </div>
             {hasPillars && pillarVals && (
               <div className="hidden lg:block h-full">
                 <PillarsRadar pillars={pillarVals} previous={analysisData?.pillarsPrev ?? null} peer={peerPillars} />
@@ -424,62 +449,10 @@ export default async function AnalysisPage({ params }: PageProps) {
             )}
           </div>
 
-          {/* Mobile-only profile chips — quick score strip right under the hero on phones */}
-          {hasPillars && pillarVals && (
-            <div className="mb-4 lg:hidden">
-              <PillarChips pillars={pillarVals} />
-            </div>
-          )}
-
-          {/* ROW 2: 3-Column Decision, Intraday & Statistical Dip Grid
-              Col 1: Unified PMP Verdict & Thesis (Strengths + Bull Case + Risk Flags)
-              Col 2: Live Intraday 5-min Chart + What's Happening Catalyst
-              Col 3: Gaussian RSI & Dip Curve + 3-Tranche Plan */}
-          <div className="mb-6 grid gap-4 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_23.5rem] lg:items-stretch">
-            <PmpVerdict
-              pillars={pillarVals}
-              insufficientData={effectiveInsufficientData}
-              pePercentile={analysisData?.valuationHistoryStats?.pe?.percentile ?? cachedAc?.pePercentile ?? null}
-              peCurrent={displayPeRatio}
-              peMedian={analysisData?.valuationHistoryStats?.pe?.median ?? null}
-              peYears={analysisData?.valuationHistoryStats?.pe?.years ?? null}
-              psPercentile={analysisData?.valuationHistoryStats?.ps?.percentile ?? null}
-              forwardPe={analysisData?.finnhubMetrics?.forwardPe ?? data?.finnhubMetrics?.forwardPe ?? null}
-              revenueGrowthYoY={analysisData?.finnhubMetrics?.revenueGrowth ?? data?.finnhubMetrics?.revenueGrowth ?? null}
-              revenueCagr={analysisData?.revenueCagr ?? cachedAc?.revenueCagr ?? null}
-              changePct={displayChangePct}
-              moversReason={data?.moversReason ?? null}
-              moversCategory={data?.moversCategory ?? null}
-              moversZScore={data?.latestMoversZScore ?? null}
-              moversRvol={data?.latestMoversRVOL ?? null}
-              analysisData={analysisData}
-              cache={data?.analysisCache ?? null}
-              roe={roeStat}
-              assetType={data?.assetType ?? null}
-              dipItem={dipData}
-            />
-            <div className="flex min-w-0 flex-col gap-3.5 h-full">
-              <IntradayChart ticker={tickerUpper} />
-              <MoverInsightSection
-                ticker={tickerUpper}
-                moversReason={data?.moversReason ?? null}
-                moversCategory={data?.moversCategory ?? null}
-                aiConfidence={data?.aiConfidence ?? null}
-                isSbcAlert={data?.isSbcAlert ?? null}
-                changePct={displayChangePct}
-                topNews={topNews}
-                earningsDate={nextEarnings?.date ?? null}
-                earningsDays={earningsDays}
-                lastMove={recentMoves[0] ?? null}
-              />
-            </div>
-            <TechnicalDipSection ticker={tickerUpper} initialItem={dipData} />
-          </div>
-
           {/* Sticky quick-jump section navigation bar */}
           <nav
             aria-label="Analysis sections"
-            className="sticky top-0 z-20 mb-5 -mx-4 px-4 sm:mx-0 sm:px-3 py-1.5 sm:py-2 bg-gray-50/90 dark:bg-gray-900/90 backdrop-blur-md border-b sm:border sm:rounded-xl border-gray-200/80 dark:border-gray-800/80 flex items-center justify-between gap-3 overflow-x-auto scrollbar-none"
+            className="sticky top-0 z-20 mb-4 -mx-4 px-4 sm:mx-0 sm:px-3 py-1.5 sm:py-2 bg-gray-50/90 dark:bg-gray-900/90 backdrop-blur-md border-b sm:border sm:rounded-xl border-gray-200/80 dark:border-gray-800/80 flex items-center justify-between gap-3 overflow-x-auto scrollbar-none"
           >
             <div className="flex items-center gap-1 shrink-0">
               <span className="hidden sm:inline-flex items-center gap-1.5 pr-2.5 mr-1 border-r border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-800 dark:text-gray-100 tabular-nums">
@@ -495,6 +468,12 @@ export default async function AnalysisPage({ params }: PageProps) {
                 className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-gray-800 transition-colors whitespace-nowrap"
               >
                 Price &amp; Valuation
+              </a>
+              <a
+                href="#verdict-grid"
+                className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-gray-800 transition-colors whitespace-nowrap"
+              >
+                Verdict &amp; Dip
               </a>
               <a
                 href="#market-profile"
@@ -541,17 +520,49 @@ export default async function AnalysisPage({ params }: PageProps) {
             </a>
           </nav>
 
-          {/* Price history — full-width section */}
-          <div id="price-chart" className="scroll-mt-16">
-            <PriceHistorySection
-              ticker={tickerUpper}
-              companyName={companyName}
-              nav={tickerNav}
-              similar={similarTickers}
-              currentPrice={displayPrice}
-              currentChangePct={displayChangePct}
-              changeLabel={marketSession === 'closed' ? 'at last close' : marketSession === 'pre' ? 'pre-market' : marketSession === 'after' ? 'after-hours' : 'day'}
+          {/* ROW 3: 3-Column Decision, Intraday & Statistical Dip Grid
+              Col 1: Unified PMP Verdict & Thesis (Strengths + Bull Case + Risk Flags)
+              Col 2: Live Intraday 5-min Chart + What's Happening Catalyst
+              Col 3: Gaussian RSI & Dip Curve + 3-Tranche Plan */}
+          <div id="verdict-grid" className="scroll-mt-16 mb-6 grid gap-4 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_23.5rem] lg:items-stretch">
+            <PmpVerdict
+              pillars={pillarVals}
+              insufficientData={effectiveInsufficientData}
+              pePercentile={analysisData?.valuationHistoryStats?.pe?.percentile ?? cachedAc?.pePercentile ?? null}
+              peCurrent={displayPeRatio}
+              peMedian={analysisData?.valuationHistoryStats?.pe?.median ?? null}
+              peYears={analysisData?.valuationHistoryStats?.pe?.years ?? null}
+              psPercentile={analysisData?.valuationHistoryStats?.ps?.percentile ?? null}
+              forwardPe={analysisData?.finnhubMetrics?.forwardPe ?? data?.finnhubMetrics?.forwardPe ?? null}
+              revenueGrowthYoY={analysisData?.finnhubMetrics?.revenueGrowth ?? data?.finnhubMetrics?.revenueGrowth ?? null}
+              revenueCagr={analysisData?.revenueCagr ?? cachedAc?.revenueCagr ?? null}
+              changePct={displayChangePct}
+              moversReason={data?.moversReason ?? null}
+              moversCategory={data?.moversCategory ?? null}
+              moversZScore={data?.latestMoversZScore ?? null}
+              moversRvol={data?.latestMoversRVOL ?? null}
+              analysisData={analysisData}
+              cache={data?.analysisCache ?? null}
+              roe={roeStat}
+              assetType={data?.assetType ?? null}
+              dipItem={dipData}
             />
+            <div className="flex min-w-0 flex-col gap-3.5 h-full">
+              <IntradayChart ticker={tickerUpper} />
+              <MoverInsightSection
+                ticker={tickerUpper}
+                moversReason={data?.moversReason ?? null}
+                moversCategory={data?.moversCategory ?? null}
+                aiConfidence={data?.aiConfidence ?? null}
+                isSbcAlert={data?.isSbcAlert ?? null}
+                changePct={displayChangePct}
+                topNews={topNews}
+                earningsDate={nextEarnings?.date ?? null}
+                earningsDays={earningsDays}
+                lastMove={recentMoves[0] ?? null}
+              />
+            </div>
+            <TechnicalDipSection ticker={tickerUpper} initialItem={dipData} />
           </div>
 
           {/* S&P 500 Alpha Matrix, 1Y Risk, Industry Peers & Split-Adjusted Dividends */}

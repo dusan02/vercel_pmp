@@ -22,27 +22,28 @@ const DIMENSIONS: { id: NavDimension; short: string }[] = [
 ];
 
 function ArrowLink({
-    direction, neighbor, mode, from,
+    direction, neighbor, mode, from, inline = false,
 }: {
     direction: 'previous' | 'next';
     neighbor: { symbol: string; name: string | null } | null;
     mode: NavDimension;
     from: string;
+    inline?: boolean;
 }) {
     const dimLabel = mode === 'market_cap' ? 'market cap' : mode;
     const inner = (
         <>
             {direction === 'previous' && <span aria-hidden="true" className="text-gray-400">←</span>}
             <span className="font-semibold text-gray-800 dark:text-gray-100">{neighbor?.symbol ?? '—'}</span>
-            {neighbor?.name && (
+            {!inline && neighbor?.name && (
                 <span className="hidden sm:inline text-[11px] text-gray-400 dark:text-gray-500 truncate max-w-[9rem]">{neighbor.name}</span>
             )}
             {direction === 'next' && <span aria-hidden="true" className="text-gray-400">→</span>}
         </>
     );
-    const cls = `inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-sm min-w-[3.5rem] ${
-        direction === 'previous' ? 'justify-start' : 'justify-end'
-    }`;
+    const cls = `inline-flex items-center gap-1 rounded-md ${
+        inline ? 'px-1.5 py-0.5 text-xs min-w-[2.75rem]' : 'px-2 py-1 text-sm min-w-[3.5rem]'
+    } ${direction === 'previous' ? 'justify-start' : 'justify-end'}`;
     if (!neighbor) {
         return (
             <span
@@ -59,7 +60,7 @@ function ArrowLink({
             href={`/analysis/${neighbor.symbol}?nav=${mode}`}
             prefetch
             aria-label={`${direction === 'previous' ? 'Previous' : 'Next'} stock by ${dimLabel}: ${neighbor.symbol}`}
-            title={`${direction === 'previous' ? 'Previous' : 'Next'} ${dimLabel} stock by market cap`}
+            title={`${direction === 'previous' ? 'Previous' : 'Next'} ${dimLabel} stock${neighbor.name ? ` — ${neighbor.name}` : ''}`}
             onClick={() => event('stock_navigator_click', {
                 ticker_from: from,
                 ticker_to: neighbor.symbol,
@@ -73,13 +74,20 @@ function ArrowLink({
     );
 }
 
-export function TickerNavigator({ symbol, nav }: { symbol: string; nav: TickerNav }) {
+export function TickerNavigator({ symbol, nav, inline = false }: { symbol: string; nav: TickerNav; inline?: boolean }) {
     const { mode: activeMode, result, pick } = useTickerNavMode(nav);
     const active = result ?? nav.market_cap;
 
     return (
-        <nav aria-label="Stock navigator" className="flex items-center justify-between gap-2 sm:gap-3 rounded-xl border border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 sm:px-3 py-1.5">
-            <ArrowLink direction="previous" neighbor={active.prev} mode={activeMode} from={symbol} />
+        <nav
+            aria-label="Stock navigator"
+            className={
+                inline
+                    ? 'flex items-center gap-1.5 shrink-0'
+                    : 'flex items-center justify-between gap-2 sm:gap-3 rounded-xl border border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-800 px-2 sm:px-3 py-1'
+            }
+        >
+            <ArrowLink direction="previous" neighbor={active.prev} mode={activeMode} from={symbol} inline={inline} />
 
             <div className="flex items-center rounded-lg bg-gray-100 dark:bg-gray-900/70 p-0.5" role="group" aria-label="Navigation dimension">
                 {DIMENSIONS.map((d) => {
@@ -96,7 +104,7 @@ export function TickerNavigator({ symbol, nav }: { symbol: string; nav: TickerNa
                             onClick={() => pick(d.id)}
                             title={res.label ? `${d.short}: ${res.label}` : `${d.short} unavailable`}
                             aria-pressed={activeMode === d.id}
-                            className={`px-2 sm:px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors disabled:opacity-35 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${activeCls}`}
+                            className={`${inline ? 'px-2 py-0.5' : 'px-2 sm:px-2.5 py-1'} text-[11px] font-medium rounded-md transition-colors disabled:opacity-35 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${activeCls}`}
                         >
                             {d.short}
                         </button>
@@ -104,7 +112,7 @@ export function TickerNavigator({ symbol, nav }: { symbol: string; nav: TickerNa
                 })}
             </div>
 
-            <ArrowLink direction="next" neighbor={active.next} mode={activeMode} from={symbol} />
+            <ArrowLink direction="next" neighbor={active.next} mode={activeMode} from={symbol} inline={inline} />
         </nav>
     );
 }
