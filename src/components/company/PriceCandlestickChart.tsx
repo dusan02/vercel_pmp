@@ -55,6 +55,7 @@ import {
   fmtMetric,
   impliedPerShare,
   formatXTick,
+  formatDailyXTick,
   niceTicks,
   formatPriceTick,
   enrichCandles,
@@ -93,9 +94,9 @@ interface PriceCandlestickChartProps {
   /** Reports the active benchmark label while compare view is on (null when
    *  off) so the section header can swap its subtitle. */
   onCompareChange?: (label: string | null) => void;
-  /** Reports active chart mode (price vs valuation multiple) so the section
+  /** Reports active chart mode (price vs valuation multiple) and bar granularity so the section
    *  header subtitle stays accurate. */
-  onModeChange?: (info: { mode: ModeKey; metricLabel: string }) => void;
+  onModeChange?: (info: { mode: ModeKey; metricLabel: string; granularity: 'daily' | 'weekly'; period: PeriodLabel }) => void;
   /** Hide duplicate ticker nav + price headline when embedded directly below AnalysisHero. */
   compactHeader?: boolean;
   /** Optional inline title element rendered on the left of the compact toolbar row. */
@@ -105,6 +106,7 @@ interface PriceCandlestickChartProps {
 export function PriceCandlestickChart({ ticker, companyName, nav, similar, currentPrice, currentChangePct, changeLabel = 'day', onCompareChange, onModeChange, compactHeader = false, headerTitle }: PriceCandlestickChartProps) {
   const { mode: navMode, result: navRes } = useTickerNavMode(nav);
   const [allCandles, setAllCandles] = useState<Candle[] | null>(null);
+  const [dailyCandles, setDailyCandles] = useState<Candle[] | null>(null);
   const [valStats, setValStats] = useState<Partial<Record<MetricField, MetricStats>>>({});
   const [evNetDebt, setEvNetDebt] = useState<number | null>(null);
   const [fwdPeNow, setFwdPeNow] = useState<number | null>(null);
@@ -216,6 +218,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
       .then((json) => {
         if (!mounted) return;
         setAllCandles(Array.isArray(json.candles) ? json.candles : []);
+        setDailyCandles(Array.isArray(json.dailyCandles) ? json.dailyCandles : []);
         setValStats(
           json.valuationStats ?? (json.peStats ? { pe: json.peStats } : {}),
         );
@@ -281,7 +284,8 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
     else if (!valStats[metric]) setMetric('pe');
   }, [mode, metric, valStats, loading]);
 
-  const enriched: ChartPoint[] = useMemo(() => enrichCandles(allCandles), [allCandles]);
+  const enriched: ChartPoint[] = useMemo(() => enrichCandles(allCandles, 'weekly'), [allCandles]);
+  const enrichedDaily: ChartPoint[] = useMemo(() => enrichCandles(dailyCandles, 'daily'), [dailyCandles]);
 
   const metricSeries: ChartPoint[] = useMemo(() => {
     if (!metricStats) return enriched;
@@ -335,13 +339,24 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
   const bmLabel = benchmarkChoices.find((b) => b.sym === bmSym)?.label ?? bmSym ?? '';
   const bmActive = bmSym != null && bmSeries?.sym === bmSym && bmSeries.pts.length > 0;
 
+  const useDaily =
+    mode === 'price' &&
+    !bmActive &&
+    (activePeriod === '3M' || activePeriod === '6M' || activePeriod === 'YTD' || activePeriod === '1Y') &&
+    enrichedDaily.length > 0;
+
   useEffect(() => {
     onCompareChange?.(bmActive ? bmLabel : null);
   }, [bmActive, bmLabel, onCompareChange]);
 
   useEffect(() => {
-    onModeChange?.({ mode, metricLabel: activeMetric.label });
-  }, [mode, activeMetric.label, onModeChange]);
+    onModeChange?.({
+      mode,
+      metricLabel: activeMetric.label,
+      granularity: useDaily ? 'daily' : 'weekly',
+      period: activePeriod,
+    });
+  }, [mode, activeMetric.label, useDaily, activePeriod, onModeChange]);
 
   const bmByWeek = useMemo(() => {
     const m = new Map<number, number>();
@@ -350,7 +365,8 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
   }, [bmSeries, bmActive]);
 
   const data: ChartPoint[] = useMemo(() => {
-    const w = enriched.filter((p) => p.t >= periodCutoffMs);
+    const source = useDaily ? enrichedDaily : enriched;
+    const w = source.filter((p) => p.t >= periodCutoffMs);
     if (!bmByWeek.size || !w.length) return w;
     const firstC = w[0]!.c;
     let bmFirst: number | null = null;
@@ -375,7 +391,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
         bandR: above === false ? [bmp!, chg] : null,
       };
     });
-  }, [enriched, periodCutoffMs, bmByWeek]);
+  }, [enriched, enrichedDaily, useDaily, periodCutoffMs, bmByWeek]);
 
   const [peBrush, setPeBrush] = useState<{ startIndex: number; endIndex: number } | null>(null);
   const [peEpoch, setPeEpoch] = useState(0);
@@ -963,7 +979,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
           <XAxis
             dataKey="date"
             scale="band"
-            tickFormatter={formatXTick}
+            tickFormatter={useDaily && (activePeriod === '3M' || activePeriod === '6M' || activePeriod === 'YTD') ? formatDailyXTick : formatXTick}
             minTickGap={40}
             tick={{ fontSize: CHART_FONT.axis, fill: 'currentColor' }}
             className="text-gray-500 dark:text-gray-500"

@@ -99,6 +99,8 @@ export interface FairValueSummary {
 export interface CandlesPayload {
   symbol: string;
   candles: Candle[];
+  /** Last ~400 trading days (~1.6Y) of daily OHLCV bars for crisp 3M / 6M / YTD / 1Y views. */
+  dailyCandles?: Candle[];
   fairValue?: FairValueSummary | null;
   peStats?: MetricStats | null;
   valuationStats?: Partial<Record<ValuationMetricKey, MetricStats>> | null;
@@ -262,7 +264,7 @@ async function buildCandlesPayload(symbol: string): Promise<CandlesPayload> {
     }
   }
 
-  const cacheKey = `candles:${symbol}`;
+  const cacheKey = `candles:v2:${symbol}`;
 
   if (!aggs.length) {
     const emptyResponse: CandlesPayload = { symbol, candles: [] };
@@ -452,9 +454,39 @@ async function buildCandlesPayload(symbol: string): Promise<CandlesPayload> {
     }
   } catch { /* fair value overlay is optional */ }
 
+  // Build last ~400 daily candles (~1.6Y) so 3M / 6M / YTD / 1Y render crisp daily bars
+  // (including 200-day SMA warm-up) without any extra Polygon or DB calls.
+  const valByDate = new Map<string, (typeof dbData.valRows)[number]>();
+  for (const r of dbData.valRows) {
+    valByDate.set(r.date.toISOString().slice(0, 10), r);
+  }
+  const weeklyByKey = new Map<number, Candle>();
+  for (const wc of candles) {
+    weeklyByKey.set(Math.floor((wc.t - MS_MONDAY_OFFSET) / MS_WEEK), wc);
+  }
+  const dailyCandles: Candle[] = aggs
+    .filter((a) => a && a.o > 0 && a.h > 0 && a.l > 0 && a.c > 0)
+    .slice(-400)
+    .map((a) => {
+      const iso = new Date(a.t).toISOString().slice(0, 10);
+      const r = valByDate.get(iso);
+      const wk = weeklyByKey.get(Math.floor((a.t - MS_MONDAY_OFFSET) / MS_WEEK));
+      return {
+        t: a.t,
+        o: parseFloat(a.o.toFixed(2)),
+        h: parseFloat(a.h.toFixed(2)),
+        l: parseFloat(a.l.toFixed(2)),
+        c: parseFloat(a.c.toFixed(2)),
+        v: Math.round(a.v),
+        ...(r?.peRatio != null ? { pe: r.peRatio } : wk?.pe != null ? { pe: wk.pe } : {}),
+        ...(wk?.fv != null ? { fv: wk.fv, fvBear: wk.fvBear ?? null, fvBull: wk.fvBull ?? null, fvMethod: wk.fvMethod ?? null } : {}),
+      };
+    });
+
   const responseBody: CandlesPayload = {
     symbol,
     candles,
+    dailyCandles,
     fairValue,
     // Back-compat alias — the deployed P/E view reads peStats; the new
     // multi-metric view reads valuationStats.
@@ -508,7 +540,7 @@ export async function getCandlesPayload(symbolInput: string): Promise<CandlesPay
     return mem.payload;
   }
 
-  const cacheKey = `candles:${symbol}`;
+  const cacheKey = `candles:v2:${symbol}`;
   try {
     const raw = (await getCachedData(cacheKey)) as StoredCandlesEntry | null;
     if (raw && Array.isArray(raw.candles)) {

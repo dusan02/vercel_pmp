@@ -250,6 +250,11 @@ export function formatXTick(dateStr: string) {
   return d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
 }
 
+export function formatDailyXTick(dateStr: string) {
+  const d = new Date(dateStr);
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
 export function fmtVol(v: number) {
   if (v >= 1e9) return `${(v / 1e9).toFixed(2)}B`;
   if (v >= 1e6) return `${(v / 1e6).toFixed(2)}M`;
@@ -286,17 +291,17 @@ export function formatPriceTick(v: number): string {
 }
 
 /**
- * Enrich raw weekly candles with technical indicators (SMA20/50/200, Bollinger,
- * RSI14, MACD), volume-spike flags, implied EPS, and fair-value step markers.
+ * Enrich raw candles (weekly or daily) with technical indicators (SMA20/50/200,
+ * Bollinger, RSI14, MACD), volume-spike flags, implied EPS, and fair-value step markers.
  */
-export function enrichCandles(allCandles: Candle[] | null): ChartPoint[] {
+export function enrichCandles(allCandles: Candle[] | null, granularity: 'weekly' | 'daily' = 'weekly'): ChartPoint[] {
   if (!allCandles) return [];
   const sorted = [...allCandles].sort((a, b) => a.t - b.t);
   const closes = sorted.map((c) => c.c);
   const sma20 = rollingMean(closes, 20);
   const sma50 = rollingMean(closes, 50);
-  // 40 weekly bars ≈ the 200-day average investors actually mean by SMA200
-  const sma200 = rollingMean(closes, 40);
+  // Daily mode uses true 200-day SMA; weekly mode uses 40 weekly bars ≈ 200 trading days
+  const sma200 = rollingMean(closes, granularity === 'daily' ? 200 : 40);
   const volSma = rollingMean(sorted.map((c) => c.v || 0), 20);
   const std20 = rollingStd(closes, 20);
   const rsiArr = rsi(closes, 14);
