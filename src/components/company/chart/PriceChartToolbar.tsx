@@ -93,12 +93,15 @@ export interface PriceChartHeaderToolbarProps {
   toggleInd: (k: IndKey) => void;
   /** When embedded right below AnalysisHero, omit duplicate price headline in price mode. */
   compactHeader?: boolean;
+  /** Optional inline section title (icon + "Price History") rendered on the same row as the toolbar. */
+  headerTitle?: React.ReactNode;
 }
 
 /** Price / valuation headline + overlays / tools / period controls for PriceCandlestickChart. */
 export function PriceChartHeaderToolbar({
   ticker,
   compactHeader = false,
+  headerTitle,
   mode,
   metric,
   activeMetric,
@@ -139,10 +142,11 @@ export function PriceChartHeaderToolbar({
   toggleInd,
 }: PriceChartHeaderToolbarProps) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-start justify-between mb-3 gap-2">
+    <div className={`flex flex-col sm:flex-row sm:items-center justify-between ${compactHeader ? 'mb-1.5' : 'mb-3'} gap-2`}>
       {mode === 'pe' && peHeadline ? (
-        <div key={metric} className="flex items-baseline gap-2 flex-wrap flex-1 min-w-0 pmp-fade-up">
-          <span className="text-2xl font-bold text-gray-900 dark:text-white tabular-nums">
+        <div key={metric} className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0 pmp-fade-up">
+          {headerTitle}
+          <span className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white tabular-nums">
             {peHeadline.peLive != null ? fmtMetric(peHeadline.peLive, activeMetric.unit) : 'n/m'}
           </span>
           {peHeadline.isConsensus && (
@@ -167,7 +171,8 @@ export function PriceChartHeaderToolbar({
           )}
         </div>
       ) : stats && (
-        <div key="price" className="flex items-center gap-2 flex-wrap flex-1 min-w-0 pmp-fade-up">
+        <div key="price" className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0 pmp-fade-up">
+          {headerTitle}
           {!compactHeader && (
             <>
               <span className="text-2xl font-bold text-gray-900 dark:text-white tabular-nums">
@@ -560,7 +565,7 @@ export function ChartDrawingRail({
     <div
       role="toolbar"
       aria-label="Chart drawing tools"
-      className="flex sm:flex-col items-center gap-1 p-1 rounded-lg bg-gray-50/90 dark:bg-gray-800/70 border border-gray-200/80 dark:border-gray-700/60 shrink-0 self-start sm:self-center overflow-x-auto max-w-full"
+      className="flex sm:flex-col items-center gap-0.5 p-1 rounded-lg bg-gray-50/90 dark:bg-gray-800/70 border border-gray-200/80 dark:border-gray-700/60 shrink-0 self-start sm:self-center overflow-x-auto max-w-full"
     >
       {DRAW_TOOLS.map(([k, label, icon]) => {
         const active = drawTool === k;
@@ -576,7 +581,7 @@ export function ChartDrawingRail({
               setDrawTool(active ? null : k);
               gaEvent('chart_draw', { tool: k, ticker });
             }}
-            className={`w-7 h-7 sm:w-7 sm:h-7 flex items-center justify-center rounded-md transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
+            className={`w-7 h-7 sm:w-7 sm:h-6 flex items-center justify-center rounded-md transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
               active
                 ? 'bg-violet-600 text-white shadow-sm'
                 : 'text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-gray-100'
@@ -598,7 +603,7 @@ export function ChartDrawingRail({
           setDrawTool(null);
           clearDrawings();
         }}
-        className="relative w-7 h-7 sm:w-7 sm:h-7 flex items-center justify-center rounded-md text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 hover:text-rose-600 dark:hover:text-rose-400 transition-colors shrink-0 disabled:opacity-35 disabled:cursor-not-allowed"
+        className="relative w-7 h-7 sm:w-7 sm:h-6 flex items-center justify-center rounded-md text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 hover:text-rose-600 dark:hover:text-rose-400 transition-colors shrink-0 disabled:opacity-35 disabled:cursor-not-allowed"
       >
         <Eraser size={14} />
         {drawingsCount > 0 && (

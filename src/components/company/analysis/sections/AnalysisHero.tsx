@@ -135,7 +135,7 @@ export function AnalysisHero({
     !isPeDistorted(peHistory.current, peHistory.median);
 
   return (
-    <div className="h-full flex flex-col justify-between min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] px-4 py-3 sm:px-5 sm:py-3.5">
+    <div className="h-full flex flex-col justify-between min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] px-4 py-2.5 sm:px-5 sm:py-3">
       <div>
       {/* Tier 1: Identity + Inline Quote (left) | Action CTAs (right) */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-x-4 gap-y-2.5">
@@ -267,7 +267,7 @@ export function AnalysisHero({
 
       {/* Tier 2: Key stats strip + Analyst consensus on one horizontal band */}
       {(hasStats || priceTarget || recommendation) && (
-        <div className="mt-2.5 rounded-lg border border-gray-200/80 dark:border-gray-700/70 bg-gray-50/80 dark:bg-gray-800/60 px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-5 gap-y-1.5 text-xs sm:text-sm">
+        <div className="mt-2 rounded-lg border border-gray-200/80 dark:border-gray-700/70 bg-gray-50/80 dark:bg-gray-800/60 px-3 py-1 flex flex-wrap items-center justify-between gap-x-5 gap-y-1 text-xs sm:text-sm">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {ewScore?.totalScore != null && ewScore?.maxPossible != null && (
               <span className="text-gray-600 dark:text-gray-400" title="Early Winners composite score (V5-B, current data) — fundamentals + momentum + quality">
@@ -321,7 +321,7 @@ export function AnalysisHero({
 
       {/* Tier 3: Valuation & Balance-Sheet bars — two-up compact */}
       {((week52Low != null && week52High != null && price != null && price > 0) || cashVsDebt != null) && (
-        <div className="mt-2.5 grid w-full gap-x-6 gap-y-2.5 sm:grid-cols-2">
+        <div className="mt-2 grid w-full gap-x-6 gap-y-2 sm:grid-cols-2">
             {peHistory != null && peHistory.current != null && peHistory.min != null && peHistory.max != null && peHistory.max > peHistory.min && !isPeDistorted(peHistory.current, peHistory.median) ? (
               (() => {
                 const min = peHistory.min!, max = peHistory.max!;

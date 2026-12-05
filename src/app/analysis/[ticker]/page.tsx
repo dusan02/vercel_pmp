@@ -356,7 +356,7 @@ export default async function AnalysisPage({ params }: PageProps) {
           </div>
         </nav>
 
-        <main className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-6">
+        <main className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-6">
           {tickerNav && (
             <div className="mb-2.5 lg:hidden">
               <TickerNavigator symbol={tickerUpper} nav={tickerNav} />
@@ -374,7 +374,7 @@ export default async function AnalysisPage({ params }: PageProps) {
           )}
 
           {/* ROW 1: Compact Hero Card (left) + Compact 6-Axis Profile Radar (right) */}
-          <div className={`mb-3 grid grid-cols-1 gap-4 ${hasPillars ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : ''} lg:items-stretch`}>
+          <div className={`mb-2.5 grid grid-cols-1 gap-3.5 ${hasPillars ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : ''} lg:items-stretch`}>
             <AnalysisHero
               ticker={tickerUpper}
               companyName={companyName}

@@ -98,9 +98,11 @@ interface PriceCandlestickChartProps {
   onModeChange?: (info: { mode: ModeKey; metricLabel: string }) => void;
   /** Hide duplicate ticker nav + price headline when embedded directly below AnalysisHero. */
   compactHeader?: boolean;
+  /** Optional inline title element rendered on the left of the compact toolbar row. */
+  headerTitle?: React.ReactNode;
 }
 
-export function PriceCandlestickChart({ ticker, companyName, nav, similar, currentPrice, currentChangePct, changeLabel = 'day', onCompareChange, onModeChange, compactHeader = false }: PriceCandlestickChartProps) {
+export function PriceCandlestickChart({ ticker, companyName, nav, similar, currentPrice, currentChangePct, changeLabel = 'day', onCompareChange, onModeChange, compactHeader = false, headerTitle }: PriceCandlestickChartProps) {
   const { mode: navMode, result: navRes } = useTickerNavMode(nav);
   const [allCandles, setAllCandles] = useState<Candle[] | null>(null);
   const [valStats, setValStats] = useState<Partial<Record<MetricField, MetricStats>>>({});
@@ -692,10 +694,10 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
         maxVolume={maxVolume}
         showVolSpike={showVolSpike}
         fallbackDomain={yDomain}
-        fallbackPlotHeight={(narrow ? 340 : 420) - 8 - 54}
+        fallbackPlotHeight={(narrow ? 320 : compactHeader ? 355 : 420) - 6 - 34}
       />
     ),
-    [volFrac, maxVolume, showVolSpike, yDomain, narrow],
+    [volFrac, maxVolume, showVolSpike, yDomain, narrow, compactHeader],
   );
 
   const renderFairDot = useCallback((props: { cx?: number; cy?: number; payload?: ChartPoint }) => {
@@ -755,6 +757,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
 
       <PriceChartHeaderToolbar
         compactHeader={compactHeader}
+        headerTitle={headerTitle}
         ticker={ticker}
         mode={mode}
         metric={metric}
@@ -952,8 +955,8 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
           />
         )}
         <div className="flex-1 min-w-0">
-      <ResponsiveContainer width="100%" height={narrow ? 340 : 420}>
-        <ComposedChart data={data} syncId="pmp-price" margin={{ top: 8, right: narrow ? 4 : 16, left: narrow ? 0 : 8, bottom: 24 }}
+      <ResponsiveContainer width="100%" height={narrow ? 320 : compactHeader ? 355 : 420}>
+        <ComposedChart data={data} syncId="pmp-price" margin={{ top: 6, right: narrow ? 4 : 16, left: narrow ? 0 : 8, bottom: 4 }}
           onMouseMove={(s: { activeTooltipIndex?: unknown }) => readoutRef.current?.setHoverIndex(typeof s?.activeTooltipIndex === 'number' ? s.activeTooltipIndex : null)}
           onMouseLeave={() => readoutRef.current?.setHoverIndex(null)}>
           <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.18)" vertical={false} />
