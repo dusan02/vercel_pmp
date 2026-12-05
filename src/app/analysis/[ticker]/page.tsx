@@ -428,8 +428,8 @@ export default async function AnalysisPage({ params }: PageProps) {
             </div>
           )}
 
-          {/* ROW 2 (Above the fold): Main Price & Valuation Chart (left) + 6-Axis Profile Radar (right) */}
-          <div className={`mb-4 grid grid-cols-1 gap-4 ${hasPillars ? 'lg:grid-cols-[minmax(0,1fr)_23.5rem]' : ''} lg:items-stretch`}>
+          {/* ROW 2 (Above the fold): Main Price & Valuation Chart (left) + Profile Radar & Gaussian RSI/Dip (right rail) */}
+          <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_23.5rem] lg:items-stretch">
             <div id="price-chart" className="scroll-mt-16 min-w-0 h-full">
               <PriceHistorySection
                 ticker={tickerUpper}
@@ -442,11 +442,16 @@ export default async function AnalysisPage({ params }: PageProps) {
                 embedded
               />
             </div>
-            {hasPillars && pillarVals && (
-              <div className="hidden lg:block h-full">
-                <PillarsRadar pillars={pillarVals} previous={analysisData?.pillarsPrev ?? null} peer={peerPillars} />
+            <div className="flex flex-col gap-4 min-w-0">
+              {hasPillars && pillarVals && (
+                <div className="hidden lg:block shrink-0">
+                  <PillarsRadar pillars={pillarVals} previous={analysisData?.pillarsPrev ?? null} peer={peerPillars} />
+                </div>
+              )}
+              <div className="flex-1 min-w-0">
+                <TechnicalDipSection ticker={tickerUpper} initialItem={dipData} />
               </div>
-            )}
+            </div>
           </div>
 
           {/* Sticky quick-jump section navigation bar */}
@@ -473,7 +478,7 @@ export default async function AnalysisPage({ params }: PageProps) {
                 href="#verdict-grid"
                 className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-gray-800 transition-colors whitespace-nowrap"
               >
-                Verdict &amp; Dip
+                Verdict &amp; Intraday
               </a>
               <a
                 href="#market-profile"
@@ -520,11 +525,10 @@ export default async function AnalysisPage({ params }: PageProps) {
             </a>
           </nav>
 
-          {/* ROW 3: 3-Column Decision, Intraday & Statistical Dip Grid
+          {/* ROW 3: 2-Column 50/50 Decision & Intraday Grid
               Col 1: Unified PMP Verdict & Thesis (Strengths + Bull Case + Risk Flags)
-              Col 2: Live Intraday 5-min Chart + What's Happening Catalyst
-              Col 3: Gaussian RSI & Dip Curve + 3-Tranche Plan */}
-          <div id="verdict-grid" className="scroll-mt-16 mb-6 grid gap-4 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_23.5rem] lg:items-stretch">
+              Col 2: Live Intraday 5-min Chart + What's Happening Catalyst */}
+          <div id="verdict-grid" className="scroll-mt-16 mb-6 grid gap-4 grid-cols-1 lg:grid-cols-2 lg:items-stretch">
             <PmpVerdict
               pillars={pillarVals}
               insufficientData={effectiveInsufficientData}
@@ -562,7 +566,6 @@ export default async function AnalysisPage({ params }: PageProps) {
                 lastMove={recentMoves[0] ?? null}
               />
             </div>
-            <TechnicalDipSection ticker={tickerUpper} initialItem={dipData} />
           </div>
 
           {/* S&P 500 Alpha Matrix, 1Y Risk, Industry Peers & Split-Adjusted Dividends */}

@@ -128,7 +128,7 @@ export default function PillarsRadar({
         hasPrev ? score - (previous!.scores[k] ?? score) : 0;
 
     return (
-        <section className="h-full flex flex-col justify-between rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900" aria-label="Company profile scores">
+        <section className="flex flex-col gap-1.5 rounded-xl border border-gray-200 bg-white p-3.5 sm:p-4 dark:border-gray-800 dark:bg-gray-900" aria-label="Company profile scores">
             <h2 className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 Profile
             </h2>
