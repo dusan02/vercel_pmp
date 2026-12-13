@@ -1,3 +1,6 @@
+'use client';
+
+import { useState } from 'react';
 import { formatCompactNumber } from '@/lib/utils/heatmapFormat';
 import { summarizeInsiderActivity, type InsiderTxLike } from '@/lib/utils/analysisMath';
 import type { InsiderSentimentData } from '@/lib/analysis/marketPositioning';
@@ -82,6 +85,12 @@ const fmtUsd = (v: number): string =>
 
 const fmtPrice = (v: number): string =>
   v >= 100 ? `$${v.toFixed(2)}` : v >= 1 ? `$${v.toFixed(2)}` : `$${v.toFixed(4)}`;
+
+const fmtSignedCompact = (n: number): string => {
+  if (!Number.isFinite(n) || n === 0) return '0';
+  const prefix = n > 0 ? '+' : '-';
+  return `${prefix}${formatCompactNumber(Math.abs(n))}`;
+};
 
 const fmtStakePct = (pct: number): string => {
   const abs = Math.abs(pct);
@@ -175,7 +184,7 @@ function TransactionsTable({ transactions, label }: InsiderTransactionsSectionPr
                 </div>
               </td>
               <td className={`px-2.5 sm:px-3 py-2 align-top md:align-middle text-right whitespace-nowrap font-semibold tabular-nums ${direction === 'buy' ? 'text-emerald-600 dark:text-emerald-400' : direction === 'sell' ? 'text-rose-600 dark:text-rose-400' : 'text-gray-600 dark:text-gray-300'}`}>
-                <div>{tx.change > 0 ? '+' : ''}{formatCompactNumber(tx.change)}</div>
+                <div>{fmtSignedCompact(tx.change)}</div>
                 {(rowMetrics.tradeValue != null || stakeText != null) && (
                   <div className="md:hidden mt-0.5 text-[10px] font-normal text-gray-500 dark:text-gray-400">
                     {rowMetrics.tradeValue != null && <span>{fmtUsd(rowMetrics.tradeValue)}</span>}
@@ -315,7 +324,7 @@ export function InsiderSentimentStrip({ sentiment }: { sentiment: InsiderSentime
             </span>
           )}
           <span className="text-gray-500 dark:text-gray-400 tabular-nums">
-            Net {sentiment.netShares12m > 0 ? '+' : ''}{formatCompactNumber(sentiment.netShares12m)} sh
+            Net {fmtSignedCompact(sentiment.netShares12m)} sh
           </span>
         </div>
         <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] leading-4 font-semibold ${signalBadge.cls}`}>
@@ -337,7 +346,7 @@ export function InsiderSentimentStrip({ sentiment }: { sentiment: InsiderSentime
           const isPos = m.mspr > 0;
           const isNeg = m.mspr < 0;
           const heightPct = Math.max(isPos || isNeg ? 8 : 0, Math.min(100, Math.abs(m.mspr)));
-          const tip = `${m.label}: MSPR ${fmtMspr(m.mspr)} (${m.change > 0 ? '+' : ''}${formatCompactNumber(m.change)} sh)`;
+          const tip = `${m.label}: MSPR ${fmtMspr(m.mspr)} (${fmtSignedCompact(m.change)} sh)`;
           return (
             <div
               key={`${m.year}-${m.month}`}
@@ -394,24 +403,35 @@ export function InsiderSentimentStrip({ sentiment }: { sentiment: InsiderSentime
 /** Table + "show more" disclosure without the section card chrome — lets
  *  Key Metrics embed insider filings as one of its own sub-blocks. */
 export function InsiderTransactionsBody({ transactions }: InsiderTransactionsSectionProps) {
-  const visible = transactions.slice(0, MAX_ROWS);
-  const remaining = transactions.length - visible.length;
+  const [expanded, setExpanded] = useState(false);
+  const remaining = Math.max(0, transactions.length - MAX_ROWS);
+  const displayed = expanded ? transactions : transactions.slice(0, MAX_ROWS);
   const hasOptionExercise = transactions.some((tx) => tx.transactionCode === 'M');
 
   return (
     <>
-      <TransactionsTable transactions={visible} label="Recent insider transactions" />
+      <TransactionsTable transactions={displayed} label="Recent insider transactions" />
       {remaining > 0 && (
-        <details className="group/filings border-t border-gray-100 dark:border-gray-700">
-          <summary className="flex min-h-10 items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-gray-50 dark:hover:bg-gray-900/40 cursor-pointer list-none [&::-webkit-details-marker]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500">
-            <span className="group-open/filings:hidden">Show {remaining} more {remaining === 1 ? 'filing' : 'filings'}</span>
-            <span className="hidden group-open/filings:inline">Show fewer filings</span>
-            <svg className="w-3.5 h-3.5 transition-transform group-open/filings:rotate-180" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-              <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
-            </svg>
-          </summary>
-          <TransactionsTable transactions={transactions.slice(MAX_ROWS)} label="Additional recent insider transactions" />
-        </details>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((prev) => !prev)}
+          className="flex w-full min-h-10 items-center justify-center gap-2 border-t border-gray-100 dark:border-gray-700 px-3 py-2 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-gray-50 dark:hover:bg-gray-900/40 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
+        >
+          <span>
+            {expanded
+              ? 'Show fewer filings'
+              : `Show ${remaining} more ${remaining === 1 ? 'filing' : 'filings'}`}
+          </span>
+          <svg
+            className={`w-3.5 h-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`}
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
+          </svg>
+        </button>
       )}
       {hasOptionExercise && (
         <p className="px-3 py-2 border-t border-gray-100 dark:border-gray-700 text-[11px] leading-snug text-gray-400 dark:text-gray-500">

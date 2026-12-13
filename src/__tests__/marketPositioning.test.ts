@@ -66,16 +66,17 @@ describe('computeInsiderRowMetrics (2a — Value, Price, % of Stake, Remaining)'
             transactionDate: '2026-12-07',
             filingDate: '2026-12-09',
             transactionCode: 'S',
-            change: -408,
+            change: -9258,
             share: 72949,
             transactionPrice: 638.48,
           },
         ],
       }),
     );
-    expect(html).toContain('$260K');
+    expect(html).toContain('-9.3K');
+    expect(html).toContain('$5.9M');
     expect(html).toContain('@ $638.48');
-    expect(html).toContain('-0.6%');
+    expect(html).toContain('-11.3%');
     expect(html).toContain('$46.6M left');
   });
 });
@@ -97,6 +98,7 @@ describe('buildInsiderSentiment & InsiderSentimentStrip (2b — Finnhub MSPR)', 
     expect(html).toContain('Insider Sentiment (MSPR · 3M)');
     expect(html).toContain('Bearish MSPR');
     expect(html).toContain('Latest -100.0');
+    expect(html).toContain('Net -194.5K sh');
   });
 
   it('returns null for empty or invalid input', () => {

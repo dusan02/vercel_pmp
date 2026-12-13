@@ -231,18 +231,43 @@ describe('Insider transactions — compact table', () => {
         expect(rows[1]!.textContent).toContain('—');
     });
 
-    it('makes the remaining filings accessible through a collapsed disclosure', () => {
-        const doc = renderTransactions();
-        const disclosure = doc.querySelector('details')!;
-        expect(disclosure).not.toBeNull();
-        expect(disclosure.hasAttribute('open')).toBe(false);
-        expect(disclosure.querySelector('summary')?.textContent).toContain('Show 3 more filings');
-        expect(disclosure.querySelectorAll('tbody tr')).toHaveLength(3);
-        expect(doc.querySelectorAll('tbody tr')).toHaveLength(8);
+    it('renders a bottom expand/collapse button that reveals all filings inside one seamless table', async () => {
+        Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+        const container = document.createElement('div');
+        const root = createRoot(container);
+        try {
+            await act(async () => root.render(React.createElement(InsiderTransactionsSection, { transactions })));
+            expect(container.querySelectorAll('table')).toHaveLength(1);
+            expect(container.querySelectorAll('tbody tr')).toHaveLength(5);
+
+            const toggle = container.querySelector('button[aria-expanded]') as HTMLButtonElement;
+            expect(toggle).not.toBeNull();
+            expect(toggle.getAttribute('aria-expanded')).toBe('false');
+            expect(toggle.textContent).toContain('Show 3 more filings');
+            // Toggle sits after the table (at the bottom of the container).
+            const table = container.querySelector('table')!;
+            expect(table.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+            // Expand: still one single table (no duplicated header) and button stays at the bottom.
+            await act(async () => toggle.click());
+            expect(container.querySelectorAll('table')).toHaveLength(1);
+            expect(container.querySelectorAll('thead')).toHaveLength(1);
+            expect(container.querySelectorAll('tbody tr')).toHaveLength(8);
+            expect(toggle.getAttribute('aria-expanded')).toBe('true');
+            expect(toggle.textContent).toContain('Show fewer filings');
+            expect(table.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+            // Collapse back to 5 rows.
+            await act(async () => toggle.click());
+            expect(container.querySelectorAll('tbody tr')).toHaveLength(5);
+            expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        } finally {
+            await act(async () => root.unmount());
+        }
     });
 
-    it('omits the disclosure for short lists and hides the entire section when empty', () => {
-        expect(renderTransactions(transactions.slice(0, 2)).querySelector('details')).toBeNull();
+    it('omits the toggle for short lists and hides the entire section when empty', () => {
+        expect(renderTransactions(transactions.slice(0, 2)).querySelector('button[aria-expanded]')).toBeNull();
         expect(renderToStaticMarkup(React.createElement(InsiderTransactionsSection, { transactions: [] }))).toBe('');
     });
 
