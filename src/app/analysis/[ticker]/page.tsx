@@ -54,6 +54,7 @@ import { TechnicalDipSection } from '@/components/company/analysis/sections/Tech
 import { EtfBasketSection } from '@/components/company/analysis/sections/EtfBasketSection';
 import { getEtfBasket } from '@/lib/analysis/etfBaskets';
 import { MarketProfileSection } from '@/components/company/analysis/sections/MarketProfileSection';
+import { getMarketPositioning } from '@/lib/analysis/marketPositioning';
 
 // Lazy client chunks — keeps recharts/finnhub-fetch code out of the initial bundle
 const IntradayChart = dynamic(() => import('@/components/company/IntradayChart').then((m) => m.IntradayChart));
@@ -162,9 +163,15 @@ export default async function AnalysisPage({ params }: PageProps) {
   const withBudget = <T,>(promise: Promise<T>, fallback: T, ms = 2000): Promise<T> =>
     raceWithTimeout(promise, ms).then((res) => res ?? fallback);
 
+  const sharesForShort =
+    data.sharesOutstanding ??
+    (data.lastMarketCap && data.lastPrice && data.lastPrice > 0
+      ? (data.lastMarketCap * 1e9) / data.lastPrice
+      : null);
+
   // Fetch everything in parallel (independent queries).
   // Includes SSR pre-fetch of analysis API + history + dipData for instant hydration.
-  const [earningsData, recentMoves, relatedOpps, analysisData, historyData, week52, topNews, matchedScreens, tickerNav, similarTickers, insiderActivity, premarketData, dipData, etfBasket, peerPillars, marketProfile] = await Promise.all([
+  const [earningsData, recentMoves, relatedOpps, analysisData, historyData, week52, topNews, matchedScreens, tickerNav, similarTickers, insiderActivity, premarketData, dipData, etfBasket, peerPillars, marketProfile, positioning] = await Promise.all([
     isEtf ? Promise.resolve({ upcoming: [], recent: [] }) : withBudget(getEarningsForTicker(tickerUpper), { upcoming: [], recent: [] }),
     withBudget(getRecentSignificantMoves(tickerUpper), []),
     withBudget(getRelatedOpportunities(tickerUpper, relatedSeed), relatedFallback),
@@ -181,6 +188,7 @@ export default async function AnalysisPage({ params }: PageProps) {
     isEtf ? raceWithTimeout(getEtfBasket(tickerUpper), 1500) : Promise.resolve(null),
     isEtf ? Promise.resolve(null) : raceWithTimeout(getPeerPillars(data?.sector ?? null, data?.industry ?? null), 2000),
     prefetchMarketProfile(tickerUpper, profileSeed),
+    isEtf ? Promise.resolve(null) : withBudget(getMarketPositioning(tickerUpper, sharesForShort), null, 1200),
   ]);
 
   // Reuse statements already loaded by prefetchAnalysisData; only hit the DB
@@ -524,7 +532,7 @@ export default async function AnalysisPage({ params }: PageProps) {
           {/* Key metrics — SSR table directly under Price History (stocks only) */}
           {!isEtf && analysisData && (
             <div id="key-metrics" className="mb-6 scroll-mt-16">
-              <KeyMetricsTable data={analysisData} insiderTransactions={data.finnhubInsiderTransactions} insiderActivity={insiderActivity} />
+              <KeyMetricsTable data={analysisData} ticker={tickerUpper} insiderTransactions={data.finnhubInsiderTransactions} insiderActivity={insiderActivity} positioning={positioning} />
             </div>
           )}
 

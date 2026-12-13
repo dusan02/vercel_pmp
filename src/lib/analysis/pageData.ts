@@ -58,6 +58,7 @@ export const getTickerData = cache(async function getTickerData(symbol: string) 
         lastPrice: true,
         lastChangePct: true,
         lastMarketCap: true,
+        sharesOutstanding: true,
         description: true,
         employees: true,
         websiteUrl: true,
@@ -134,6 +135,8 @@ export const getTickerData = cache(async function getTickerData(symbol: string) 
           select: {
             name: true,
             change: true,
+            share: true,
+            transactionPrice: true,
             filingDate: true,
             transactionDate: true,
             transactionCode: true,

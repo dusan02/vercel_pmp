@@ -51,6 +51,7 @@ export interface ReadonlyTickerPageData {
   lastPrice: number | null;
   lastChangePct: number | null;
   lastMarketCap: number | null;
+  sharesOutstanding: number | null;
   description: string | null;
   employees: number | null;
   websiteUrl: string | null;
@@ -116,6 +117,8 @@ export interface ReadonlyTickerPageData {
   finnhubInsiderTransactions: Array<{
     name: string | null;
     change: number;
+    share: number | null;
+    transactionPrice: number | null;
     filingDate: string;
     transactionDate: string;
     transactionCode: string;
@@ -468,7 +471,7 @@ function getReadonlyState(): ReadonlySqliteState | null {
         'SELECT sharesOutstanding, sector FROM Ticker WHERE symbol = ? LIMIT 1',
       ),
       tickerPageCore: db.prepare(
-        'SELECT symbol, name, assetType, sector, industry, lastPrice, lastChangePct, lastMarketCap, ' +
+        'SELECT symbol, name, assetType, sector, industry, lastPrice, lastChangePct, lastMarketCap, sharesOutstanding, ' +
         'description, employees, websiteUrl, headquarters, latestPrevClose, moversReason, moversCategory, ' +
         'latestMoversZScore, latestMoversRVOL, aiConfidence, isSbcAlert FROM Ticker WHERE symbol = ? LIMIT 1',
       ),
@@ -490,7 +493,7 @@ function getReadonlyState(): ReadonlySqliteState | null {
         'FROM FinnhubRecommendation WHERE symbol = ? LIMIT 1',
       ),
       tickerInsiderRecent: db.prepare(
-        'SELECT name, change, filingDate, transactionDate, transactionCode ' +
+        'SELECT name, change, share, transactionPrice, filingDate, transactionDate, transactionCode ' +
         'FROM FinnhubInsiderTransaction WHERE symbol = ? ORDER BY transactionDate DESC LIMIT 8',
       ),
       tickerEwLatest: db.prepare(

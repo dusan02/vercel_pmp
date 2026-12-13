@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AnalysisData, ValuationHistoryStat } from './types';
 import { MetricCardDef, StatusType, StatusBadge, VALUE_COLORS } from '../shared/MetricCard';
@@ -8,7 +8,14 @@ import { summarizeLossYears, capexCycleContext } from '@/lib/utils/analysisMath'
 import { isPeDistorted } from '@/lib/analysis/peDistortion';
 import { formatOrdinal } from '@/lib/utils/format';
 import { buildSnapshotCells } from './sections/FinancialSnapshot';
-import { InsiderTransactionsBody, InsiderActivitySummary, type InsiderTransactionData } from './sections/InsiderTransactionsSection';
+import {
+    InsiderTransactionsBody,
+    InsiderActivitySummary,
+    InsiderSentimentStrip,
+    type InsiderTransactionData,
+} from './sections/InsiderTransactionsSection';
+import { ShortInterestCard } from './sections/ShortInterestCard';
+import type { MarketPositioningData } from '@/lib/analysis/marketPositioning';
 import type { InsiderTxLike } from '@/lib/utils/analysisMath';
 
 /** Tooltip suffix: "10Y range 5.5x–50.1x · 72nd percentile" (own TTM basis). */
@@ -25,8 +32,10 @@ function histTip(stat: ValuationHistoryStat | undefined, unit: 'x' | '%'): strin
 
 interface Props {
     data: AnalysisData;
+    ticker?: string;
     insiderTransactions?: InsiderTransactionData[];
     insiderActivity?: InsiderTxLike[];
+    positioning?: MarketPositioningData | null;
 }
 
 // ── Build all metrics — every flow metric shares the same TTM as-of period ───
@@ -480,7 +489,7 @@ function PillarCard({ title, score, metrics, children }: { title: string; score?
 }
 
 // ── Main export ──────────────────────────────────────────────────────────────
-export function KeyMetricsTable({ data, insiderTransactions, insiderActivity }: Props) {
+export function KeyMetricsTable({ data, ticker, insiderTransactions, insiderActivity, positioning }: Props) {
     const { valuation, profitability, growth, solvency, quality, moat, balanceSheet, market, perShare, capexCtx, lossYears, lossHistory } = useMemo(
         () => buildMetrics(data),
         [data]
@@ -488,6 +497,31 @@ export function KeyMetricsTable({ data, insiderTransactions, insiderActivity }: 
     const snapshotCells = useMemo(() => buildSnapshotCells(data.statements), [data.statements]);
     const insiderTxs = insiderTransactions ?? [];
     const peStat = data.valuationHistoryStats?.pe;
+    const symbol = ticker ?? data.statements?.[0]?.symbol;
+    const [livePositioning, setLivePositioning] = useState<MarketPositioningData | null>(positioning ?? null);
+
+    useEffect(() => {
+        setLivePositioning(positioning ?? null);
+    }, [positioning]);
+
+    useEffect(() => {
+        if (positioning != null) return;
+        if (!symbol) return;
+        let cancelled = false;
+        fetch(`/api/analysis/${encodeURIComponent(symbol)}/positioning`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((payload: MarketPositioningData | null) => {
+                if (!cancelled && payload) setLivePositioning(payload);
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [positioning, symbol]);
+
+    const insiderSentiment = livePositioning?.insiderSentiment ?? null;
+    const shortInterest = livePositioning?.shortInterest ?? null;
+    const shortVolume = livePositioning?.shortVolume ?? null;
 
     return (
         <section
@@ -587,9 +621,9 @@ export function KeyMetricsTable({ data, insiderTransactions, insiderActivity }: 
                     </PillarCard>
                 </div>
 
-                {/* ── Insider filings — SEC Form 4 table folded into the same
-                    card instead of a third table on the page ─────────────── */}
-                {insiderTxs.length > 0 && (
+                {/* ── Insider filings — SEC Form 4 table + MSPR sentiment folded
+                    into the same card instead of a third table on the page ─── */}
+                {(insiderTxs.length > 0 || insiderSentiment != null) && (
                     <div className="col-span-full min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-800/80 overflow-hidden">
                         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 bg-gray-50/90 dark:bg-gray-800/50 border-b border-gray-100 dark:border-gray-800/60">
                             <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300">
@@ -606,8 +640,14 @@ export function KeyMetricsTable({ data, insiderTransactions, insiderActivity }: 
                             </div>
                         </div>
                         {insiderActivity != null && <InsiderActivitySummary rows={insiderActivity} />}
-                        <InsiderTransactionsBody transactions={insiderTxs} />
+                        {insiderSentiment != null && <InsiderSentimentStrip sentiment={insiderSentiment} />}
+                        {insiderTxs.length > 0 && <InsiderTransactionsBody transactions={insiderTxs} />}
                     </div>
+                )}
+
+                {/* ── Short Interest (FINRA bi-monthly) & Daily Short Volume ── */}
+                {(shortInterest != null || shortVolume != null) && (
+                    <ShortInterestCard shortInterest={shortInterest} shortVolume={shortVolume} />
                 )}
 
                 {/* ── Small: context cards — collapsed by default so the page
