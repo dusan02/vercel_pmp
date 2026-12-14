@@ -73,6 +73,13 @@ export function IntradayChart({ ticker }: { ticker: string }) {
   const vwap = data.sessionVwap != null && data.sessionVwap > 0 ? data.sessionVwap : null;
   const vwapDiffPct = vwap != null ? ((last / vwap) - 1) * 100 : null;
 
+  // Choose Y-axis tick decimals from the visible price range so narrow
+  // intraday spans (< $4) never produce duplicate rounded integer labels.
+  const prices = chartData.map((d) => d.price);
+  const minPx = Math.min(...prices);
+  const pxSpan = Math.max(...prices) - minPx;
+  const yDecimals = minPx < 10 || pxSpan < 4 ? 2 : pxSpan < 15 ? 1 : 0;
+
   // Regular-session open marker (9:30 AM ET) — anchored by numeric ET HHMM
   // rather than string comparison (which falsely matched overnight 21:00 ET at x=0).
   // Omit when the series itself starts at/after 9:30 (index 0) so the label
@@ -133,7 +140,7 @@ export function IntradayChart({ ticker }: { ticker: string }) {
               axisLine={false}
               tickLine={false}
               width={62}
-              tickFormatter={(v: number) => `$${v.toFixed(v < 10 ? 2 : 0)}`}
+              tickFormatter={(v: number) => `$${v.toFixed(yDecimals)}`}
             />
             <Tooltip
               contentStyle={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 8, fontSize: 12 }}

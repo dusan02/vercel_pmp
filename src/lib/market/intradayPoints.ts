@@ -33,13 +33,11 @@ export function filterSessionBars<T extends { t: number }>(
   session: MarketSession,
 ): T[] {
   const maxHm = session === 'after' ? 2000 : 1600;
-  const sameDay = bars.filter((b) => getDateET(new Date(b.t)) === dateIso);
-  const inWindow = sameDay.filter((b) => {
+  return bars.filter((b) => {
+    if (getDateET(new Date(b.t)) !== dateIso) return false;
     const hm = etHhmm(b.t);
     return hm >= 400 && hm < maxHm;
   });
-  if (inWindow.length > 0) return inWindow;
-  return sameDay.length > 0 ? sameDay : bars;
 }
 
 /**

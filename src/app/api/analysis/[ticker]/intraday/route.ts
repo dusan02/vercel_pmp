@@ -29,7 +29,7 @@ export async function GET(
         });
     }
 
-    const cacheKey = `intraday:v3:${symbol}`;
+    const cacheKey = `intraday:v4:${symbol}`;
     try {
         const cached = await getCachedData(cacheKey);
         if (cached) return NextResponse.json(cached);

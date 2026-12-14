@@ -128,6 +128,14 @@ describe('QA-002 & QA-003 — Intraday session filtering & open 9:30 marker', ()
 
         const after = filterSessionBars(bars, '2026-12-11', 'after');
         expect(after).toHaveLength(4);
+
+        // Before 04:00 AM ET pre-market open, overnight ATS bars (00:00–03:55 ET)
+        // must return empty so getSessionIntraday falls back to the previous full day.
+        const overnightOnly = [
+            { t: Date.parse('2026-12-14T05:00:00Z'), c: 253.8 }, // 00:00 ET
+            { t: Date.parse('2026-12-14T07:35:00Z'), c: 254.1 }, // 02:35 ET
+        ];
+        expect(filterSessionBars(overnightOnly, '2026-12-14', 'closed')).toEqual([]);
     });
 
     it('finds exact 9:30 AM ET index and ignores 21:00 ET overnight bars at index 0', () => {
