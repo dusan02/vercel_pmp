@@ -67,6 +67,10 @@ export interface AnalysisMetrics {
     /** Which fallback produced fcfYield: own TTM, last daily snapshot, or
      *  Finnhub P/FCF inverse (drives the honesty of the UI tooltip). */
     fcfYieldSource?: 'ttm' | 'history' | 'finnhub' | null;
+    /** Own TTM P/FCF (Market Cap / TTM FCF) — null when TTM FCF <= 0;
+     *  only falls back to Finnhub when own TTM FCF is unavailable. */
+    priceFreeCashFlow?: number | null;
+    priceFreeCashFlowSource?: 'ttm' | 'history' | 'finnhub' | null;
     currentEps: number | null;
     currentPe: number | null;
     /** Distinguishes P/E calculated from common shareholders net income from consolidated fallback */

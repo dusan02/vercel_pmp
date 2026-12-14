@@ -561,6 +561,10 @@ export interface TickerBaselineData {
   computedAt: number;
   lastBarDateStr: string;
   prevClose: number;
+  /** Prior completed trading day close (bar before lastBar) — used as the
+   *  day-change reference when the market is closed so dayChangePct reflects
+   *  the last session's actual move rather than lastBar.c / lastBar.c = 0%. */
+  prevDayClose?: number;
   prevLow: number;
   prevHigh: number;
   prevOpen: number;

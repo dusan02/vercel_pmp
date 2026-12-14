@@ -3,6 +3,7 @@ import { applySplitAdjustments, applyPostSplitAdjustment } from '@/lib/utils/spl
 import { isSuspiciousShareCount } from '@/lib/utils/shareCount';
 import { dedupeShareClasses } from '@/lib/companyNames';
 import { derivePillarInputs, derivePillarsAsOf } from '@/services/analysis/pillarInputs';
+import { sanitizeCashAndEquivalents } from '@/services/analysis/financialsExtraction';
 
 /**
  * Shared analysis computation used by both:
@@ -141,7 +142,11 @@ export async function computeMetrics(symbol: string, tickerRecord?: any) {
     // ─── Display-only fields (not pillar inputs) ──────────────────────────
     const bsStmt = d.bsStmt;
     const totalDebt = bsStmt?.totalDebt ?? null;
-    const cash = bsStmt?.cashAndEquivalents ?? null;
+    const cash = sanitizeCashAndEquivalents(
+        bsStmt?.cashAndEquivalents,
+        bsStmt?.currentAssets,
+        bsStmt?.totalAssets,
+    );
     const netDebt = d.netDebt;
     const totalEquity = bsStmt?.totalEquity ?? null;
     const totalAssets = bsStmt?.totalAssets ?? null;
@@ -179,6 +184,19 @@ export async function computeMetrics(symbol: string, tickerRecord?: any) {
     const fcfYield = currentFcfYield
         ?? latestValuation?.fcfYield
         ?? (fcfYieldSource === 'finnhub' ? 1 / finnhubMetrics!.priceFreeCashFlow! : null);
+
+    // Unified P/FCF: derived from the exact same FCF basis as FCF Yield.
+    // When own TTM (or history) FCF <= 0, return null rather than falling back
+    // to a contradictory positive Finnhub P/FCF multiple.
+    const priceFreeCashFlowSource = fcfYieldSource;
+    const priceFreeCashFlow =
+        fcfYieldSource === 'ttm'
+            ? (currentFcfYield != null && currentFcfYield > 0 ? 1 / currentFcfYield : null)
+            : fcfYieldSource === 'history'
+                ? (latestValuation?.fcfYield != null && latestValuation.fcfYield > 0 ? 1 / latestValuation.fcfYield : null)
+                : fcfYieldSource === 'finnhub'
+                    ? (finnhubMetrics?.priceFreeCashFlow != null && finnhubMetrics.priceFreeCashFlow > 0 ? finnhubMetrics.priceFreeCashFlow : null)
+                    : null;
 
     // Forward P/E & implied forward EPS (market-implied next-year earnings)
     const forwardPe = d.forwardPe;
@@ -284,6 +302,8 @@ export async function computeMetrics(symbol: string, tickerRecord?: any) {
             debtRepaymentYears,
             fcfYield,
             fcfYieldSource,
+            priceFreeCashFlow,
+            priceFreeCashFlowSource,
             currentEps,
             currentPe,
             peBasis: d.peRatioBasis,

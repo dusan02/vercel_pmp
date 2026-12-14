@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import { CHART_FONT } from '@/components/charts/chartTheme';
 import { formatCurrencyCompact } from '@/lib/utils/format';
+import { findRegularOpenIndex } from '@/lib/market/intradayPoints';
 
 interface Point {
   ts: string;
@@ -72,18 +73,20 @@ export function IntradayChart({ ticker }: { ticker: string }) {
   const vwap = data.sessionVwap != null && data.sessionVwap > 0 ? data.sessionVwap : null;
   const vwapDiffPct = vwap != null ? ((last / vwap) - 1) * 100 : null;
 
-  // Regular-session open marker (9:30 AM ET)
-  const openTime = chartData.find((d) => {
-    const et = new Date(d.ts).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour12: false });
-    return et >= '09:30';
-  })?.time;
+  // Regular-session open marker (9:30 AM ET) — anchored by numeric ET HHMM
+  // rather than string comparison (which falsely matched overnight 21:00 ET at x=0).
+  // Omit when the series itself starts at/after 9:30 (index 0) so the label
+  // never collides with the Y-axis tick values.
+  const openIndex = findRegularOpenIndex(chartData);
+  const openTime = openIndex > 0 ? chartData[openIndex]!.time : undefined;
+  const openLabelPos = openIndex > chartData.length * 0.72 ? 'insideTopLeft' : 'insideTopRight';
 
   return (
     <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
         <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
-          Intraday — {data.date}
-          <span className="ml-2 text-xs font-medium text-gray-500 dark:text-gray-400">5-min, pre + regular</span>
+          Intraday — {data.date}{' '}
+          <span className="ml-1 text-xs font-medium text-gray-500 dark:text-gray-400">5-min, pre + regular</span>
         </h2>
         <span className={`text-sm font-bold tabular-nums ${up ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
           {up ? '+' : ''}{changePct.toFixed(2)}% since session start
@@ -145,7 +148,13 @@ export function IntradayChart({ ticker }: { ticker: string }) {
                 x={openTime}
                 stroke="#94A3B8"
                 strokeDasharray="4 4"
-                label={{ value: 'open 9:30', position: 'insideTopRight', fontSize: CHART_FONT.annotation, fill: '#94A3B8' }}
+                label={{
+                  value: 'open 9:30',
+                  position: openLabelPos,
+                  offset: 6,
+                  fontSize: CHART_FONT.annotation,
+                  fill: '#94A3B8',
+                }}
               />
             )}
             <Area type="monotone" dataKey="price" stroke={stroke} strokeWidth={2} fill={`url(#intradayGrad-${ticker})`} isAnimationActive={false} />

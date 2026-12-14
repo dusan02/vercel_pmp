@@ -204,7 +204,7 @@ function buildBalanceSheet(p: FlowPeriod): FlowSpec | null {
     const leaves: SankeyNode[] = [];
     const midAssets: SankeyNode[] = [];
     const ca = p.currentAssets;
-    const cash = pos(p.cashAndEquivalents);
+    const rawCash = pos(p.cashAndEquivalents);
     const ppe = pos(p.netPPE);
     const leaf = (id: string, label: string, value: number, color: string, to: string, linkValue = value) => {
         leaves.push({ id, label, value, color, sub: sub(value) });
@@ -212,22 +212,28 @@ function buildBalanceSheet(p: FlowPeriod): FlowSpec | null {
     };
 
     if (ca != null && ca > 0 && ca <= A) {
+        // Accounting invariant: cash & equivalents are a subset of current assets
+        // so left-side asset flows always sum to exactly 100.0% of Total Assets.
+        const cash = Math.min(rawCash, ca);
         const otherCA = Math.max(0, ca - cash);
         const lta = Math.max(0, A - ca);
-        const otherLTA = Math.max(0, lta - ppe);
+        const boundedPpe = Math.min(ppe, lta);
+        const otherLTA = Math.max(0, lta - boundedPpe);
         if (cash > 0) leaf('cash', 'Cash & Equiv.', cash, C.cash, 'ca');
         if (otherCA > 0) leaf('oca', 'Other Current', otherCA, C.otherAsset, 'ca');
-        if (ppe > 0 && lta > 0) leaf('ppe', 'Net PP&E', ppe, C.ppe, 'lta', Math.min(ppe, lta));
+        if (boundedPpe > 0 && lta > 0) leaf('ppe', 'Net PP&E', boundedPpe, C.ppe, 'lta');
         if (otherLTA > 0) leaf('olta', 'Other LT Assets', otherLTA, C.otherAsset, 'lta');
         midAssets.push({ id: 'ca', label: 'Current Assets', value: ca, color: C.revenue, sub: sub(ca), labelSide: 'right' });
         if (lta > 0) midAssets.push({ id: 'lta', label: 'LT Assets', value: lta, color: C.ltAssets, sub: sub(lta), labelSide: 'right' });
         links.push({ from: 'ca', to: 'assets', value: ca });
         if (lta > 0) links.push({ from: 'lta', to: 'assets', value: lta });
     } else {
-        // No current/long-term split — direct leaves into Total Assets
+        // No current/long-term split — direct leaves into Total Assets (capped at A)
+        const cash = Math.min(rawCash, A);
+        const boundedPpe = Math.min(ppe, Math.max(0, A - cash));
+        const other = Math.max(0, A - cash - boundedPpe);
         if (cash > 0) leaf('cash', 'Cash & Equiv.', cash, C.cash, 'assets');
-        if (ppe > 0) leaf('ppe', 'Net PP&E', ppe, C.ppe, 'assets');
-        const other = Math.max(0, A - cash - ppe);
+        if (boundedPpe > 0) leaf('ppe', 'Net PP&E', boundedPpe, C.ppe, 'assets');
         if (other > 0) leaf('oa', 'Other Assets', other, C.otherAsset, 'assets');
     }
 

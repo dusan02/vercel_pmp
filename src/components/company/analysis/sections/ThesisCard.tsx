@@ -30,7 +30,9 @@ export function computeThesisPoints({
     const sbcRev = (ttm?.sbc != null && ttm?.revenue != null && ttm.revenue > 0)
         ? (ttm.sbc / ttm.revenue) * 100
         : null;
-    const fcfMargin = m?.fcfMargin ?? null;
+    // metrics.fcfMargin is stored as a decimal ratio (e.g. -0.059 for -5.9%),
+    // whereas thresholds below compare percentage points (>= 20%, < 0%).
+    const fcfMargin = m?.fcfMargin != null ? m.fcfMargin * 100 : null;
     const interestCoverage = m?.interestCoverage ?? null;
     const piotroski = cache?.piotroskiScore ?? null;
     const altmanZ = cache?.altmanZ ?? null;

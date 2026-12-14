@@ -178,6 +178,7 @@ export async function getTickerBaseline(symbol: string): Promise<TickerBaselineD
 
   const n = dailyBars.length;
   const lastBar = dailyBars[n - 1]!;
+  const prevBar = n >= 2 ? dailyBars[n - 2]! : lastBar;
   const lastBarDateStr = new Date(lastBar.t).toISOString().slice(0, 10);
 
   const volWindow = dailyBars.slice(Math.max(0, n - 21), n - 1);
@@ -238,6 +239,7 @@ export async function getTickerBaseline(symbol: string): Promise<TickerBaselineD
     computedAt: Date.now(),
     lastBarDateStr,
     prevClose: lastBar.c,
+    prevDayClose: prevBar.c,
     prevLow: lastBar.l,
     prevHigh: lastBar.h,
     prevOpen: lastBar.o,
@@ -369,39 +371,64 @@ export async function getLiveQuotesForSymbols(
   const session = detectSession();
   const out = new Map<string, LiveTickerQuote>();
 
-  const dbTickers = await prisma.ticker
-    .findMany({
-      where: { symbol: { in: uniqueSymbols } },
-      select: {
-        symbol: true,
-        lastPrice: true,
-        lastChangePct: true,
-        latestPrevClose: true,
-        lastVolume: true,
-        avgVolume20d: true,
-        latestMoversRVOL: true,
-        lastPriceUpdated: true,
-      },
-    })
-    .catch(() => []);
-
-  const dbSessionPrices = await prisma.sessionPrice
-    .findMany({
-      where: { symbol: { in: uniqueSymbols } },
-      orderBy: { lastTs: 'desc' },
-      take: uniqueSymbols.length * 3,
-      select: {
-        symbol: true,
-        session: true,
-        lastPrice: true,
-        changePct: true,
-        rvol: true,
-        lastTs: true,
-      },
-    })
-    .catch(() => []);
+  const [dbTickers, dbSessionPrices, dbClosedRefs] = await Promise.all([
+    prisma.ticker
+      .findMany({
+        where: { symbol: { in: uniqueSymbols } },
+        select: {
+          symbol: true,
+          lastPrice: true,
+          lastChangePct: true,
+          latestPrevClose: true,
+          lastVolume: true,
+          avgVolume20d: true,
+          latestMoversRVOL: true,
+          lastPriceUpdated: true,
+        },
+      })
+      .catch(() => []),
+    prisma.sessionPrice
+      .findMany({
+        where: { symbol: { in: uniqueSymbols } },
+        orderBy: { lastTs: 'desc' },
+        take: uniqueSymbols.length * 3,
+        select: {
+          symbol: true,
+          session: true,
+          lastPrice: true,
+          changePct: true,
+          rvol: true,
+          lastTs: true,
+        },
+      })
+      .catch(() => []),
+    prisma.dailyRef
+      .findMany({
+        where: {
+          symbol: { in: uniqueSymbols },
+          regularClose: { not: null, gt: 0 },
+        },
+        orderBy: { date: 'desc' },
+        take: uniqueSymbols.length * 3,
+        select: {
+          symbol: true,
+          previousClose: true,
+          regularClose: true,
+        },
+      })
+      .catch(() => []),
+  ]);
 
   const tickerBySym = new Map(dbTickers.map((t) => [t.symbol, t]));
+  const closedRefBySym = new Map<string, { previousClose: number; regularClose: number }>();
+  for (const ref of dbClosedRefs) {
+    if (!closedRefBySym.has(ref.symbol) && ref.regularClose != null && ref.regularClose > 0) {
+      closedRefBySym.set(ref.symbol, {
+        previousClose: ref.previousClose,
+        regularClose: ref.regularClose,
+      });
+    }
+  }
   const preSessionBySym = new Map<string, { lastPrice: number; changePct: number }>();
   for (const sp of dbSessionPrices) {
     if (sp.session === 'pre' && !preSessionBySym.has(sp.symbol) && sp.lastPrice > 0) {
@@ -429,12 +456,32 @@ export async function getLiveQuotesForSymbols(
     const base = baselines.get(sym);
     const dbT = tickerBySym.get(sym);
     const dbPre = preSessionBySym.get(sym);
+    const closedRef = closedRefBySym.get(sym);
     const tv = tvMap.get(sym);
 
+    // One price truth with Hero (getAnalysisQuote): when the market is closed,
+    // Ticker.latestPrevClose and baseline.prevClose both equal the last regular
+    // close (producing a false 0.00% move). Anchor closed-session change to the
+    // latest closed DailyRef (previousClose → regularClose) or prevDayClose.
+    const regularPrice =
+      (session === 'closed' && closedRef?.regularClose && closedRef.regularClose > 0
+        ? closedRef.regularClose
+        : null) ??
+      (tv?.close && tv.close > 0 ? tv.close : null) ??
+      (dbT?.lastPrice && dbT.lastPrice > 0 ? dbT.lastPrice : null) ??
+      (base?.prevClose && base.prevClose > 0 ? base.prevClose : 100);
+
     const prevClose =
-      (base?.prevClose && base.prevClose > 0 ? base.prevClose : null) ??
-      (dbT?.latestPrevClose && dbT.latestPrevClose > 0 ? dbT.latestPrevClose : null) ??
-      (tv?.close && tv.close > 0 ? tv.close : 100);
+      session === 'closed'
+        ? (closedRef?.previousClose && closedRef.previousClose > 0 ? closedRef.previousClose : null) ??
+          (base?.prevDayClose && base.prevDayClose > 0 ? base.prevDayClose : null) ??
+          (dbT?.latestPrevClose && dbT.latestPrevClose > 0 && Math.abs(dbT.latestPrevClose - regularPrice) > 1e-4
+            ? dbT.latestPrevClose
+            : null) ??
+          (base?.prevClose && base.prevClose > 0 ? base.prevClose : regularPrice)
+        : (base?.prevClose && base.prevClose > 0 ? base.prevClose : null) ??
+          (dbT?.latestPrevClose && dbT.latestPrevClose > 0 ? dbT.latestPrevClose : null) ??
+          (tv?.close && tv.close > 0 ? tv.close : regularPrice);
 
     const prevLow =
       base?.prevLow && base.prevLow > 0 ? base.prevLow : prevClose * 0.985;
@@ -447,13 +494,6 @@ export async function getLiveQuotesForSymbols(
           : session === 'pre' && dbT?.lastPrice && dbT.lastPrice > 0
             ? dbT.lastPrice
             : null;
-
-    const regularPrice =
-      tv?.close && tv.close > 0
-        ? tv.close
-        : dbT?.lastPrice && dbT.lastPrice > 0
-          ? dbT.lastPrice
-          : prevClose;
 
     const afterHoursPrice =
       tv?.postmarketClose && tv.postmarketClose > 0 ? tv.postmarketClose : null;

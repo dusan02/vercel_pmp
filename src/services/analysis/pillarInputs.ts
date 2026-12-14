@@ -23,6 +23,7 @@
 
 import { computeTTM, isAnnualPeriod, type TTMResult } from '@/lib/utils/ttm';
 import { summarizeLossYears } from '@/lib/utils/analysisMath';
+import { sanitizeCashAndEquivalents } from './financialsExtraction';
 import { isSuspiciousShareCount } from '@/lib/utils/shareCount';
 import { formatOrdinal } from '@/lib/utils/format';
 import {
@@ -295,8 +296,13 @@ export function derivePillarInputs(args: DerivePillarInputsArgs): PillarDerivati
     let debtRepaymentYears: number | null = null;
     let humanDebtInfo: string | null = null;
 
-    const netDebt = (bsStmt && bsStmt.totalDebt !== null && bsStmt.cashAndEquivalents !== null)
-        ? bsStmt.totalDebt - bsStmt.cashAndEquivalents
+    const effectiveCash = sanitizeCashAndEquivalents(
+        bsStmt?.cashAndEquivalents,
+        bsStmt?.currentAssets,
+        bsStmt?.totalAssets,
+    );
+    const netDebt = (bsStmt && bsStmt.totalDebt !== null && effectiveCash !== null)
+        ? bsStmt.totalDebt - effectiveCash
         : null;
 
     if (fcf !== null) {
@@ -392,7 +398,7 @@ export function derivePillarInputs(args: DerivePillarInputsArgs): PillarDerivati
         ? ttmEbit / ttmRevenue
         : fhOpMargin;
     const investedCapital = bsStmt
-        ? (bsStmt.totalEquity || 0) + (bsStmt.totalDebt || 0) - (bsStmt.cashAndEquivalents || 0)
+        ? (bsStmt.totalEquity || 0) + (bsStmt.totalDebt || 0) - (effectiveCash || 0)
         : null;
     const pillarRoic = (ttmEbit !== null && investedCapital !== null && investedCapital > 0)
         ? (ttmEbit * 0.79) / investedCapital  // NOPAT ≈ EBIT × (1 − 21% tax)
@@ -686,8 +692,8 @@ export function derivePillarInputs(args: DerivePillarInputsArgs): PillarDerivati
     const insufficientData = !stmts.some(s => s.revenue != null || s.netIncome != null);
 
     // Finviz-style extra: marketCap / cashAndEquivalents (fallback price/cashPerShare).
-    const rawPriceToCash = (mcapNow !== null && mcapNow > 0 && bsStmt?.cashAndEquivalents && bsStmt.cashAndEquivalents > 0)
-        ? mcapNow / bsStmt.cashAndEquivalents
+    const rawPriceToCash = (mcapNow !== null && mcapNow > 0 && effectiveCash != null && effectiveCash > 0)
+        ? mcapNow / effectiveCash
         : (currentPrice > 0 && finnhubMetrics?.cashPerShare && finnhubMetrics.cashPerShare > 0
             ? currentPrice / finnhubMetrics.cashPerShare
             : null);

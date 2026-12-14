@@ -49,34 +49,47 @@ export function extractSum(report: any, section: string, concepts: string[]): nu
 
     let sum = 0;
     let found = false;
+    const seenConcepts = new Set<string>();
+    const seenItems = new Set<any>();
+
     for (const concept of concepts) {
-        const item = list.find((i: any) => i && i.concept === concept);
-        if (item && isValidValue(item.value)) {
+        const shortConcept = concept.replace(/^(us-gaap_|dei_)/, '');
+        if (seenConcepts.has(shortConcept)) continue;
+
+        const item =
+            list.find((i: any) => i && i.concept === concept) ??
+            list.find((i: any) => i && i.concept === shortConcept) ??
+            list.find((i: any) => i && i.concept === `us-gaap_${shortConcept}`) ??
+            list.find((i: any) => i && i.concept === `dei_${shortConcept}`);
+
+        if (item && !seenItems.has(item) && isValidValue(item.value)) {
+            seenConcepts.add(shortConcept);
+            seenItems.add(item);
             sum += Number(item.value);
             found = true;
-            continue;
-        }
-        const shortConcept = concept.replace(/^(us-gaap_|dei_)/, '');
-        const itemShort = list.find((i: any) => i && i.concept === shortConcept);
-        if (itemShort && isValidValue(itemShort.value)) {
-            sum += Number(itemShort.value);
-            found = true;
-            continue;
-        }
-        const itemGaap = list.find((i: any) => i && i.concept === `us-gaap_${shortConcept}`);
-        if (itemGaap && isValidValue(itemGaap.value)) {
-            sum += Number(itemGaap.value);
-            found = true;
-            continue;
-        }
-        const itemDei = list.find((i: any) => i && i.concept === `dei_${shortConcept}`);
-        if (itemDei && isValidValue(itemDei.value)) {
-            sum += Number(itemDei.value);
-            found = true;
-            continue;
         }
     }
     return found ? sum : null;
+}
+
+/**
+ * Guard Balance Sheet accounting invariant: cash & short-term investments
+ * are a subset of current assets (and total assets), so they can never exceed them.
+ */
+export function sanitizeCashAndEquivalents(
+    cash: number | null | undefined,
+    currentAssets: number | null | undefined,
+    totalAssets?: number | null | undefined,
+): number | null {
+    if (cash == null || !Number.isFinite(cash)) return null;
+    let out = cash;
+    if (currentAssets != null && Number.isFinite(currentAssets) && currentAssets > 0 && out > currentAssets) {
+        out = currentAssets;
+    }
+    if (totalAssets != null && Number.isFinite(totalAssets) && totalAssets > 0 && out > totalAssets) {
+        out = totalAssets;
+    }
+    return out;
 }
 
 export function absOrNull(v: number | null): number | null {
@@ -561,40 +574,51 @@ export function extractFinancialsFromReport(report: any, options: ExtractionOpti
     }
 
     // ── 12. Cash and Equivalents ──
+    // Tier 1: Combined cash + marketable securities / short-term investments tag.
     let cashAndEquivalents = extract(report, 'bs', [
         'us-gaap_CashCashEquivalentsAndMarketableSecuritiesCurrent',
         'us-gaap_CashCashEquivalentsAndMarketableSecurities',
         'us-gaap_CashCashEquivalentsAndShortTermInvestments',
         'us-gaap_CashAndShortTermInvestments',
-        'CashCashEquivalentsAndMarketableSecuritiesCurrent',
-        'CashCashEquivalentsAndMarketableSecurities',
-        'CashCashEquivalentsAndShortTermInvestments',
-        'CashAndShortTermInvestments',
+    ]);
+    // Tier 2: Separate cash + first matching current marketable-securities tag
+    // (never sum overlapping synonyms or prefix/bare variants of the same concept).
+    const cashOnly = extract(report, 'bs', [
+        'us-gaap_CashAndCashEquivalentsAtCarryingValue',
     ]);
     if (cashAndEquivalents === null) {
-        cashAndEquivalents = extractSum(report, 'bs', [
-            'us-gaap_CashAndCashEquivalentsAtCarryingValue',
+        const stInvestments = extract(report, 'bs', [
             'us-gaap_MarketableSecuritiesCurrent',
             'us-gaap_ShortTermInvestments',
             'us-gaap_AvailableForSaleSecuritiesDebtSecuritiesCurrent',
             'us-gaap_OtherShortTermInvestments',
-            'CashAndCashEquivalentsAtCarryingValue',
-            'MarketableSecuritiesCurrent',
-            'ShortTermInvestments',
-            'AvailableForSaleSecuritiesDebtSecuritiesCurrent',
-            'OtherShortTermInvestments',
         ]);
+        if (cashOnly !== null || stInvestments !== null) {
+            cashAndEquivalents = (cashOnly ?? 0) + (stInvestments ?? 0);
+        }
     }
+    // Tier 3: Minimal cash-only fallback.
     if (cashAndEquivalents === null) {
         cashAndEquivalents = extract(report, 'bs', [
             'us-gaap_Cash',
             'us-gaap_CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents',
             'us-gaap_CashEquivalentsAtCarryingValue',
-            'Cash',
-            'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents',
-            'CashEquivalentsAtCarryingValue',
         ]);
     }
+    // Accounting invariant: cash & short-term investments cannot exceed Current Assets.
+    if (
+        cashAndEquivalents !== null &&
+        currentAssets !== null &&
+        currentAssets > 0 &&
+        cashAndEquivalents > currentAssets
+    ) {
+        if (cashOnly !== null && cashOnly >= 0 && cashOnly <= currentAssets) {
+            cashAndEquivalents = cashOnly;
+        } else {
+            cashAndEquivalents = currentAssets;
+        }
+    }
+    cashAndEquivalents = sanitizeCashAndEquivalents(cashAndEquivalents, currentAssets, totalAssets);
 
     // ── 13. Net PPE ──
     const netPPE = extract(report, 'bs', [

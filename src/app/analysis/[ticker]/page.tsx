@@ -55,6 +55,7 @@ import { EtfBasketSection } from '@/components/company/analysis/sections/EtfBask
 import { getEtfBasket } from '@/lib/analysis/etfBaskets';
 import { MarketProfileSection } from '@/components/company/analysis/sections/MarketProfileSection';
 import { getMarketPositioning } from '@/lib/analysis/marketPositioning';
+import { sanitizeCashAndEquivalents } from '@/services/analysis/financialsExtraction';
 
 // Lazy client chunks — keeps recharts/finnhub-fetch code out of the initial bundle
 const IntradayChart = dynamic(() => import('@/components/company/IntradayChart').then((m) => m.IntradayChart));
@@ -311,9 +312,12 @@ export default async function AnalysisPage({ params }: PageProps) {
   // Latest balance-sheet snapshot for the hero "Cash vs debt" bar —
   // first row with both fields (flowStatements come newest-first).
   const bsRow = flowStatements.find((s) => s.totalDebt != null && s.cashAndEquivalents != null);
-  const cashVsDebt = bsRow
+  const sanitizedHeroCash = bsRow
+    ? sanitizeCashAndEquivalents(bsRow.cashAndEquivalents, bsRow.currentAssets, bsRow.totalAssets)
+    : null;
+  const cashVsDebt = bsRow && sanitizedHeroCash != null
     ? {
-        cash: bsRow.cashAndEquivalents!,
+        cash: sanitizedHeroCash,
         debt: bsRow.totalDebt!,
         label: `${bsRow.fiscalPeriod ?? ''} ${bsRow.fiscalYear ?? ''}`.trim(),
       }

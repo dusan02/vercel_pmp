@@ -149,7 +149,30 @@ export function buildMetrics(data: AnalysisData) {
     const capexCtx = capexCycleContext(ttmOcf, ttmCapex);
     const capexTip = capexCtx != null ? ` · ${capexCtx.text}` : '';
 
-    const pfcf = fh?.priceFreeCashFlow ?? null;
+    // Unified P/FCF: same TTM Free Cash Flow basis as FCF Yield & FREE CF.
+    // Never fall back to a positive Finnhub P/FCF when our own TTM FCF is <= 0.
+    const ownTtmFcf = (ttmOcf != null && ttmCapex != null)
+        ? ttmOcf - Math.abs(ttmCapex)
+        : null;
+    const hasOwnFcf = ownTtmFcf != null || (fcfY != null && m?.fcfYieldSource !== 'finnhub');
+    const isNegativeFcf = (ownTtmFcf != null && ownTtmFcf <= 0) || (fcfY != null && fcfY <= 0);
+    let pfcf: number | null = null;
+    let pfcfSource: 'ttm' | 'history' | 'finnhub' | null = null;
+    if (m?.priceFreeCashFlowSource !== undefined) {
+        pfcf = m.priceFreeCashFlow ?? null;
+        pfcfSource = m.priceFreeCashFlowSource;
+    } else if (hasOwnFcf) {
+        if (ownTtmFcf != null && mcap != null && mcap > 0) {
+            pfcf = ownTtmFcf > 0 ? mcap / ownTtmFcf : null;
+            pfcfSource = 'ttm';
+        } else if (fcfY != null) {
+            pfcf = fcfY > 0 ? 1 / fcfY : null;
+            pfcfSource = m?.fcfYieldSource === 'history' ? 'history' : 'ttm';
+        }
+    } else if (fh?.priceFreeCashFlow != null && fh.priceFreeCashFlow > 0) {
+        pfcf = fh.priceFreeCashFlow;
+        pfcfSource = 'finnhub';
+    }
     // Finnhub-only fields — no own-statement source, shown as fetched
     // (percent-basis fields get /100 so they share the decimal convention
     // used by pct(); ratio/$ fields display raw)
@@ -189,7 +212,13 @@ export function buildMetrics(data: AnalysisData) {
         peDistorted
             ? def('P/E (TTM)', `${pe!.toFixed(0)}x`, 'warn', 'Distorted', `TTM earnings are temporarily depressed — this multiple overstates expensiveness. Forward P/E is a better guide${peBasisTip}${histTip(vh?.pe, 'x')}`, true)
             : def('P/E (TTM)', pe != null ? `${pe.toFixed(1)}x` : 'N/A', pe == null ? 'neutral' : pe < 15 ? 'good' : pe <= 25 ? 'neutral' : pe <= 35 ? 'warn' : 'bad', pe == null ? '-' : pe < 15 ? 'Cheap' : pe <= 25 ? 'Fair' : 'Expensive', `Price / TTM EPS (own statements)${peBasisTip}${histTip(vh?.pe, 'x')}`, true),
-        def('P/FCF', pfcf != null ? `${pfcf.toFixed(1)}x` : 'N/A', pfcf == null ? 'neutral' : pfcf < 0 ? 'bad' : pfcf < 15 ? 'good' : pfcf <= 30 ? 'neutral' : pfcf <= 45 ? 'warn' : 'bad', pfcf == null ? '-' : pfcf < 0 ? 'Negative FCF' : pfcf < 15 ? 'Cheap' : pfcf <= 30 ? 'Fair' : 'Expensive', `Price / Free Cash Flow per share (Finnhub). Inverse of FCF yield — negative when FCF is negative${capexTip}`),
+        def(
+            'P/FCF',
+            pfcf != null ? `${pfcf.toFixed(1)}x` : 'N/A',
+            isNegativeFcf ? 'bad' : pfcf == null ? 'neutral' : pfcf < 15 ? 'good' : pfcf <= 30 ? 'neutral' : pfcf <= 45 ? 'warn' : 'bad',
+            isNegativeFcf ? 'Negative FCF' : pfcf == null ? '-' : pfcf < 15 ? 'Cheap' : pfcf <= 30 ? 'Fair' : 'Expensive',
+            `${pfcfSource === 'finnhub' ? 'Price / Free Cash Flow per share (Finnhub fallback — own TTM FCF unavailable)' : 'Market Cap / TTM Free Cash Flow (own statements) — same basis as FCF yield'}. N/A when FCF ≤ 0${capexTip}`,
+        ),
         def('FCF Yield', pct(fcfY), fcfY == null ? 'neutral' : fcfY > 0.05 ? 'good' : fcfY < 0 ? 'bad' : 'warn', fcfY == null ? '-' : fcfY > 0.05 ? 'Value' : fcfY < 0 ? 'Negative' : 'Low', `${m?.fcfYieldSource === 'finnhub' ? 'Inverse of Finnhub P/FCF (own TTM FCF unavailable)' : m?.fcfYieldSource === 'history' ? 'Latest stored TTM FCF / Market Cap' : 'TTM (OCF − CapEx) / Market Cap'}${histTip(vh?.fcfYield, '%')}${capexTip}`),
         def('P/S (TTM)', psRatio != null ? `${psRatio.toFixed(2)}x` : 'N/A', psRatio == null ? 'neutral' : psRatio < 2 ? 'good' : psRatio <= 5 ? 'neutral' : psRatio <= 10 ? 'warn' : 'bad', psRatio == null ? '-' : psRatio < 2 ? 'Cheap' : psRatio <= 5 ? 'Fair' : 'Expensive', `Price / TTM Revenue (own statements)${histTip(vh?.ps, 'x')}`),
         def(evLabel, evEbitda != null ? `${evEbitda.toFixed(1)}x` : 'N/A', evEbitda == null ? 'neutral' : evEbitda < 12 ? 'good' : evEbitda <= 18 ? 'neutral' : evEbitda <= 25 ? 'warn' : 'bad', evEbitda == null ? '-' : evEbitda < 12 ? 'Cheap' : evEbitda <= 18 ? 'Fair' : 'Expensive', `Enterprise value / ${evEbit != null ? 'TTM EBIT (D&A not in our data)' : 'EBITDA (Finnhub)'} — capital-structure neutral${histTip(vh?.evEbit, 'x')}`),

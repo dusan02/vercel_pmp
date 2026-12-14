@@ -20,8 +20,8 @@ function SurpriseBar({ surprise }: { surprise: number }) {
   const halfWidth = (Math.abs(capped) / 25) * 50; // % of the bar width from center
 
   return (
-    <div className="flex items-center gap-2">
-      <div className="relative hidden sm:block w-24 h-2.5 rounded bg-gray-100 dark:bg-gray-700/50 overflow-hidden flex-shrink-0">
+    <div className="flex items-center gap-1.5">
+      <div className="relative hidden xl:block w-12 h-2 rounded bg-gray-100 dark:bg-gray-700/50 overflow-hidden flex-shrink-0">
         <div className="absolute left-1/2 top-0 bottom-0 w-px bg-gray-300 dark:bg-gray-600" />
         <div
           className={`absolute top-0 bottom-0 ${positive ? 'left-1/2 bg-emerald-500 rounded-r' : 'right-1/2 bg-rose-500 rounded-l'}`}
@@ -59,6 +59,11 @@ export function EarningsSection({ upcoming, recent, embedded = false }: Earnings
     const date = d.length === 10 ? new Date(d + 'T12:00:00Z') : new Date(d);
     if (isNaN(date.getTime())) return d;
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+  const formatDateCompact = (d: string) => {
+    const date = d.length === 10 ? new Date(d + 'T12:00:00Z') : new Date(d);
+    if (isNaN(date.getTime())) return d;
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' });
   };
 
   return (
@@ -101,45 +106,54 @@ export function EarningsSection({ upcoming, recent, embedded = false }: Earnings
       {usefulRecent.length > 0 && (
         <div>
           <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Recent Earnings Results</h3>
-          <div className="overflow-x-auto rounded-xl border border-gray-100 dark:border-gray-700/80">
-            <table className="pmp-clean-table w-full text-xs sm:text-sm">
-              <thead className="bg-gray-50/90 dark:bg-gray-900/60 text-left text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-700 whitespace-nowrap">
-                <tr>
-                  <th scope="col" className="px-1.5 sm:px-3 py-2 font-medium">Date</th>
-                  <th scope="col" className="hidden sm:table-cell px-2 sm:px-3 py-2 font-medium">Time</th>
-                  <th scope="col" className="px-1.5 sm:px-3 py-2 font-medium text-right">EPS Est.</th>
-                  <th scope="col" className="px-1.5 sm:px-3 py-2 font-medium text-right">
-                    <span className="sm:hidden">EPS Act.</span>
-                    <span className="hidden sm:inline">EPS Actual</span>
-                  </th>
-                  <th scope="col" className="px-1.5 sm:px-3 py-2 font-medium">Surprise</th>
-                  <th scope="col" className="hidden md:table-cell px-2 sm:px-3 py-2 font-medium text-right">Rev Est.</th>
-                  <th scope="col" className="px-1.5 sm:px-3 py-2 font-medium text-right">
-                    <span className="sm:hidden">Rev Act.</span>
-                    <span className="hidden sm:inline">Rev Actual</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
-                {usefulRecent.map((e) => (
-                  <tr key={`${e.date}-${e.time}`} className="hover:bg-gray-50/60 dark:hover:bg-gray-700/20">
-                    <td className="px-1.5 sm:px-3 py-2 tabular-nums whitespace-nowrap text-gray-700 dark:text-gray-300">{formatDateShort(e.date)}</td>
-                    <td className="hidden sm:table-cell px-2 sm:px-3 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300">{timeLabel(e.time)}</td>
-                    <td className="px-1.5 sm:px-3 py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">{formatEpsShort(e.epsEstimate)}</td>
-                    <td className="px-1.5 sm:px-3 py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">{formatEpsShort(e.epsActual)}</td>
-                    <td className="px-1.5 sm:px-3 py-2 whitespace-nowrap">
-                      {e.epsSurprisePercent != null ? (
-                        <SurpriseBar surprise={e.epsSurprisePercent} />
-                      ) : (
-                        <span className="text-gray-500">—</span>
-                      )}
-                    </td>
-                    <td className="hidden md:table-cell px-2 sm:px-3 py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">{formatRevShort(e.revenueEstimate)}</td>
-                    <td className="px-1.5 sm:px-3 py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">{formatRevShort(e.revenueActual)}</td>
+          <div className="relative rounded-xl border border-gray-100 dark:border-gray-700/80 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="pmp-clean-table w-full text-xs">
+                <thead className="bg-gray-50/90 dark:bg-gray-900/60 text-left text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-700 whitespace-nowrap">
+                  <tr>
+                    <th scope="col" className="px-1.5 sm:px-2 py-2 font-medium">Date</th>
+                    <th scope="col" className="hidden sm:table-cell px-1.5 sm:px-2 py-2 font-medium">Time</th>
+                    <th scope="col" className="px-1 sm:px-2 py-2 font-medium text-right">EPS Est.</th>
+                    <th scope="col" className="px-1 sm:px-2 py-2 font-medium text-right">
+                      <span className="2xl:hidden">EPS Act.</span>
+                      <span className="hidden 2xl:inline">EPS Actual</span>
+                    </th>
+                    <th scope="col" className="px-1.5 sm:px-2 py-2 font-medium">Surprise</th>
+                    <th scope="col" className="hidden md:table-cell px-1.5 sm:px-2 py-2 font-medium text-right">Rev Est.</th>
+                    <th scope="col" className="px-1.5 sm:px-2 py-2 font-medium text-right">
+                      <span className="2xl:hidden">Rev Act.</span>
+                      <span className="hidden 2xl:inline">Rev Actual</span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
+                  {usefulRecent.map((e) => (
+                    <tr key={`${e.date}-${e.time}`} className="hover:bg-gray-50/60 dark:hover:bg-gray-700/20">
+                      <td className="px-1.5 sm:px-2 py-2 tabular-nums whitespace-nowrap text-gray-700 dark:text-gray-300">
+                        <span className="sm:hidden">{formatDateCompact(e.date)}</span>
+                        <span className="hidden sm:inline">{formatDateShort(e.date)}</span>
+                      </td>
+                      <td className="hidden sm:table-cell px-1.5 sm:px-2 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300">{timeLabel(e.time)}</td>
+                      <td className="px-1 sm:px-2 py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">{formatEpsShort(e.epsEstimate)}</td>
+                      <td className="px-1 sm:px-2 py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">{formatEpsShort(e.epsActual)}</td>
+                      <td className="px-1.5 sm:px-2 py-2 whitespace-nowrap">
+                        {e.epsSurprisePercent != null ? (
+                          <SurpriseBar surprise={e.epsSurprisePercent} />
+                        ) : (
+                          <span className="text-gray-500">—</span>
+                        )}
+                      </td>
+                      <td className="hidden md:table-cell px-1.5 sm:px-2 py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">{formatRevShort(e.revenueEstimate)}</td>
+                      <td className="px-1.5 sm:px-2 py-2 tabular-nums whitespace-nowrap text-right font-medium text-gray-800 dark:text-gray-200">{formatRevShort(e.revenueActual)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none sm:hidden absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-white/80 dark:from-gray-900/80 to-transparent"
+            />
           </div>
         </div>
       )}

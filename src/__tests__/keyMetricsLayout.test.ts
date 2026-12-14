@@ -140,7 +140,7 @@ describe('Key Metrics — pillar layout', () => {
     it('renders P/FCF, EPS CAGR and Implied EPS Growth from existing payload fields', () => {
         const html = render(fixture());
         expect(html).toContain('P/FCF');
-        expect(html).toContain('20.4x');          // finnhub.priceFreeCashFlow
+        expect(html).toContain('14.1x');          // own TTM: $118.5B / ($9.9B - $1.5B)
         expect(html).toContain('8.3%');           // epsCagr5y
         expect(html).toContain('7.4%');           // forwardImpliedGrowth
     });
