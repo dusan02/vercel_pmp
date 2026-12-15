@@ -109,7 +109,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const parsed = parseCompareSlug(pair);
   if (!parsed) {
     return generatePageMetadata({
-      title: 'Stock Comparison | PreMarketPrice',
+      title: 'Stock Comparison',
       description: 'Compare US stocks side by side on valuation, growth, profitability and financial health.',
       path: '/compare',
       noIndex: true,
@@ -119,7 +119,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const [sideA, sideB] = await Promise.all([loadSide(parsed.a), loadSide(parsed.b)]);
   if (!sideA || !sideB) {
     return generatePageMetadata({
-      title: `${parsed.a} vs ${parsed.b} Stock Comparison | PreMarketPrice`,
+      title: `${parsed.a} vs ${parsed.b} Stock Comparison`,
       description: `Compare ${parsed.a} and ${parsed.b} stocks side by side.`,
       path: `/compare/${parsed.canonicalSlug}`,
       noIndex: true,
@@ -127,7 +127,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   const year = new Date().getUTCFullYear();
-  const title = `${sideA.symbol} vs ${sideB.symbol} Stock Comparison (${year}) | PreMarketPrice`;
+  const title = `${sideA.symbol} vs ${sideB.symbol} Stock Comparison (${year})`;
   const peA = sideA.metrics?.metrics?.currentPe;
   const peB = sideB.metrics?.metrics?.currentPe;
   const mcA = formatMarketCapCompact(sideA.marketCapB);
