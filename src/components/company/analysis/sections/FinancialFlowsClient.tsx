@@ -321,7 +321,13 @@ export type FlowKind = keyof typeof KINDS;
  * so it can sit next to its matching history bar chart.
  */
 export function SankeyCell({ kind, annual, quarterly }: { kind: FlowKind; annual: FlowPeriod | null; quarterly: FlowPeriod | null }) {
-    const [period, setPeriod] = useState<FlowPeriod | null>(annual ?? quarterly);
+    const annualSpec = annual ? KINDS[kind].build(annual) : null;
+    const quarterlySpec = quarterly ? KINDS[kind].build(quarterly) : null;
+    const validAnnual = annual && annualSpec ? annual : null;
+    const validQuarterly = quarterly && quarterlySpec ? quarterly : null;
+    const availablePeriods = [validAnnual, validQuarterly].filter((p): p is FlowPeriod => p !== null);
+
+    const [selectedLabel, setSelectedLabel] = useState<string | null>(availablePeriods[0]?.label ?? null);
     const boxRef = useRef<HTMLDivElement>(null);
     const [slot, setSlot] = useState<{ w: number; h: number } | null>(null);
     const [overflows, setOverflows] = useState(false);
@@ -339,9 +345,19 @@ export function SankeyCell({ kind, annual, quarterly }: { kind: FlowKind; annual
         ro.observe(el);
         return () => ro.disconnect();
     }, []);
-    if (!period) return <p className="text-sm text-gray-500 dark:text-gray-500 italic py-8 text-center">No data</p>;
-    const spec = KINDS[kind].build(period);
-    if (!spec) return <p className="text-sm text-gray-500 dark:text-gray-500 italic py-8 text-center">No data</p>;
+
+    const activePeriod =
+        availablePeriods.find((p) => p.label === selectedLabel) ?? availablePeriods[0] ?? null;
+    const spec =
+        activePeriod === validAnnual
+            ? annualSpec
+            : activePeriod === validQuarterly
+                ? quarterlySpec
+                : null;
+
+    if (!activePeriod || !spec) {
+        return <p className="text-sm text-gray-500 dark:text-gray-500 italic py-8 text-center">No data</p>;
+    }
     // SVG is w-full h-auto → displayed height = svgW * viewH / viewW. Solve
     // viewH so the rendered diagram exactly fills the measured slot height.
     // Compact column gaps on narrow viewports — a 560px+ viewBox rendered
@@ -355,15 +371,15 @@ export function SankeyCell({ kind, annual, quarterly }: { kind: FlowKind; annual
             {/* Fixed-height controls band — rendered even when a single period
                 leaves it empty, so plot tops align with the paired bar chart */}
             <ChartControls>
-                {annual && quarterly && [annual, quarterly].map((p) => (
+                {availablePeriods.length > 1 && availablePeriods.map((p) => (
                     <button
-                        key={p!.label}
-                        onClick={() => setPeriod(p)}
-                        className={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-medium border transition-colors ${period === p
+                        key={p.label}
+                        onClick={() => setSelectedLabel(p.label)}
+                        className={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-medium border transition-colors ${activePeriod.label === p.label
                             ? 'bg-blue-600 text-white border-blue-600'
                             : 'bg-gray-50 dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-blue-400'}`}
                     >
-                        {p!.label}
+                        {p.label}
                     </button>
                 ))}
             </ChartControls>
