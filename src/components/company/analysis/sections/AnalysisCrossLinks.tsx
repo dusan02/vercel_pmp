@@ -1,14 +1,20 @@
 import Link from 'next/link';
 import ShareButtons from '@/components/ShareButtons';
+import { buildCompareSlug } from '@/lib/seo/comparePairs';
 
 interface AnalysisCrossLinksProps {
   ticker: string;
   companyName: string;
   description: string | null | undefined;
+  peers?: string[];
 }
 
 /** Cross-links to the related per-ticker report pages + share buttons in a compact 4-column grid. */
-export function AnalysisCrossLinks({ ticker, companyName, description }: AnalysisCrossLinksProps) {
+export function AnalysisCrossLinks({ ticker, companyName, description, peers = [] }: AnalysisCrossLinksProps) {
+  const comparePeers = peers
+    .map((p) => p.trim().toUpperCase())
+    .filter((p) => p && p !== ticker.toUpperCase())
+    .slice(0, 4);
   return (
     <section className="mb-6 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4" aria-label="Related ticker reports">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
@@ -93,6 +99,23 @@ export function AnalysisCrossLinks({ ticker, companyName, description }: Analysi
           </a>
         </div>
       </div>
+
+      {comparePeers.length > 0 && (
+        <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mr-1">
+            Compare {ticker}:
+          </span>
+          {comparePeers.map((peer) => (
+            <Link
+              key={peer}
+              href={`/compare/${buildCompareSlug(ticker, peer)}`}
+              className="text-xs font-semibold px-2.5 py-1 rounded-md border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/70 text-gray-700 dark:text-gray-200 hover:border-blue-400 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+            >
+              {ticker} vs {peer} →
+            </Link>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

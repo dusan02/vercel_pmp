@@ -69,7 +69,7 @@ export function generateCompanyMetadata({
     ? `${percentChange >= 0 ? '+' : ''}${percentChange.toFixed(2)}%`
     : '';
   const marketCapText = marketCap && marketCap > 0.01
-    ? `Market Cap: $${marketCap.toFixed(1)}B`
+    ? `Market Cap: ${marketCap >= 1000 ? `$${(marketCap / 1000).toFixed(2)}T` : `$${marketCap.toFixed(1)}B`}`
     : '';
 
   // CTR-optimized title: balances "Stock Analysis" (high volume queries) and

@@ -573,6 +573,13 @@ export default async function AnalysisPage({ params }: PageProps) {
             ticker={tickerUpper}
             companyName={companyName}
             description={data?.description}
+            peers={
+              similarTickers?.industry?.length
+                ? similarTickers.industry.map((s) => s.symbol)
+                : similarTickers?.sector?.length
+                  ? similarTickers.sector.map((s) => s.symbol)
+                  : (analysisData?.peers ?? [])
+            }
           />
 
           {/* FAQ — 2-column compact accordion mirrored by FAQPage JSON-LD */}

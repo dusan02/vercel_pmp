@@ -5,6 +5,7 @@ import { prisma } from '@/lib/db/prisma';
 import { getEligibleAnalysisTickers } from '@/lib/seo/eligibleTickers';
 import { LEADERBOARDS } from '@/lib/seo/leaderboards';
 import { METRIC_PAGES } from '@/lib/heatmap/metricPages';
+import { getSitemapComparePairs } from '@/lib/seo/comparePairs';
 
 // Never prerender at build time: CI builds have no DB, so a static bake would
 // ship a gutted sitemap as the ISR baseline (and the outage guard below would
@@ -359,9 +360,32 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   }
 
+  // -------------------------------------------------------
+  // 6. STOCK COMPARISON PAGES — /compare/[a]-vs-[b]
+  // -------------------------------------------------------
+  const comparePages: MetadataRoute.Sitemap = [];
+  try {
+    const compareSlugs = await getSitemapComparePairs(prisma, 240);
+    for (const slug of compareSlugs) {
+      comparePages.push({
+        url: `${baseUrl}/compare/${slug}`,
+        lastModified: currentDate,
+        changeFrequency: 'daily' as const,
+        priority: 0.75,
+      });
+    }
+  } catch (e) {
+    if (process.env.NEXT_PHASE === 'phase-production-build') {
+      console.warn('[sitemap] compare pages skipped during build prerender');
+    } else {
+      throw e;
+    }
+  }
+
   return [
     ...mainPages,
     ...analysisPages,
+    ...comparePages,
     ...sectorPages,
     ...archivePages,
     ...earningsPages,
