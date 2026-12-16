@@ -336,6 +336,9 @@ export default async function AnalysisPage({ params }: PageProps) {
   const hasPillars = pillarVals != null && !effectiveInsufficientData
     && ((analysisData?.statements?.length ?? 0) > 0 || fallbackPillars != null);
   const ewScore = data?.ewScoreSnapshots?.[0] ?? null;
+  // StockCV only builds CVs for equities with at least one financial statement;
+  // hide StockCV links on ETFs and 0-statement OTC stocks so we never link to 404s.
+  const showStockCv = !isEtf && (flowStatements.length > 0 || (analysisData?.statements?.length ?? 0) > 0);
 
   return (
     <>
@@ -416,6 +419,7 @@ export default async function AnalysisPage({ params }: PageProps) {
               headquarters={data?.headquarters ?? null}
               employees={data?.employees ?? null}
               websiteUrl={data?.websiteUrl ?? null}
+              showStockCv={showStockCv}
               screenBadges={matchedScreens.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-1" data-testid="screen-badges">
                   <span className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mr-0.5">Screens:</span>
@@ -573,6 +577,7 @@ export default async function AnalysisPage({ params }: PageProps) {
             ticker={tickerUpper}
             companyName={companyName}
             description={data?.description}
+            showStockCv={showStockCv}
             peers={
               similarTickers?.industry?.length
                 ? similarTickers.industry.map((s) => s.symbol)

@@ -39,6 +39,7 @@ async function getTickerBasicData(symbol: string) {
       select: {
         symbol: true,
         name: true,
+        assetType: true,
         sector: true,
         industry: true,
         lastPrice: true,
@@ -532,7 +533,11 @@ export default async function FinancialsPage({ params }: PageProps) {
 
             {/* Explore + related opportunities — internal discovery funnel */}
             <div className="mt-8">
-              <ExploreStockNav ticker={tickerUpper} current="financials" />
+              <ExploreStockNav
+                ticker={tickerUpper}
+                current="financials"
+                showStockCv={data?.assetType !== 'ETF' && data?.assetType !== 'LEVERAGED_ETF'}
+              />
               <RelatedOpportunities ticker={tickerUpper} related={relatedOpps} />
             </div>
           </section>

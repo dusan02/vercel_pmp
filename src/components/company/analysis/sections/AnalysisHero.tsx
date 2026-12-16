@@ -67,6 +67,8 @@ interface AnalysisHeroProps {
   websiteUrl?: string | null;
   /** Optional "In screens:" chips rendered inside the hero footer to save vertical space */
   screenBadges?: React.ReactNode;
+  /** Whether to show StockCV company-résumé links (false for ETFs and 0-statement tickers). */
+  showStockCv?: boolean;
 }
 
 
@@ -99,6 +101,7 @@ export function AnalysisHero({
   employees,
   websiteUrl,
   screenBadges,
+  showStockCv = true,
 }: AnalysisHeroProps) {
   const isClosed = marketSession === 'closed';
   const isPre = marketSession === 'pre';
@@ -237,20 +240,22 @@ export function AnalysisHero({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 max-w-full">
-          <a
-            href={`https://stockcv.com/${ticker}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={`Check full company CV & fundamentals of ${companyName} (${ticker}) on StockCV`}
-            className="group inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800/80 bg-gradient-to-r from-indigo-50/90 to-blue-50/70 dark:from-indigo-950/40 dark:to-blue-950/30 text-indigo-900 dark:text-indigo-200 hover:border-indigo-300 dark:hover:border-indigo-700 hover:shadow-sm transition-all"
-          >
-            <div className="w-5 h-5 rounded bg-indigo-100 dark:bg-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0 group-hover:scale-110 transition-transform">
-              <FileText className="w-3 h-3" />
-            </div>
-            <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300 whitespace-nowrap">
-              StockCV ↗
-            </span>
-          </a>
+          {showStockCv && (
+            <a
+              href={`https://stockcv.com/${ticker}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={`Check full company CV & fundamentals of ${companyName} (${ticker}) on StockCV`}
+              className="group inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800/80 bg-gradient-to-r from-indigo-50/90 to-blue-50/70 dark:from-indigo-950/40 dark:to-blue-950/30 text-indigo-900 dark:text-indigo-200 hover:border-indigo-300 dark:hover:border-indigo-700 hover:shadow-sm transition-all"
+            >
+              <div className="w-5 h-5 rounded bg-indigo-100 dark:bg-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0 group-hover:scale-110 transition-transform">
+                <FileText className="w-3 h-3" />
+              </div>
+              <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300 whitespace-nowrap">
+                StockCV ↗
+              </span>
+            </a>
+          )}
           <AddToWatchlist ticker={ticker} />
           <MoveAlertButton symbol={ticker} />
         </div>
@@ -509,13 +514,15 @@ export function AnalysisHero({
                 >
                   Capex Tracker
                 </Link>
-                <a
-                  href={`https://stockcv.com/${ticker}`}
-                  rel="noopener"
-                  className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 font-semibold transition-colors"
-                >
-                  {ticker} StockCV ↗
-                </a>
+                {showStockCv && (
+                  <a
+                    href={`https://stockcv.com/${ticker}`}
+                    rel="noopener"
+                    className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 font-semibold transition-colors"
+                  >
+                    {ticker} StockCV ↗
+                  </a>
+                )}
               </div>
               {screenBadges}
             </div>
