@@ -10,7 +10,7 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  const [isChunkError] = useState(() => isChunkLoadError(error.message));
+  const [isChunkError] = useState(() => isChunkLoadError(error?.message ?? ''));
 
   useEffect(() => {
     console.error('Global Error:', error);
@@ -54,7 +54,7 @@ export default function GlobalError({
         <div className="flex flex-col items-center justify-center min-h-screen bg-gray-100 text-gray-900 p-4">
           <h2 className="text-2xl font-bold mb-4">Critical Error</h2>
           <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 max-w-lg">
-            <p>{error.message}</p>
+            <p>{error?.message || 'An unexpected error occurred.'}</p>
           </div>
           <button
             onClick={() => reset()}
