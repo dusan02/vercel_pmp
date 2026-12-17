@@ -573,7 +573,22 @@ export default async function AnalysisPage({ params }: PageProps) {
           <div id="earnings-moves" className="grid gap-6 grid-cols-1 lg:grid-cols-[repeat(auto-fit,minmax(min(100%,30rem),1fr))] items-start scroll-mt-16 mb-6">
             {(!isEtf || relatedOpps.groups.length > 0) && (
               <div className="flex flex-col gap-6 min-w-0">
-                {!isEtf && <EarningsSection upcoming={earningsData.upcoming} recent={earningsData.recent} embedded />}
+                {!isEtf && (
+                  <EarningsSection
+                    upcoming={earningsData.upcoming}
+                    recent={earningsData.recent}
+                    quarterlyStatements={analysisData?.statements ?? null}
+                    forwardOutlook={{
+                      forwardEps: analysisData?.metrics?.forwardEps ?? null,
+                      forwardPe: analysisData?.metrics?.forwardPe ?? null,
+                      forwardImpliedGrowth: analysisData?.metrics?.forwardImpliedGrowth ?? null,
+                      currentPrice: displayPrice,
+                      priceTarget: data?.finnhubPriceTarget ?? null,
+                      recommendation: data?.finnhubRecommendation ?? null,
+                    }}
+                    embedded
+                  />
+                )}
                 <RelatedOpportunities ticker={tickerUpper} related={relatedOpps} embedded />
               </div>
             )}

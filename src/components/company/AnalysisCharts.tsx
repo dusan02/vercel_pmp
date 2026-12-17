@@ -11,6 +11,7 @@ import { ScenarioLab } from './analysis/ScenarioLab';
 import { ChartSection } from './shared/ChartSection';
 import { ChartErrorBoundary } from './shared/ChartErrorBoundary';
 import { SankeyCell } from './analysis/sections/FinancialFlowsClient';
+import { FinancialStatementsTable } from './analysis/FinancialStatementsTable';
 import type { FlowPeriods } from './analysis/sections/FinancialFlowsSection';
 import type { AnalysisData } from './analysis/types';
 
@@ -84,12 +85,13 @@ function DeferredChartSlot({
     );
 }
 
-type ChartTab = 'income-cf' | 'balance-shares' | 'valuation';
+type ChartTab = 'income-cf' | 'balance-shares' | 'valuation' | 'statements-table';
 
 const CHART_TABS: { id: ChartTab; label: string; count: number }[] = [
     { id: 'income-cf', label: 'Income & Cash Flow', count: 4 },
     { id: 'balance-shares', label: 'Balance Sheet & Shares', count: 3 },
     { id: 'valuation', label: 'Valuation & Scenarios', count: 4 },
+    { id: 'statements-table', label: 'Statements Table', count: 3 },
 ];
 
 export function AnalysisCharts({ ticker, data, flowPeriods }: AnalysisChartsProps) {
@@ -369,6 +371,15 @@ export function AnalysisCharts({ ticker, data, flowPeriods }: AnalysisChartsProp
                 </ChartErrorBoundary>
             </div>
             </>
+            )}
+
+            {tab === 'statements-table' && (
+                <div className="lg:col-span-2">
+                    <FinancialStatementsTable
+                        ticker={ticker}
+                        statements={data.statements ?? []}
+                    />
+                </div>
             )}
         </div>
         </div>

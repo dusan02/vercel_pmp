@@ -515,7 +515,7 @@ function getReadonlyState(): ReadonlySqliteState | null {
       ),
       recentMoves: db.prepare(
         'SELECT date, session, changePct, zScore, lastPrice FROM SessionPrice ' +
-        'WHERE symbol = ? AND date >= ? AND (zScore >= 2.0 OR zScore <= -2.0) ORDER BY date DESC LIMIT 5',
+        'WHERE symbol = ? AND date >= ? AND (zScore >= 2.0 OR zScore <= -2.0) ORDER BY date DESC LIMIT 8',
       ),
       insiderActivity90d: db.prepare(
         'SELECT transactionCode, change, transactionPrice FROM FinnhubInsiderTransaction ' +

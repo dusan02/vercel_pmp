@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import type { EarningsSSRRow } from '@/lib/seo/earningsSSR';
+import type { FinancialStatement } from '../types';
+import type { PriceTargetData, RecommendationData } from './AnalystConsensusSection';
 
 /** A recent row is only worth rendering if it carries at least one real number. */
 function hasUsefulData(e: EarningsSSRRow): boolean {
@@ -36,15 +38,115 @@ function SurpriseBar({ surprise }: { surprise: number }) {
   );
 }
 
+interface ForwardOutlook {
+  forwardEps?: number | null;
+  forwardPe?: number | null;
+  forwardImpliedGrowth?: number | null;
+  currentPrice?: number | null;
+  priceTarget?: PriceTargetData | null;
+  recommendation?: RecommendationData | null;
+}
+
 interface EarningsSectionProps {
   upcoming: EarningsSSRRow[];
   recent: EarningsSSRRow[];
+  /** Optional quarterly FinancialStatement rows to fill multi-quarter history when EarningsCalendar has <6 rows */
+  quarterlyStatements?: FinancialStatement[] | null;
+  /** Optional forward EPS / P/E / Analyst consensus outlook */
+  forwardOutlook?: ForwardOutlook | null;
   embedded?: boolean;
 }
 
-export function EarningsSection({ upcoming, recent, embedded = false }: EarningsSectionProps) {
-  const usefulRecent = recent.filter(hasUsefulData);
-  if (upcoming.length === 0 && usefulRecent.length === 0) return null;
+export function EarningsSection({
+  upcoming,
+  recent,
+  quarterlyStatements,
+  forwardOutlook,
+  embedded = false,
+}: EarningsSectionProps) {
+  const calendarRecent = recent.filter(hasUsefulData);
+
+  // Augment sparse EarningsCalendar history with quarterly SEC filing actuals
+  // so every stock displays a full 6-8 quarter earnings track record.
+  const usefulRecent: EarningsSSRRow[] = [...calendarRecent];
+  if (usefulRecent.length < 6 && quarterlyStatements && quarterlyStatements.length > 0) {
+    const existingDates = new Set(usefulRecent.map((r) => r.date.slice(0, 7))); // YYYY-MM dedupe
+    const qRows = quarterlyStatements
+      .filter(
+        (s) =>
+          (s.period === 'quarterly' || (s.fiscalPeriod && s.fiscalPeriod.startsWith('Q'))) &&
+          (s.revenue != null || s.netIncome != null),
+      )
+      .sort((a, b) => new Date(b.endDate).getTime() - new Date(a.endDate).getTime());
+
+    for (const q of qRows) {
+      if (usefulRecent.length >= 8) break;
+      const isoDate = new Date(q.endDate).toISOString().slice(0, 10);
+      const ym = isoDate.slice(0, 7);
+      // Skip if we already have an EarningsCalendar row within ~45 days
+      const tooClose = usefulRecent.some((r) => {
+        const diff = Math.abs(new Date(r.date).getTime() - new Date(isoDate).getTime());
+        return diff < 45 * 86_400_000;
+      });
+      if (existingDates.has(ym) || tooClose) continue;
+      existingDates.add(ym);
+
+      const epsAct =
+        q.netIncome != null && q.sharesOutstanding != null && q.sharesOutstanding > 0
+          ? q.netIncome / q.sharesOutstanding
+          : null;
+      usefulRecent.push({
+        ticker: q.symbol,
+        companyName: q.symbol,
+        date: isoDate,
+        time: 'sec',
+        epsEstimate: null,
+        epsActual: epsAct,
+        revenueEstimate: null,
+        revenueActual: q.revenue ?? null,
+        epsSurprisePercent: null,
+        revenueSurprisePercent: null,
+        marketCap: null,
+        percentChange: null,
+        hasReported: true,
+        price: null,
+        priceChangePct: null,
+        marketCapDiff: null,
+        sector: null,
+        stdDev20d: null,
+        earningsDayMovePct: null,
+        overallScore: null,
+        valuationScore: null,
+        growthScore: null,
+        profitabilityScore: null,
+        healthScore: null,
+        qualityScore: null,
+        ewScore: null,
+        ewMaxPossible: null,
+      });
+    }
+  }
+
+  const rec = forwardOutlook?.recommendation ?? null;
+  const rStrongBuy = rec?.strongBuy ?? 0;
+  const rBuy = rec?.buy ?? 0;
+  const rHold = rec?.hold ?? 0;
+  const rSell = rec?.sell ?? 0;
+  const rStrongSell = rec?.strongSell ?? 0;
+  const recTotal = rStrongBuy + rBuy + rHold + rSell + rStrongSell;
+  const pt = forwardOutlook?.priceTarget ?? null;
+  const ptMean = pt?.targetMean ?? pt?.targetMedian ?? null;
+  const ptUpside =
+    ptMean != null && forwardOutlook?.currentPrice != null && forwardOutlook.currentPrice > 0
+      ? ((ptMean - forwardOutlook.currentPrice) / forwardOutlook.currentPrice) * 100
+      : null;
+  const hasOutlook =
+    forwardOutlook?.forwardEps != null ||
+    forwardOutlook?.forwardPe != null ||
+    ptMean != null ||
+    recTotal > 0;
+
+  if (upcoming.length === 0 && usefulRecent.length === 0 && !hasOutlook) return null;
 
   const formatEpsShort = (v: number | null) => (v == null ? '—' : `$${v.toFixed(2)}`);
   const formatRevShort = (v: number | null) => {
@@ -53,7 +155,8 @@ export function EarningsSection({ upcoming, recent, embedded = false }: Earnings
     if (v >= 1e6) return `$${(v / 1e6).toFixed(1)}M`;
     return `$${v.toFixed(0)}`;
   };
-  const timeLabel = (t: string) => (t === 'bmo' ? 'Pre-Mkt' : t === 'amc' ? 'After-Hrs' : 'TBD');
+  const timeLabel = (t: string) =>
+    t === 'bmo' ? 'Pre-Mkt' : t === 'amc' ? 'After-Hrs' : t === 'sec' ? 'SEC 10-Q' : 'TBD';
   const formatDateShort = (d: string) => {
     // Handle both 'YYYY-MM-DD' and full ISO strings safely
     const date = d.length === 10 ? new Date(d + 'T12:00:00Z') : new Date(d);
@@ -69,11 +172,92 @@ export function EarningsSection({ upcoming, recent, embedded = false }: Earnings
   return (
     <div className={`${embedded ? '' : 'mb-6 '}bg-white dark:bg-gray-900 rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-200/80 dark:border-gray-800 p-4 sm:p-5`}>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Earnings</h2>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Earnings &amp; Forward Outlook</h2>
         <Link href="/earnings" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
           View earnings calendar →
         </Link>
       </div>
+
+      {hasOutlook && (
+        <div className="mb-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 p-3 space-y-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            {forwardOutlook?.forwardEps != null && (
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-gray-400">Fwd EPS (NTM)</div>
+                <div className="font-semibold tabular-nums text-gray-900 dark:text-white mt-0.5">
+                  ${forwardOutlook.forwardEps.toFixed(2)}
+                </div>
+              </div>
+            )}
+            {forwardOutlook?.forwardPe != null && (
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-gray-400">Forward P/E</div>
+                <div className="font-semibold tabular-nums text-gray-900 dark:text-white mt-0.5">
+                  {forwardOutlook.forwardPe.toFixed(1)}×
+                </div>
+              </div>
+            )}
+            {forwardOutlook?.forwardImpliedGrowth != null && (
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-gray-400">Implied 1Y EPS</div>
+                <div
+                  className={`font-semibold tabular-nums mt-0.5 ${
+                    forwardOutlook.forwardImpliedGrowth >= 0
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {forwardOutlook.forwardImpliedGrowth >= 0 ? '+' : ''}
+                  {forwardOutlook.forwardImpliedGrowth.toFixed(1)}%
+                </div>
+              </div>
+            )}
+            {ptMean != null && (
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-gray-400">12M Target</div>
+                <div className="font-semibold tabular-nums text-gray-900 dark:text-white mt-0.5">
+                  ${ptMean.toFixed(2)}
+                  {ptUpside != null && (
+                    <span className={`ml-1 text-[11px] ${ptUpside >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                      ({ptUpside >= 0 ? '+' : ''}{ptUpside.toFixed(0)}%)
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {rec && recTotal > 0 && (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400">
+                <span className="font-medium text-gray-700 dark:text-gray-300">
+                  Analyst Consensus ({recTotal} analysts)
+                </span>
+                <span className="tabular-nums">
+                  Buy {rStrongBuy + rBuy} · Hold {rHold} · Sell {rSell + rStrongSell}
+                </span>
+              </div>
+              <div className="flex h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+                {rStrongBuy > 0 && (
+                  <div className="bg-emerald-600" style={{ width: `${(rStrongBuy / recTotal) * 100}%` }} title={`Strong Buy: ${rStrongBuy}`} />
+                )}
+                {rBuy > 0 && (
+                  <div className="bg-emerald-400" style={{ width: `${(rBuy / recTotal) * 100}%` }} title={`Buy: ${rBuy}`} />
+                )}
+                {rHold > 0 && (
+                  <div className="bg-amber-400" style={{ width: `${(rHold / recTotal) * 100}%` }} title={`Hold: ${rHold}`} />
+                )}
+                {rSell > 0 && (
+                  <div className="bg-rose-400" style={{ width: `${(rSell / recTotal) * 100}%` }} title={`Sell: ${rSell}`} />
+                )}
+                {rStrongSell > 0 && (
+                  <div className="bg-rose-600" style={{ width: `${(rStrongSell / recTotal) * 100}%` }} title={`Strong Sell: ${rStrongSell}`} />
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {upcoming.length > 0 && (
         <div className="mb-4">

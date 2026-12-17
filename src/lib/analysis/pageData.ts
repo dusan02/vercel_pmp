@@ -183,7 +183,7 @@ export const getTickerData = cache(async function getTickerData(symbol: string) 
 export async function getRecentSignificantMoves(symbol: string) {
   try {
     const since = new Date();
-    since.setDate(since.getDate() - 30);
+    since.setDate(since.getDate() - 180);
 
     const sqliteRes = readRecentMovesSqlite(symbol, since);
     if (sqliteRes.ok) {

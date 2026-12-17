@@ -134,6 +134,26 @@ export const CURATED_COMPARE_PAIRS: ReadonlyArray<readonly [string, string]> = [
 ];
 
 /**
+ * Return curated high-signal peers for a given symbol from CURATED_COMPARE_PAIRS,
+ * preserving declaration order and excluding the symbol itself.
+ */
+export function getCuratedPeers(symbol: string): string[] {
+  const sym = symbol.trim().toUpperCase();
+  const out: string[] = [];
+  const seen = new Set<string>([sym]);
+  for (const [a, b] of CURATED_COMPARE_PAIRS) {
+    if (a === sym && !seen.has(b)) {
+      seen.add(b);
+      out.push(b);
+    } else if (b === sym && !seen.has(a)) {
+      seen.add(a);
+      out.push(a);
+    }
+  }
+  return out;
+}
+
+/**
  * Build the deduplicated list of canonical compare slugs for sitemap.xml:
  * curated high-intent pairs + top same-sector mega-cap peer pairs (capped at maxPairs).
  */

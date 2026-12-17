@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db/prisma';
 import { getCachedData, setCachedData } from '@/lib/redis/operations';
 import { dedupeShareClasses } from '@/lib/companyNames';
+import { getCuratedPeers } from '@/lib/seo/comparePairs';
 import { getDateET } from '@/lib/utils/dateET';
 import { foreignCutoffMs } from '@/lib/tickerRenames';
 import {
@@ -211,22 +212,26 @@ async function resolvePeerRows(
 ): Promise<{ peers: PeerRow[]; peersPending: boolean }> {
   if (isEtf) return { peers: [], peersPending: false };
 
+  const curatedPeers = getCuratedPeers(symbol);
   const { peers: finnhubPeers, pending: peersPending } = await fetchFinnhubPeersCached(symbol, finnhubKey);
+  // Prioritize curated high-signal competitors (e.g. AMZN -> MSFT, GOOGL, WMT, SHOP, MELI)
+  // ahead of Finnhub's noisy industry peers (e.g. DDS, OLLI).
+  const mergedPeers = [...new Set([...curatedPeers, ...finnhubPeers])];
 
-  // Filter Finnhub peers against known Tickers in our DB so links work and names resolve
+  // Filter peers against known Tickers in our DB so links work and names resolve
   const candidateSymbols: string[] = [];
-  if (finnhubPeers.length > 0) {
+  if (mergedPeers.length > 0) {
     const known = await prisma.ticker.findMany({
       where: {
-        symbol: { in: finnhubPeers.slice(0, 25) },
+        symbol: { in: mergedPeers.slice(0, 25) },
         assetType: { notIn: ['ETF', 'LEVERAGED_ETF'] },
       },
       orderBy: { lastMarketCap: 'desc' },
       select: { symbol: true, name: true },
     });
-    // Preserve Finnhub industry-proximity ordering while ensuring share-class dedup against self
+    // Preserve curated-first then Finnhub proximity ordering while ensuring share-class dedup
     const knownMap = new Map(known.map((k) => [k.symbol, k]));
-    const orderedCandidates = finnhubPeers
+    const orderedCandidates = mergedPeers
       .map((sym) => knownMap.get(sym))
       .filter((k): k is { symbol: string; name: string | null } => k != null);
     const deduped = dedupeShareClasses(
