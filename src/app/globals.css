@@ -833,3 +833,14 @@
   .pmp-chart-swap.pmp-fading { animation: none; transition: none; }
   .pmp-fade-up { animation: none; }
 }
+
+/* Analysis page Focus Mode (All | Investor | Trader) — keeps full SSR HTML intact for SEO */
+html[data-analysis-view="investor"] [data-section-role="trader"] {
+  display: none !important;
+}
+html[data-analysis-view="investor"] #verdict-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+html[data-analysis-view="trader"] [data-section-role="investor"] {
+  display: none !important;
+}

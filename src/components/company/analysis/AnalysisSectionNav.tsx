@@ -7,6 +7,14 @@ export interface SectionNavItem {
   label: string;
 }
 
+export type AnalysisViewMode = 'all' | 'investor' | 'trader';
+
+const VIEW_MODES: { id: AnalysisViewMode; label: string; title: string }[] = [
+  { id: 'all', label: 'All', title: 'Show full analysis (fundamental + technical)' },
+  { id: 'investor', label: 'Investor', title: 'Focus on valuation, financials, Sankey, earnings & peers' },
+  { id: 'trader', label: 'Trader', title: 'Focus on price action, dip curve, intraday VWAP & catalysts' },
+];
+
 export function AnalysisSectionNav({
   ticker,
   formattedPrice,
@@ -17,8 +25,30 @@ export function AnalysisSectionNav({
   items: SectionNavItem[];
 }) {
   const [activeId, setActiveId] = useState<string>(items[0]?.id ?? 'price-chart');
+  const [viewMode, setViewMode] = useState<AnalysisViewMode>('all');
   const navRef = useRef<HTMLElement | null>(null);
   const itemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('pmp:analysis-view');
+      if (saved === 'investor' || saved === 'trader' || saved === 'all') {
+        setViewMode(saved);
+        document.documentElement.dataset.analysisView = saved;
+      }
+    } catch {}
+    return () => {
+      delete document.documentElement.dataset.analysisView;
+    };
+  }, []);
+
+  const handleViewMode = (mode: AnalysisViewMode) => {
+    setViewMode(mode);
+    document.documentElement.dataset.analysisView = mode;
+    try {
+      localStorage.setItem('pmp:analysis-view', mode);
+    } catch {}
+  };
 
   // Keep the active pill centered inside the horizontal sticky bar on mobile
   // without ever interfering with vertical page scrolling.
@@ -97,12 +127,36 @@ export function AnalysisSectionNav({
           );
         })}
       </div>
-      <a
-        href="#top"
-        className="hidden md:inline-flex items-center text-[11px] font-medium text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap shrink-0"
-      >
-        ↑ Top
-      </a>
+      <div className="flex items-center gap-2 shrink-0">
+        <div
+          role="group"
+          aria-label="Analysis focus mode"
+          className="inline-flex items-center rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-100/80 dark:bg-gray-800/80 p-0.5 text-[11px]"
+        >
+          {VIEW_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => handleViewMode(m.id)}
+              title={m.title}
+              aria-pressed={viewMode === m.id}
+              className={`px-2 py-0.5 rounded-md font-semibold transition-colors whitespace-nowrap ${
+                viewMode === m.id
+                  ? 'bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-xs'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <a
+          href="#top"
+          className="hidden md:inline-flex items-center text-[11px] font-medium text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap shrink-0"
+        >
+          ↑ Top
+        </a>
+      </div>
     </nav>
   );
 }

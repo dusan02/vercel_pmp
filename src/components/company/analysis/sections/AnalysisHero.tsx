@@ -403,7 +403,7 @@ export function AnalysisHero({
               </div>
             ) : null}
             {cashVsDebt != null && cashVsDebt.debt >= 0 && (
-              <div title={`Cash $${formatMarketCap(cashVsDebt.cash)} vs debt $${formatMarketCap(cashVsDebt.debt)} — latest reported balance sheet (${cashVsDebt.label})`}>
+              <div title={`Cash $${formatMarketCap(cashVsDebt.cash)} vs financial debt $${formatMarketCap(cashVsDebt.debt)} (excl. operating leases) — latest reported balance sheet (${cashVsDebt.label})`}>
                 <div
                   className={`flex h-1.5 overflow-hidden rounded-full ${
                     cashVsDebt.debt > 0 && cashVsDebt.cash < cashVsDebt.debt
@@ -532,15 +532,6 @@ export function AnalysisHero({
                 >
                   Capex Tracker
                 </Link>
-                {showStockCv && (
-                  <a
-                    href={`https://stockcv.com/${ticker}`}
-                    rel="noopener"
-                    className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 font-semibold transition-colors"
-                  >
-                    {ticker} StockCV ↗
-                  </a>
-                )}
               </div>
               {screenBadges}
             </div>

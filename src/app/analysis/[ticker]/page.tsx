@@ -495,7 +495,9 @@ export default async function AnalysisPage({ params }: PageProps) {
               Col 2: Unified PMP Verdict & Thesis (Strengths + Bull Case + Risk Flags)
               Col 3: Live Intraday 5-min Chart + What's Happening Catalyst */}
           <div id="verdict-grid" className="scroll-mt-16 mb-6 grid gap-4 grid-cols-1 lg:grid-cols-[23.5rem_minmax(0,1fr)_minmax(0,1fr)] lg:items-stretch">
-            <TechnicalDipSection ticker={tickerUpper} initialItem={dipData} />
+            <div data-section-role="trader" className="min-w-0 h-full">
+              <TechnicalDipSection ticker={tickerUpper} initialItem={dipData} />
+            </div>
             <PmpVerdict
               pillars={pillarVals}
               insufficientData={effectiveInsufficientData}
@@ -513,12 +515,19 @@ export default async function AnalysisPage({ params }: PageProps) {
               moversZScore={data?.latestMoversZScore ?? null}
               moversRvol={data?.latestMoversRVOL ?? null}
               analysisData={analysisData}
-              cache={data?.analysisCache ?? null}
+              cache={
+                data?.analysisCache
+                  ? {
+                      ...data.analysisCache,
+                      altmanZ: analysisData?.metrics?.altmanZ ?? data.analysisCache.altmanZ,
+                    }
+                  : null
+              }
               roe={roeStat}
               assetType={data?.assetType ?? null}
               dipItem={dipData}
             />
-            <div className="flex min-w-0 flex-col gap-3.5 h-full">
+            <div data-section-role="trader" className="flex min-w-0 flex-col gap-3.5 h-full">
               <IntradayChart ticker={tickerUpper} />
               <MoverInsightSection
                 ticker={tickerUpper}
@@ -557,7 +566,7 @@ export default async function AnalysisPage({ params }: PageProps) {
 
           {/* Full interactive analysis — financial statement pairs (history bar + structure sankey), valuation, health charts (stocks only) */}
           {!isEtf && (
-            <div id="financial-charts" className="mb-6 scroll-mt-16">
+            <div id="financial-charts" data-section-role="investor" className="mb-6 scroll-mt-16">
               <AnalysisTabClient
                 key={tickerUpper}
                 ticker={tickerUpper}
