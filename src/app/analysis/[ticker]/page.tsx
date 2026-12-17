@@ -492,9 +492,9 @@ export default async function AnalysisPage({ params }: PageProps) {
             />
           </div>
 
-          {/* ROW 3: Verdict & Today's Action (What's happening right now + Verdict + Latest News) */}
-          <div id="verdict-news" className="scroll-mt-16 mb-6 grid gap-4 grid-cols-1 lg:grid-cols-2 lg:items-start">
-            <div className="flex min-w-0 flex-col gap-4">
+          {/* ROW 3: 3-Column Balanced Grid — Verdict | Intraday + Catalyst | Latest News */}
+          <div id="verdict-news" className="scroll-mt-16 mb-6 grid gap-4 grid-cols-1 lg:grid-cols-3 lg:items-stretch">
+            <div className="min-w-0 h-full">
               <PmpVerdict
                 pillars={pillarVals}
                 insufficientData={effectiveInsufficientData}
@@ -524,9 +524,8 @@ export default async function AnalysisPage({ params }: PageProps) {
                 assetType={data?.assetType ?? null}
                 dipItem={dipData}
               />
-              <NewsSection ticker={tickerUpper} embedded />
             </div>
-            <div data-section-role="trader" className="flex min-w-0 flex-col gap-4">
+            <div data-section-role="trader" className="flex min-w-0 flex-col gap-4 h-full">
               <IntradayChart ticker={tickerUpper} />
               <MoverInsightSection
                 ticker={tickerUpper}
@@ -540,6 +539,9 @@ export default async function AnalysisPage({ params }: PageProps) {
                 earningsDays={earningsDays}
                 lastMove={recentMoves[0] ?? null}
               />
+            </div>
+            <div className="min-w-0 h-full">
+              <NewsSection ticker={tickerUpper} embedded />
             </div>
           </div>
 
