@@ -179,7 +179,7 @@ export function AnalysisCharts({ ticker, data, flowPeriods }: AnalysisChartsProp
                     hasData={hasFlows}
                     emptyMessage="No income statement data available"
                 >
-                    <SankeyCell kind="income" annual={flowPeriods?.annual ?? null} quarterly={flowPeriods?.quarterly ?? null} />
+                    <SankeyCell kind="income" annual={flowPeriods?.annual ?? null} quarterly={flowPeriods?.quarterly ?? null} ticker={ticker} />
                 </ChartSection>
             </ChartErrorBoundary>
 
@@ -210,7 +210,7 @@ export function AnalysisCharts({ ticker, data, flowPeriods }: AnalysisChartsProp
                         hasData={hasFlows}
                         emptyMessage="No cash flow data available"
                     >
-                        <SankeyCell kind="cashflow" annual={flowPeriods?.annual ?? null} quarterly={flowPeriods?.quarterly ?? null} />
+                        <SankeyCell kind="cashflow" annual={flowPeriods?.annual ?? null} quarterly={flowPeriods?.quarterly ?? null} ticker={ticker} />
                     </ChartSection>
                 </ChartErrorBoundary>
             </DeferredChartSlot>
@@ -243,7 +243,7 @@ export function AnalysisCharts({ ticker, data, flowPeriods }: AnalysisChartsProp
                     hasData={hasFlows}
                     emptyMessage="No balance sheet data available"
                 >
-                    <SankeyCell kind="balance" annual={flowPeriods?.annual ?? null} quarterly={flowPeriods?.quarterly ?? null} />
+                    <SankeyCell kind="balance" annual={flowPeriods?.annual ?? null} quarterly={flowPeriods?.quarterly ?? null} ticker={ticker} />
                 </ChartSection>
             </ChartErrorBoundary>
 

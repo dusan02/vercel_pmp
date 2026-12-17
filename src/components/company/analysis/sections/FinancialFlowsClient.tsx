@@ -316,11 +316,82 @@ const KINDS = {
 export type FlowKind = keyof typeof KINDS;
 
 /**
+ * Export an inline Sankey SVG as a 2x Retina PNG share card with header and
+ * subtle premarketprice.com watermark for organic sharing on Reddit/X/Discord.
+ */
+function exportSankeyPng(container: HTMLDivElement | null, title: string, ticker?: string) {
+    if (!container) return;
+    const svg = container.querySelector('svg');
+    if (!svg) return;
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    const vb = svg.viewBox.baseVal;
+    const svgW = vb && vb.width > 0 ? vb.width : svg.clientWidth || 640;
+    const svgH = vb && vb.height > 0 ? vb.height : svg.clientHeight || 300;
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    clone.setAttribute('width', String(svgW));
+    clone.setAttribute('height', String(svgH));
+
+    const isDark = document.documentElement.classList.contains('dark');
+    const serialized = new XMLSerializer().serializeToString(clone);
+    const svgBlob = new Blob([serialized], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+
+    const img = new Image();
+    img.onload = () => {
+        const scale = 2;
+        const padX = 28;
+        const headerH = 44;
+        const footerH = 28;
+        const outW = Math.max(760, Math.round(svgW)) + padX * 2;
+        const drawW = outW - padX * 2;
+        const drawH = Math.round((svgH / svgW) * drawW);
+        const outH = headerH + drawH + footerH;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = outW * scale;
+        canvas.height = outH * scale;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+            URL.revokeObjectURL(url);
+            return;
+        }
+        ctx.scale(scale, scale);
+
+        // Card background
+        ctx.fillStyle = isDark ? '#0f172a' : '#ffffff';
+        ctx.fillRect(0, 0, outW, outH);
+
+        // Header
+        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.font = '700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(ticker ? `${ticker} — ${title}` : title, padX, 28);
+
+        // Sankey diagram
+        ctx.drawImage(img, padX, headerH, drawW, drawH);
+
+        // Subtle watermark footer
+        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        ctx.font = '500 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        const wm = ticker ? `premarketprice.com/analysis/${ticker}` : 'premarketprice.com';
+        const wmW = ctx.measureText(wm).width;
+        ctx.fillText(wm, outW - padX - wmW, outH - 10);
+
+        URL.revokeObjectURL(url);
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = `${(ticker || 'pmp').toLowerCase()}-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
+        a.click();
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+}
+
+/**
  * Single sankey cell for the paired charts grid — same data/toggle logic as
  * the old FinancialFlows section, but rendered as one ChartSection-sized card
  * so it can sit next to its matching history bar chart.
  */
-export function SankeyCell({ kind, annual, quarterly }: { kind: FlowKind; annual: FlowPeriod | null; quarterly: FlowPeriod | null }) {
+export function SankeyCell({ kind, annual, quarterly, ticker }: { kind: FlowKind; annual: FlowPeriod | null; quarterly: FlowPeriod | null; ticker?: string }) {
     const annualSpec = annual ? KINDS[kind].build(annual) : null;
     const quarterlySpec = quarterly ? KINDS[kind].build(quarterly) : null;
     const validAnnual = annual && annualSpec ? annual : null;
@@ -382,6 +453,14 @@ export function SankeyCell({ kind, annual, quarterly }: { kind: FlowKind; annual
                         {p.label}
                     </button>
                 ))}
+                <button
+                    type="button"
+                    onClick={() => exportSankeyPng(boxRef.current, `${KINDS[kind].title} (${activePeriod.label})`, ticker)}
+                    title="Export high-resolution PNG share card"
+                    className="ml-auto shrink-0 px-2 py-0.5 rounded-full text-[11px] font-medium border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-600 dark:text-gray-300 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                >
+                    ↓ PNG
+                </button>
             </ChartControls>
             <ChartPlot minHeight={compact ? 200 : 240}>
                 <div ref={boxRef} className="h-full overflow-x-auto">
