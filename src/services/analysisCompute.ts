@@ -3,7 +3,7 @@ import { applySplitAdjustments, applyPostSplitAdjustment } from '@/lib/utils/spl
 import { isSuspiciousShareCount } from '@/lib/utils/shareCount';
 import { dedupeShareClasses } from '@/lib/companyNames';
 import { derivePillarInputs, derivePillarsAsOf } from '@/services/analysis/pillarInputs';
-import { sanitizeCashAndEquivalents } from '@/services/analysis/financialsExtraction';
+import { sanitizeCashAndEquivalents, deriveEffectiveTotalLiabilities } from '@/services/analysis/financialsExtraction';
 
 /**
  * Shared analysis computation used by both:
@@ -214,8 +214,13 @@ export async function computeMetrics(symbol: string, tickerRecord?: any) {
         ? totalDebt / totalEquity : null) ?? finnhubMetrics?.debtEquityRatio ?? null;
     const currentRatio = ((currentAssets !== null && currentLiabilities !== null && currentLiabilities !== 0)
         ? currentAssets / currentLiabilities : null) ?? finnhubMetrics?.currentRatio ?? null;
-    const assetToLiability = (totalAssets !== null && totalLiabilities !== null && totalLiabilities !== 0)
-        ? totalAssets / totalLiabilities : null;
+    const effectiveTotalLiabilities = deriveEffectiveTotalLiabilities(
+        totalLiabilities,
+        totalAssets,
+        totalEquity,
+    );
+    const assetToLiability = (totalAssets !== null && effectiveTotalLiabilities !== null && effectiveTotalLiabilities !== 0)
+        ? totalAssets / effectiveTotalLiabilities : null;
     const netDebtToEbit = (netDebt !== null && ttmEbit !== null && ttmEbit !== 0)
         ? netDebt / ttmEbit : null;
     const sbcToRevenue = (ttmSbc !== null && ttmRevenue !== null && ttmRevenue > 0)

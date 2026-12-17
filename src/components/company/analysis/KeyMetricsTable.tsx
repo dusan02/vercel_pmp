@@ -287,9 +287,9 @@ export function buildMetrics(data: AnalysisData) {
     ];
 
     const balanceSheet: MetricCardDef[] = [
-        def('Total Debt', fmtB(bs?.totalDebt), 'neutral', '-', 'Total debt obligations (short + long term)'),
+        def('Financial Debt', fmtB(bs?.totalDebt), 'neutral', '-', 'Short + long-term financial borrowings from SEC filings (excludes operating lease liabilities)'),
         def('Cash & Equiv.', fmtB(bs?.cash), 'neutral', '-', 'Cash and short-term investments'),
-        def('Net Debt', fmtB(bs?.netDebt), bs?.netDebt != null && bs.netDebt < 0 ? 'good' : 'neutral', bs?.netDebt != null && bs.netDebt < 0 ? 'Net Cash' : '-', 'Total Debt minus Cash. Negative = Net Cash position', true),
+        def('Net Debt', fmtB(bs?.netDebt), bs?.netDebt != null && bs.netDebt < 0 ? 'good' : 'neutral', bs?.netDebt != null && bs.netDebt < 0 ? 'Net Cash' : '-', 'Financial Debt (ex. operating leases) minus Cash & Short-Term Investments. Negative = Net Cash position', true),
         def('Total Equity', fmtB(bs?.totalEquity), 'neutral', '-', "Shareholders' equity (book value)"),
         def('Asset / Liability', bs?.assetToLiability != null ? `${bs.assetToLiability.toFixed(2)}x` : 'N/A', bs?.assetToLiability == null ? 'neutral' : bs.assetToLiability >= 2 ? 'good' : bs.assetToLiability >= 1 ? 'warn' : 'bad', bs?.assetToLiability == null ? '-' : bs.assetToLiability >= 2 ? 'Solid' : bs.assetToLiability >= 1 ? 'Adequate' : 'Risky', 'Total Assets / Total Liabilities'),
     ];

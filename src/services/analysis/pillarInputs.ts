@@ -23,7 +23,7 @@
 
 import { computeTTM, isAnnualPeriod, type TTMResult } from '@/lib/utils/ttm';
 import { summarizeLossYears } from '@/lib/utils/analysisMath';
-import { sanitizeCashAndEquivalents } from './financialsExtraction';
+import { sanitizeCashAndEquivalents, deriveEffectiveTotalLiabilities } from './financialsExtraction';
 import { isSuspiciousShareCount } from '@/lib/utils/shareCount';
 import { formatOrdinal } from '@/lib/utils/format';
 import {
@@ -267,25 +267,36 @@ export function derivePillarInputs(args: DerivePillarInputsArgs): PillarDerivati
     // --- Altman Z-Score ---
     let altmanZ: number | null = null;
     if (bsStmt && bsStmt.totalAssets && bsStmt.totalAssets > 0) {
+        // Many SEC filers (e.g. AMZN — ~498 tickers) report Assets and
+        // StockholdersEquity without a standalone `us-gaap_Liabilities` tag.
+        // Fall back to the accounting identity (Assets - Equity) so term D
+        // (Market Value of Equity / Total Liabilities) is never silently 0.
+        const effectiveTotalLiabilities = deriveEffectiveTotalLiabilities(
+            bsStmt.totalLiabilities,
+            bsStmt.totalAssets,
+            bsStmt.totalEquity,
+        );
         const sharesOutstanding = isSuspiciousShareCount(bsStmt.sharesOutstanding, bsStmt.netIncome, tickerData?.sharesOutstanding)
             ? tickerData?.sharesOutstanding
             : (bsStmt.sharesOutstanding || tickerData?.sharesOutstanding);
         const marketValueOfEquity = sharesOutstanding && sharesOutstanding > 0 && currentPrice > 0
             ? sharesOutstanding * currentPrice
             : marketCap;
-        const A = ((bsStmt.currentAssets || 0) - (bsStmt.currentLiabilities || 0)) / bsStmt.totalAssets;
-        const B = (bsStmt.retainedEarnings || 0) / bsStmt.totalAssets;
-        // Altman Z requires annualized (TTM) EBIT and Sales over Total Assets —
-        // a partial-year row would understate both. Sub-TTM fallback is
-        // annual-only for the same reason.
-        const annualEbit = ttmEbit ?? annualStmts.find(s => s.ebit != null)?.ebit ?? 0;
-        const annualRev = ttmRevenue ?? annualStmts.find(s => s.revenue != null)?.revenue ?? 0;
-        const C = annualEbit / bsStmt.totalAssets;
-        const D = bsStmt.totalLiabilities && bsStmt.totalLiabilities > 0 && marketValueOfEquity && marketValueOfEquity > 0
-            ? marketValueOfEquity / bsStmt.totalLiabilities
-            : 0;
-        const E = annualRev / bsStmt.totalAssets;
-        altmanZ = 1.2 * A + 1.4 * B + 3.3 * C + 0.6 * D + 1.0 * E;
+        // Require both Total Liabilities and Market Value of Equity — silently
+        // setting D = 0 drops healthy mega-caps into false distress-zone (< 1.8).
+        if (effectiveTotalLiabilities && effectiveTotalLiabilities > 0 && marketValueOfEquity && marketValueOfEquity > 0) {
+            const A = ((bsStmt.currentAssets || 0) - (bsStmt.currentLiabilities || 0)) / bsStmt.totalAssets;
+            const B = (bsStmt.retainedEarnings || 0) / bsStmt.totalAssets;
+            // Altman Z requires annualized (TTM) EBIT and Sales over Total Assets —
+            // a partial-year row would understate both. Sub-TTM fallback is
+            // annual-only for the same reason.
+            const annualEbit = ttmEbit ?? annualStmts.find(s => s.ebit != null)?.ebit ?? 0;
+            const annualRev = ttmRevenue ?? annualStmts.find(s => s.revenue != null)?.revenue ?? 0;
+            const C = annualEbit / bsStmt.totalAssets;
+            const D = marketValueOfEquity / effectiveTotalLiabilities;
+            const E = annualRev / bsStmt.totalAssets;
+            altmanZ = 1.2 * A + 1.4 * B + 3.3 * C + 0.6 * D + 1.0 * E;
+        }
     }
 
     // --- FCF & Debt Repayment ---

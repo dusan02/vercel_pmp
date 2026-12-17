@@ -46,7 +46,9 @@ interface AnalysisHeroProps {
   earningsDays?: number | null;
   verdict?: string | null;
 
-  /** Early Winners composite snapshot — compact cell in the stats strip */
+  /** Unified 6-Pillar Overall Score (0–100) — matches Peers table & Radar */
+  overallScore?: number | null;
+  /** Early Winners composite snapshot — compact rank badge in the stats strip */
   ewScore?: {
     totalScore: number | null;
     maxPossible: number | null;
@@ -90,6 +92,7 @@ export function AnalysisHero({
   peHistory,
   earningsDate,
   earningsDays,
+  overallScore,
   ewScore,
   priceTarget,
   recommendation,
@@ -124,7 +127,7 @@ export function AnalysisHero({
       ? (price / prevClose - 1) * 100
       : null;
   const displayPct = isClosed ? lastSessionPct : changePct;
-  const hasStats = (ewScore?.totalScore != null && ewScore?.maxPossible != null)
+  const hasStats = overallScore != null || ewScore?.rank != null
     || marketCap != null || peRatio != null
     || (dividendYield != null && dividendYield > 0) || roe != null
     || earningsLabel != null;
@@ -274,15 +277,30 @@ export function AnalysisHero({
       {(hasStats || priceTarget || recommendation) && (
         <div className="mt-2 rounded-lg border border-gray-200/80 dark:border-gray-700/70 bg-gray-50/80 dark:bg-gray-800/60 px-3 py-1 flex flex-wrap items-center justify-between gap-x-5 gap-y-1 text-xs sm:text-sm">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            {ewScore?.totalScore != null && ewScore?.maxPossible != null && (
-              <span className="text-gray-600 dark:text-gray-400" title="Early Winners composite score (V5-B, current data) — fundamentals + momentum + quality">
-                <span className="text-[10px] uppercase tracking-wider text-gray-500">EW Score </span>
+            {overallScore != null && (
+              <span
+                className="text-gray-600 dark:text-gray-400"
+                title="PMP Overall Score (0–100) — composite of all 6 pillars (Valuation, Growth, Profitability, Health, Quality, Moat). Matches the Peers table."
+              >
+                <span className="text-[10px] uppercase tracking-wider text-gray-500">PMP Score </span>
                 <strong className="font-semibold text-gray-900 dark:text-white tabular-nums">
-                  {ewScore.totalScore.toFixed(0)}/{ewScore.maxPossible.toFixed(0)}
+                  {Math.round(overallScore)}/100
                 </strong>
-                {ewScore.rank != null && (
-                  <span className="text-gray-500 dark:text-gray-400"> · #{ewScore.rank}</span>
-                )}
+              </span>
+            )}
+            {ewScore?.rank != null && (
+              <span
+                className="text-gray-600 dark:text-gray-400"
+                title={
+                  ewScore.totalScore != null && ewScore.maxPossible != null
+                    ? `Early Winners momentum-quality universe rank (#${ewScore.rank}; raw model ${ewScore.totalScore.toFixed(0)}/${ewScore.maxPossible.toFixed(0)})`
+                    : `Early Winners momentum-quality universe rank (#${ewScore.rank})`
+                }
+              >
+                <span className="text-[10px] uppercase tracking-wider text-gray-500">Alpha Rank </span>
+                <strong className="font-semibold text-gray-900 dark:text-white tabular-nums">
+                  #{ewScore.rank}
+                </strong>
               </span>
             )}
             {marketCap != null && (

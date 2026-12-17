@@ -7,8 +7,23 @@
 export const GROWTH_CAP = 25;
 export const GROWTH_FLOOR = -10;
 export const PE_ABSOLUTE_CAP = 60;
-export const PE_DERATING_THRESHOLD = 2.0;
-export const PE_DERATING_PREMIUM = 1.5;
+export const PE_DERATING_THRESHOLD = 1.5;
+export const PE_DERATING_PREMIUM = 1.25;
+
+/**
+ * Scale-aware default growth caps (Law of Large Numbers):
+ * A $2.7T mega-cap compounding EPS at 25% for 5 years as a Base Case produces
+ * unrealistic $10T+ projections. Users can still override sliders manually.
+ */
+export function getScaleGrowthCaps(marketCapUsd?: number | null): { baseCap: number; bullCap: number; tierLabel: string | null } {
+    if (marketCapUsd != null && marketCapUsd >= 500e9) {
+        return { baseCap: 18, bullCap: 24, tierLabel: 'mega-cap' };
+    }
+    if (marketCapUsd != null && marketCapUsd >= 100e9) {
+        return { baseCap: 20, bullCap: 28, tierLabel: 'large-cap' };
+    }
+    return { baseCap: GROWTH_CAP, bullCap: 35, tierLabel: null };
+}
 
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 

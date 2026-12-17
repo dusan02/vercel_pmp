@@ -271,6 +271,16 @@ export default async function AnalysisPage({ params }: PageProps) {
         }
       : null;
   const pillarVals = analysisData?.pillars ?? fallbackPillars;
+  const overallPillarScore = pillarVals
+    ? Math.round(
+        (pillarVals.valuation.score +
+          pillarVals.growth.score +
+          pillarVals.profitability.score +
+          pillarVals.health.score +
+          pillarVals.quality.score +
+          pillarVals.moat.score) / 6
+      )
+    : (data?.analysisCache?.overallScore ?? null);
   const pillarHealth = pillarVals?.health.score ?? null;
   const pillarValuation = pillarVals?.valuation.score ?? null;
   const pillarRoeVal = pillarVals?.profitability.legs.find((l: { key: string }) => l.key === 'roe')?.value;
@@ -412,6 +422,7 @@ export default async function AnalysisPage({ params }: PageProps) {
               moversCategory={data?.moversCategory ?? null}
               earningsDate={nextEarnings?.date ?? null}
               earningsDays={earningsDays}
+              overallScore={overallPillarScore}
               ewScore={ewScore}
               priceTarget={data?.finnhubPriceTarget ?? null}
               recommendation={data?.finnhubRecommendation ?? null}

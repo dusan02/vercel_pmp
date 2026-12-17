@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import type { RatioStats } from '../types';
-import { clamp, GROWTH_CAP, GROWTH_FLOOR, PE_ABSOLUTE_CAP, PE_DERATING_THRESHOLD, PE_DERATING_PREMIUM } from './format';
+import { clamp, GROWTH_FLOOR, PE_ABSOLUTE_CAP, PE_DERATING_THRESHOLD, PE_DERATING_PREMIUM, getScaleGrowthCaps } from './format';
 import { fmtPe } from './format';
 
 /** Format a raw growth number for flag text (null-safe). */
@@ -29,6 +29,8 @@ export interface ScenarioModelProps {
     peStats?: RatioStats | null | undefined;
     epsCagr3y?: number | null | undefined;
     epsCagr5y?: number | null | undefined;
+    /** Market cap in USD (absolute dollars) for scale-aware base-case growth damping */
+    marketCap?: number | null | undefined;
 }
 
 /**
@@ -48,6 +50,7 @@ export function useScenarioModel({
     peStats,
     epsCagr3y,
     epsCagr5y,
+    marketCap,
 }: ScenarioModelProps) {
     const [mode, setMode] = useState<Mode>('dataDriven');
     const [priceHistory, setPriceHistory] = useState<PricePoint[]>(propPriceHistory ?? []);
@@ -65,20 +68,21 @@ export function useScenarioModel({
     const rawGrowth5y = epsCagr5y ?? null;
     const rawGrowth3y = epsCagr3y ?? null;
     const fwdImplied = forwardImpliedGrowth ?? null;
+    const { baseCap, bullCap, tierLabel } = getScaleGrowthCaps(marketCap);
 
-    const normalizedBaseGrowth = clamp(rawGrowth5y ?? rawGrowth3y ?? 10, -10, GROWTH_CAP);
-    const growthWasCapped = (rawGrowth5y !== null && rawGrowth5y > GROWTH_CAP) || (rawGrowth5y === null && rawGrowth3y !== null && rawGrowth3y > GROWTH_CAP);
+    const normalizedBaseGrowth = clamp(rawGrowth5y ?? rawGrowth3y ?? 10, -10, baseCap);
+    const growthWasCapped = (rawGrowth5y !== null && rawGrowth5y > baseCap) || (rawGrowth5y === null && rawGrowth3y !== null && rawGrowth3y > baseCap);
 
     const rawBear = Math.min(rawGrowth3y ?? normalizedBaseGrowth, rawGrowth5y ?? normalizedBaseGrowth);
     const rawBull = Math.max(rawGrowth3y ?? normalizedBaseGrowth, rawGrowth5y ?? normalizedBaseGrowth);
     const defaultBaseGrowth = normalizedBaseGrowth;
     const defaultBearGrowth = clamp(
         rawBear < defaultBaseGrowth ? rawBear : defaultBaseGrowth - 4,
-        GROWTH_FLOOR, GROWTH_CAP
+        GROWTH_FLOOR, baseCap
     );
     const defaultBullGrowth = clamp(
         rawBull > defaultBaseGrowth ? rawBull : defaultBaseGrowth + 4,
-        -10, 35
+        -10, bullCap
     );
 
     const [bearGrowth, setBearGrowth] = useState<number>(defaultBearGrowth);
@@ -201,7 +205,13 @@ export function useScenarioModel({
     const confidenceFlags: string[] = [];
     // "raw" in the flag = whichever input actually exceeded the cap (5Y preferred, else 3Y)
     const cappedRawGrowth = rawGrowth5y ?? rawGrowth3y;
-    if (growthWasCapped) confidenceFlags.push(`Growth capped at ${GROWTH_CAP}% (raw: ${fmtPctRaw(cappedRawGrowth)})`);
+    if (growthWasCapped) {
+        confidenceFlags.push(
+            tierLabel
+                ? `Base growth damped to ${baseCap}% (${tierLabel} scale cap; raw: ${fmtPctRaw(cappedRawGrowth)})`
+                : `Growth capped at ${baseCap}% (raw: ${fmtPctRaw(cappedRawGrowth)})`
+        );
+    }
     if (peWasNormalized) confidenceFlags.push(`P/E mean-reverted (raw median: ${fmtPe(rawBasePe)} → ${fmtPe(effectiveBasePe)})`);
     if (isHighGrowth) confidenceFlags.push(`Base CAGR > 25% — high-growth projection`);
     if (fwdImplied !== null && fwdImplied > 50) confidenceFlags.push(`Forward implied growth ${fwdImplied.toFixed(0)}% — market expects extreme near-term growth`);

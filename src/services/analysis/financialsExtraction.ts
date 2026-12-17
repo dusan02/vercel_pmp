@@ -92,6 +92,29 @@ export function sanitizeCashAndEquivalents(
     return out;
 }
 
+/**
+ * Derive Total Liabilities via the balance-sheet accounting identity
+ * (Assets − Stockholders' Equity) when a filer omits the standalone
+ * `us-gaap_Liabilities` tag (e.g. AMZN and ~498 SEC filers).
+ */
+export function deriveEffectiveTotalLiabilities(
+    totalLiabilities: number | null | undefined,
+    totalAssets: number | null | undefined,
+    totalEquity: number | null | undefined,
+): number | null {
+    if (totalLiabilities != null && Number.isFinite(totalLiabilities) && totalLiabilities > 0) {
+        return totalLiabilities;
+    }
+    if (
+        totalAssets != null && Number.isFinite(totalAssets) && totalAssets > 0 &&
+        totalEquity != null && Number.isFinite(totalEquity) &&
+        totalAssets > totalEquity
+    ) {
+        return totalAssets - totalEquity;
+    }
+    return null;
+}
+
 export function absOrNull(v: number | null): number | null {
     return v === null || v === undefined || Number.isNaN(v) ? null : Math.abs(v);
 }

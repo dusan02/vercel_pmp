@@ -287,6 +287,7 @@ export function AnalysisCharts({ ticker, data, flowPeriods }: AnalysisChartsProp
                                 peStats={data.valuationStats?.pe ?? null}
                                 epsCagr3y={data.epsCagr3y ?? null}
                                 epsCagr5y={data.epsCagr5y ?? null}
+                                marketCap={data.ticker?.lastMarketCap != null ? data.ticker.lastMarketCap * 1e9 : null}
                             />
                         ) : (
                             <div className="bg-gray-50 dark:bg-gray-800/50 p-6 rounded-lg text-center border border-gray-100 dark:border-gray-700/50">

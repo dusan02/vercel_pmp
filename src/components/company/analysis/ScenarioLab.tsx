@@ -32,6 +32,7 @@ interface ScenarioLabProps {
     peStats?: RatioStats | null;
     epsCagr3y?: number | null;
     epsCagr5y?: number | null;
+    marketCap?: number | null;
 }
 
 export function ScenarioLab({
@@ -46,11 +47,12 @@ export function ScenarioLab({
     peStats,
     epsCagr3y,
     epsCagr5y,
+    marketCap,
 }: ScenarioLabProps) {
     const m = useScenarioModel({
         ticker, currentEps, currentPe, currentPrice,
         priceHistory: propPriceHistory,
-        forwardPe, forwardEps, forwardImpliedGrowth, peStats, epsCagr3y, epsCagr5y,
+        forwardPe, forwardEps, forwardImpliedGrowth, peStats, epsCagr3y, epsCagr5y, marketCap,
     });
 
     const cagrColor = (cagr: number | null) => {
