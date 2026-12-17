@@ -142,8 +142,17 @@ export function TechnicalDipSection({ ticker, initialItem = null }: TechnicalDip
       {/* Compact 3-Column Tranche Strip (fixed height, always visible) */}
       <div className="mt-2 pt-2 border-t border-gray-100 dark:border-gray-800">
         <div className="flex items-center justify-between text-[10px] text-gray-400 dark:text-gray-500 mb-1.5">
-          <span className="font-bold uppercase tracking-wider">
-            3-Tranche Plan ({activePlan.instrumentSymbol})
+          <span
+            className="font-bold uppercase tracking-wider"
+            title={
+              activePlan.instrumentSymbol !== ticker
+                ? `Entry levels shown for leveraged ETF ${activePlan.instrumentSymbol} (${item.pair.leverage}× daily target tracking ${ticker}), not ${ticker} share price.`
+                : undefined
+            }
+          >
+            {activePlan.instrumentSymbol !== ticker
+              ? `3-Tranche Plan · ${activePlan.instrumentSymbol} (${item.pair.leverage}× ETF)`
+              : `3-Tranche Plan (${activePlan.instrumentSymbol})`}
           </span>
           <Link
             href={`/trading-ideas?ticker=${encodeURIComponent(ticker)}`}

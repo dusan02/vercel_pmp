@@ -51,6 +51,7 @@ import { PmpVerdict } from '@/components/company/analysis/sections/PmpVerdict';
 import { getMatchedScreens } from '@/lib/analysis/matchedScreens';
 import { renderPresetIcon } from '@/lib/utils/screenerIcons';
 import { TechnicalDipSection } from '@/components/company/analysis/sections/TechnicalDipSection';
+import { SmartMoneySection } from '@/components/company/analysis/sections/SmartMoneySection';
 import { EtfBasketSection } from '@/components/company/analysis/sections/EtfBasketSection';
 import { getEtfBasket } from '@/lib/analysis/etfBaskets';
 import { MarketProfileSection } from '@/components/company/analysis/sections/MarketProfileSection';
@@ -461,8 +462,24 @@ export default async function AnalysisPage({ params }: PageProps) {
             </div>
           )}
 
-          {/* ROW 2 (Above the fold): Full-width Price & Valuation Chart */}
-          <div id="price-chart" className="scroll-mt-16 mb-4 min-w-0">
+          {/* Sticky quick-jump section navigation + Focus Mode right below Hero (visible above the fold) */}
+          <AnalysisSectionNav
+            ticker={tickerUpper}
+            formattedPrice={displayPrice != null ? formatPrice(displayPrice) : null}
+            items={[
+              { id: 'price-chart', label: 'Price & Valuation' },
+              { id: 'verdict-news', label: 'Verdict & News' },
+              ...(!isEtf ? [{ id: 'earnings-outlook', label: 'Earnings' }] : []),
+              ...(!isEtf ? [{ id: 'financial-charts', label: 'Financials & Sankey' }] : []),
+              ...(!isEtf ? [{ id: 'key-metrics', label: 'Key Metrics' }] : []),
+              { id: 'smart-money', label: isEtf ? 'Timing & Moves' : 'Smart Money & Timing' },
+              { id: 'market-profile', label: isEtf ? 'Alpha & Dividends' : 'Alpha, Peers & Dividends' },
+              ...(faqItems.length > 0 ? [{ id: 'faq', label: 'FAQ' }] : []),
+            ] as SectionNavItem[]}
+          />
+
+          {/* ROW 2: Full-width Price & Valuation Chart */}
+          <div id="price-chart" className="scroll-mt-16 mb-5 min-w-0">
             <PriceHistorySection
               ticker={tickerUpper}
               companyName={companyName}
@@ -475,59 +492,41 @@ export default async function AnalysisPage({ params }: PageProps) {
             />
           </div>
 
-          {/* Sticky quick-jump section navigation bar with active scroll-spy */}
-          <AnalysisSectionNav
-            ticker={tickerUpper}
-            formattedPrice={displayPrice != null ? formatPrice(displayPrice) : null}
-            items={[
-              { id: 'price-chart', label: 'Price & Valuation' },
-              { id: 'verdict-grid', label: 'Dip, Verdict & Intraday' },
-              { id: 'market-profile', label: isEtf ? 'Alpha & Dividends' : 'Alpha, Peers & Dividends' },
-              ...(!isEtf ? [{ id: 'key-metrics', label: 'Key Metrics' }] : []),
-              ...(!isEtf ? [{ id: 'financial-charts', label: 'Financials & Sankey' }] : []),
-              { id: 'earnings-moves', label: isEtf ? 'Moves & News' : 'Earnings & News' },
-              ...(faqItems.length > 0 ? [{ id: 'faq', label: 'FAQ' }] : []),
-            ] as SectionNavItem[]}
-          />
-
-          {/* ROW 3: 3-Column Balanced Grid
-              Col 1: Gaussian RSI & Dip Curve + 3-Tranche Plan
-              Col 2: Unified PMP Verdict & Thesis (Strengths + Bull Case + Risk Flags)
-              Col 3: Live Intraday 5-min Chart + What's Happening Catalyst */}
-          <div id="verdict-grid" className="scroll-mt-16 mb-6 grid gap-4 grid-cols-1 lg:grid-cols-[23.5rem_minmax(0,1fr)_minmax(0,1fr)] lg:items-stretch">
-            <div data-section-role="trader" className="min-w-0 h-full">
-              <TechnicalDipSection ticker={tickerUpper} initialItem={dipData} />
+          {/* ROW 3: Verdict & Today's Action (What's happening right now + Verdict + Latest News) */}
+          <div id="verdict-news" className="scroll-mt-16 mb-6 grid gap-4 grid-cols-1 lg:grid-cols-2 lg:items-start">
+            <div className="flex min-w-0 flex-col gap-4">
+              <PmpVerdict
+                pillars={pillarVals}
+                insufficientData={effectiveInsufficientData}
+                pePercentile={analysisData?.valuationHistoryStats?.pe?.percentile ?? cachedAc?.pePercentile ?? null}
+                peCurrent={displayPeRatio}
+                peMedian={analysisData?.valuationHistoryStats?.pe?.median ?? null}
+                peYears={analysisData?.valuationHistoryStats?.pe?.years ?? null}
+                psPercentile={analysisData?.valuationHistoryStats?.ps?.percentile ?? null}
+                forwardPe={analysisData?.finnhubMetrics?.forwardPe ?? data?.finnhubMetrics?.forwardPe ?? null}
+                revenueGrowthYoY={analysisData?.finnhubMetrics?.revenueGrowth ?? data?.finnhubMetrics?.revenueGrowth ?? null}
+                revenueCagr={analysisData?.revenueCagr ?? cachedAc?.revenueCagr ?? null}
+                changePct={displayChangePct}
+                moversReason={data?.moversReason ?? null}
+                moversCategory={data?.moversCategory ?? null}
+                moversZScore={data?.latestMoversZScore ?? null}
+                moversRvol={data?.latestMoversRVOL ?? null}
+                analysisData={analysisData}
+                cache={
+                  data?.analysisCache
+                    ? {
+                        ...data.analysisCache,
+                        altmanZ: analysisData?.metrics?.altmanZ ?? data.analysisCache.altmanZ,
+                      }
+                    : null
+                }
+                roe={roeStat}
+                assetType={data?.assetType ?? null}
+                dipItem={dipData}
+              />
+              <NewsSection ticker={tickerUpper} embedded />
             </div>
-            <PmpVerdict
-              pillars={pillarVals}
-              insufficientData={effectiveInsufficientData}
-              pePercentile={analysisData?.valuationHistoryStats?.pe?.percentile ?? cachedAc?.pePercentile ?? null}
-              peCurrent={displayPeRatio}
-              peMedian={analysisData?.valuationHistoryStats?.pe?.median ?? null}
-              peYears={analysisData?.valuationHistoryStats?.pe?.years ?? null}
-              psPercentile={analysisData?.valuationHistoryStats?.ps?.percentile ?? null}
-              forwardPe={analysisData?.finnhubMetrics?.forwardPe ?? data?.finnhubMetrics?.forwardPe ?? null}
-              revenueGrowthYoY={analysisData?.finnhubMetrics?.revenueGrowth ?? data?.finnhubMetrics?.revenueGrowth ?? null}
-              revenueCagr={analysisData?.revenueCagr ?? cachedAc?.revenueCagr ?? null}
-              changePct={displayChangePct}
-              moversReason={data?.moversReason ?? null}
-              moversCategory={data?.moversCategory ?? null}
-              moversZScore={data?.latestMoversZScore ?? null}
-              moversRvol={data?.latestMoversRVOL ?? null}
-              analysisData={analysisData}
-              cache={
-                data?.analysisCache
-                  ? {
-                      ...data.analysisCache,
-                      altmanZ: analysisData?.metrics?.altmanZ ?? data.analysisCache.altmanZ,
-                    }
-                  : null
-              }
-              roe={roeStat}
-              assetType={data?.assetType ?? null}
-              dipItem={dipData}
-            />
-            <div data-section-role="trader" className="flex min-w-0 flex-col gap-3.5 h-full">
+            <div data-section-role="trader" className="flex min-w-0 flex-col gap-4">
               <IntradayChart ticker={tickerUpper} />
               <MoverInsightSection
                 ticker={tickerUpper}
@@ -544,27 +543,27 @@ export default async function AnalysisPage({ params }: PageProps) {
             </div>
           </div>
 
-          {/* S&P 500 Alpha Matrix, 1Y Risk, Industry Peers & Split-Adjusted Dividends */}
-          <MarketProfileSection
-            ticker={tickerUpper}
-            companyName={companyName}
-            initialData={marketProfile}
-            isEtf={isEtf}
-            currentPrice={displayPrice}
-            currentChangePct={displayChangePct}
-          />
-
-          {/* ETF related basket — constituents / sector leaders / underlying (ETFs only) */}
-          {isEtf && etfBasket && <EtfBasketSection ticker={tickerUpper} basket={etfBasket} />}
-
-          {/* Key metrics — SSR table directly under Price History (stocks only) */}
-          {!isEtf && analysisData && (
-            <div id="key-metrics" className="mb-6 scroll-mt-16">
-              <KeyMetricsTable data={analysisData} ticker={tickerUpper} insiderTransactions={data.finnhubInsiderTransactions} insiderActivity={insiderActivity} positioning={positioning} />
+          {/* ROW 4: Earnings & Forward Outlook (promoted right below Verdict & News) */}
+          {!isEtf && (
+            <div id="earnings-outlook" className="mb-6 scroll-mt-16">
+              <EarningsSection
+                upcoming={earningsData.upcoming}
+                recent={earningsData.recent}
+                quarterlyStatements={analysisData?.statements ?? null}
+                forwardOutlook={{
+                  forwardEps: analysisData?.metrics?.forwardEps ?? null,
+                  forwardPe: analysisData?.metrics?.forwardPe ?? null,
+                  forwardImpliedGrowth: analysisData?.metrics?.forwardImpliedGrowth ?? null,
+                  currentPrice: displayPrice,
+                  priceTarget: data?.finnhubPriceTarget ?? null,
+                  recommendation: data?.finnhubRecommendation ?? null,
+                }}
+                embedded
+              />
             </div>
           )}
 
-          {/* Full interactive analysis — financial statement pairs (history bar + structure sankey), valuation, health charts (stocks only) */}
+          {/* ROW 5: Financials, Sankey, Scenario Lab & 10Y Statements Table (signature visual deep-dive) */}
           {!isEtf && (
             <div id="financial-charts" data-section-role="investor" className="mb-6 scroll-mt-16">
               <AnalysisTabClient
@@ -578,34 +577,57 @@ export default async function AnalysisPage({ params }: PageProps) {
             </div>
           )}
 
-          {/* Unified Earnings, Related Opportunities, Catalysts & Latest News */}
-          <div id="earnings-moves" className="grid gap-6 grid-cols-1 lg:grid-cols-[repeat(auto-fit,minmax(min(100%,30rem),1fr))] items-start scroll-mt-16 mb-6">
-            {(!isEtf || relatedOpps.groups.length > 0) && (
-              <div className="flex flex-col gap-6 min-w-0">
-                {!isEtf && (
-                  <EarningsSection
-                    upcoming={earningsData.upcoming}
-                    recent={earningsData.recent}
-                    quarterlyStatements={analysisData?.statements ?? null}
-                    forwardOutlook={{
-                      forwardEps: analysisData?.metrics?.forwardEps ?? null,
-                      forwardPe: analysisData?.metrics?.forwardPe ?? null,
-                      forwardImpliedGrowth: analysisData?.metrics?.forwardImpliedGrowth ?? null,
-                      currentPrice: displayPrice,
-                      priceTarget: data?.finnhubPriceTarget ?? null,
-                      recommendation: data?.finnhubRecommendation ?? null,
-                    }}
-                    embedded
-                  />
-                )}
-                <RelatedOpportunities ticker={tickerUpper} related={relatedOpps} embedded />
-              </div>
-            )}
-            <div className="flex flex-col gap-6 min-w-0">
-              <RecentMovesSection ticker={tickerUpper} moves={recentMoves} embedded />
-              <NewsSection ticker={tickerUpper} embedded />
+          {/* ROW 6: Key Metrics — pure fundamental scorecard (Insiders & Short moved to Smart Money) */}
+          {!isEtf && analysisData && (
+            <div id="key-metrics" data-section-role="investor" className="mb-6 scroll-mt-16">
+              <KeyMetricsTable
+                data={analysisData}
+                ticker={tickerUpper}
+                insiderTransactions={data.finnhubInsiderTransactions}
+                insiderActivity={insiderActivity}
+                positioning={positioning}
+                hidePositioning
+              />
             </div>
-          </div>
+          )}
+
+          {/* ROW 7: Smart Money & Timing — Insiders, Short Interest, Gaussian Dip & Recent Moves */}
+          <section id="smart-money" className="mb-6 scroll-mt-16 space-y-4">
+            {!isEtf && (
+              <SmartMoneySection
+                insiderTransactions={data.finnhubInsiderTransactions}
+                insiderActivity={insiderActivity}
+                positioning={positioning}
+              />
+            )}
+            <div className="grid gap-4 grid-cols-1 lg:grid-cols-2 lg:items-start">
+              <div data-section-role="trader" className="min-w-0">
+                <TechnicalDipSection ticker={tickerUpper} initialItem={dipData} />
+              </div>
+              <div data-section-role="trader" className="min-w-0">
+                <RecentMovesSection ticker={tickerUpper} moves={recentMoves} embedded />
+              </div>
+            </div>
+          </section>
+
+          {/* ROW 8: Alpha vs S&P 500, Industry Peers, Dividends & Related Opportunities */}
+          <MarketProfileSection
+            ticker={tickerUpper}
+            companyName={companyName}
+            initialData={marketProfile}
+            isEtf={isEtf}
+            currentPrice={displayPrice}
+            currentChangePct={displayChangePct}
+          />
+
+          {/* ETF related basket — constituents / sector leaders / underlying (ETFs only) */}
+          {isEtf && etfBasket && <EtfBasketSection ticker={tickerUpper} basket={etfBasket} />}
+
+          {relatedOpps.groups.length > 0 && (
+            <div className="mb-6">
+              <RelatedOpportunities ticker={tickerUpper} related={relatedOpps} embedded />
+            </div>
+          )}
 
           {/* Cross-links to related report pages + share in a compact 4-column bar */}
           <AnalysisCrossLinks

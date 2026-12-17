@@ -838,7 +838,7 @@
 html[data-analysis-view="investor"] [data-section-role="trader"] {
   display: none !important;
 }
-html[data-analysis-view="investor"] #verdict-grid {
+html[data-analysis-view="investor"] #verdict-news {
   grid-template-columns: minmax(0, 1fr) !important;
 }
 html[data-analysis-view="trader"] [data-section-role="investor"] {

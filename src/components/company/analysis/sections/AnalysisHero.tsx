@@ -264,15 +264,6 @@ export function AnalysisHero({
         </div>
       </div>
 
-      {moversReason && (
-        <div className="mt-2 inline-flex items-start gap-2 rounded-lg border border-blue-200/70 dark:border-blue-800/50 bg-blue-50/70 dark:bg-blue-950/30 px-2.5 py-1 text-xs text-slate-700 dark:text-slate-200 max-w-full">
-          <span className="shrink-0 font-bold uppercase tracking-wider text-[10px] px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">
-            {moversCategory || 'Catalyst'}
-          </span>
-          <span className="leading-snug">{moversReason}</span>
-        </div>
-      )}
-
       {/* Tier 2: Key stats strip + Analyst consensus on one horizontal band */}
       {(hasStats || priceTarget || recommendation) && (
         <div className="mt-2 rounded-lg border border-gray-200/80 dark:border-gray-700/70 bg-gray-50/80 dark:bg-gray-800/60 px-3 py-1 flex flex-wrap items-center justify-between gap-x-5 gap-y-1 text-xs sm:text-sm">

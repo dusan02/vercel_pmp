@@ -36,6 +36,8 @@ interface Props {
     insiderTransactions?: InsiderTransactionData[];
     insiderActivity?: InsiderTxLike[];
     positioning?: MarketPositioningData | null;
+    /** When true, Insider Transactions & Short Interest are rendered in the standalone Smart Money section instead */
+    hidePositioning?: boolean;
 }
 
 // ── Build all metrics — every flow metric shares the same TTM as-of period ───
@@ -518,7 +520,7 @@ function PillarCard({ title, score, metrics, children }: { title: string; score?
 }
 
 // ── Main export ──────────────────────────────────────────────────────────────
-export function KeyMetricsTable({ data, ticker, insiderTransactions, insiderActivity, positioning }: Props) {
+export function KeyMetricsTable({ data, ticker, insiderTransactions, insiderActivity, positioning, hidePositioning = false }: Props) {
     const { valuation, profitability, growth, solvency, quality, moat, balanceSheet, market, perShare, capexCtx, lossYears, lossHistory } = useMemo(
         () => buildMetrics(data),
         [data]
@@ -650,9 +652,8 @@ export function KeyMetricsTable({ data, ticker, insiderTransactions, insiderActi
                     </PillarCard>
                 </div>
 
-                {/* ── Insider filings — SEC Form 4 table + MSPR sentiment folded
-                    into the same card instead of a third table on the page ─── */}
-                {(insiderTxs.length > 0 || insiderSentiment != null) && (
+                {/* ── Insider filings — SEC Form 4 table + MSPR sentiment (hidden when rendered in standalone Smart Money section) ─── */}
+                {!hidePositioning && (insiderTxs.length > 0 || insiderSentiment != null) && (
                     <div className="col-span-full min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-800/80 overflow-hidden">
                         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 bg-gray-50/90 dark:bg-gray-800/50 border-b border-gray-100 dark:border-gray-800/60">
                             <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300">
@@ -675,7 +676,7 @@ export function KeyMetricsTable({ data, ticker, insiderTransactions, insiderActi
                 )}
 
                 {/* ── Short Interest (FINRA bi-monthly) & Daily Short Volume ── */}
-                {(shortInterest != null || shortVolume != null) && (
+                {!hidePositioning && (shortInterest != null || shortVolume != null) && (
                     <ShortInterestCard shortInterest={shortInterest} shortVolume={shortVolume} />
                 )}
 

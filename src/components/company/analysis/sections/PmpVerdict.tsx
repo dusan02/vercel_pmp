@@ -285,7 +285,6 @@ export function PmpVerdict(props: PmpVerdictProps) {
                         </span>
                         {mc.zScore != null && <span>· Z {Math.abs(mc.zScore).toFixed(1)}σ</span>}
                         {mc.rvol != null && mc.rvol >= 1.5 && <span>· RVOL {mc.rvol.toFixed(1)}×</span>}
-                        {mc.reason && <span className="text-gray-500 dark:text-gray-400">· {mc.reason}</span>}
                     </p>
                 </div>
             )}

@@ -86,7 +86,7 @@ export function IntradayChart({ ticker }: { ticker: string }) {
   // never collides with the Y-axis tick values.
   const openIndex = findRegularOpenIndex(chartData);
   const openTime = openIndex > 0 ? chartData[openIndex]!.time : undefined;
-  const openLabelPos = openIndex > chartData.length * 0.72 ? 'insideTopLeft' : 'insideTopRight';
+  const openLabelPos = openIndex > chartData.length * 0.55 ? 'insideTopLeft' : 'insideTopRight';
 
   return (
     <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4">
