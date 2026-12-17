@@ -103,10 +103,10 @@ rollback() {
 }
 
 echo "=== Restarting PM2 ==="
-if pm2 describe premarketprice > /dev/null 2>&1; then
-  pm2 restart premarketprice --update-env 2>&1 | tail -3
-else
-  pm2 start ecosystem.config.cjs --only premarketprice 2>&1 | tail -3
+if ! pm2 restart premarketprice --update-env 2>&1 | tail -3; then
+  echo "pm2 restart failed or app not registered — starting from ecosystem.config.cjs"
+  pm2 delete premarketprice > /dev/null 2>&1 || true
+  pm2 start ecosystem.config.cjs --only premarketprice --update-env 2>&1 | tail -3
 fi
 # Register any ecosystem app missing from PM2 (idempotent). pm2 start alone
 # does NOT register newly added apps — a silent gap is how the post-market
