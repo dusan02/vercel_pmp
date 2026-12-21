@@ -228,6 +228,41 @@ async function main() {
     });
   }
 
+  // Seed fresh AnalysisCache for AAPL so /analysis/AAPL has complete scores
+  // and never triggers client auto-backfill POST /api/analysis/AAPL against dummy CI keys.
+  await prisma.analysisCache.upsert({
+    where: { symbol: 'AAPL' },
+    create: {
+      symbol: 'AAPL',
+      healthScore: 82,
+      profitabilityScore: 94,
+      valuationScore: 48,
+      growthScore: 68,
+      qualityScore: 89,
+      moatScore: 91,
+      overallScore: 79,
+      verdictText: 'High quality, fairly valued',
+      piotroskiScore: 7,
+      altmanZ: 8.4,
+      revenueCagr: 6.4,
+      netIncomeCagr: 9.2,
+      fcfMargin: 26.1,
+      fcfConversion: 108.5,
+      pePercentile: 62,
+      updatedAt: now,
+    },
+    update: {
+      healthScore: 82,
+      profitabilityScore: 94,
+      valuationScore: 48,
+      growthScore: 68,
+      qualityScore: 89,
+      moatScore: 91,
+      overallScore: 79,
+      updatedAt: now,
+    },
+  });
+
   // Seed upcoming earnings dates so /api/earnings/dates returns non-empty dates
   const nextWeek = new Date(tradingDay.getTime() + 7 * 86_400_000);
   const twoWeeks = new Date(tradingDay.getTime() + 14 * 86_400_000);
