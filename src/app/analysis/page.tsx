@@ -2,7 +2,6 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 import { generatePageMetadata } from '@/lib/seo/metadata';
 import { AnalysisStandalone } from '@/components/home/StandaloneTools';
-import { StandaloneHeader } from '@/components/StandaloneHeader';
 
 export const metadata: Metadata = generatePageMetadata({
   title: 'Stock Analysis — Search Any US Stock',
@@ -33,7 +32,6 @@ const POPULAR_TICKERS = [
 export default function AnalysisSearchPage() {
   return (
     <main className="min-h-screen">
-      <StandaloneHeader />
       <div className="mx-auto max-w-screen-2xl px-3 sm:px-6 py-4 lg:py-6">
         <div className="mb-4">
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">

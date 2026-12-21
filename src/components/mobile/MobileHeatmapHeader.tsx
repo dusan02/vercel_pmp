@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import type { HeatmapMetric } from '@/lib/heatmap/types';
 import { HEATMAP_METRICS, HEATMAP_METRIC_GROUPS } from '@/lib/heatmap/metricValue';
 import { BrandLogo } from '../BrandLogo';
@@ -36,12 +37,17 @@ export const MobileHeatmapHeader: React.FC<MobileHeatmapHeaderProps> = ({
     }}
   >
     {/* Brand */}
-    <div className="flex items-center gap-2 flex-shrink-0">
+    <Link
+      href="/"
+      prefetch={false}
+      aria-label="PreMarket Price home"
+      className="flex items-center gap-2 flex-shrink-0 hover:opacity-80 transition-opacity"
+    >
       <BrandLogo size={22} />
       <span style={{ color: '#fff', fontWeight: 700, fontSize: '13px', letterSpacing: '-0.01em' }}>
         PreMarketPrice
       </span>
-    </div>
+    </Link>
 
     <div className="flex-1" />
 

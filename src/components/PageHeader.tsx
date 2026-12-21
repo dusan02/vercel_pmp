@@ -4,6 +4,7 @@
  * All elements in one compact horizontal line
  */
 
+import Link from 'next/link';
 import { BrandLogo } from './BrandLogo';
 import { MarketIndices } from './MarketIndices';
 import { LoginButton } from './LoginButton';
@@ -21,23 +22,52 @@ interface PageHeaderProps {
 }
 
 export function PageHeader({ navigation, toolbar, subnav, onLogoClick, statusBadge }: PageHeaderProps) {
+  const mobileLogoContent = (
+    <>
+      <BrandLogo size={40} className="flex-shrink-0" />
+      <div className="font-sans font-extrabold text-[1.05rem] leading-[1.125rem] tracking-tight m-0 text-gray-900 dark:text-white whitespace-nowrap">
+        <span className="flex flex-col sm:block justify-center gap-0">
+          <span>PreMarket</span>
+          <span className="text-gray-500 dark:text-gray-400"> Price</span>
+        </span>
+      </div>
+    </>
+  );
+
+  const desktopLogoContent = (
+    <div className="flex items-center gap-3">
+      <BrandLogo size={42} className="flex-shrink-0" />
+      <div className="font-sans font-extrabold text-2xl leading-none tracking-tight m-0 text-gray-900 dark:text-white whitespace-nowrap">
+        <span className="flex items-center gap-1">
+          <span>PreMarket</span>
+          <span className="text-gray-500 dark:text-gray-400">Price</span>
+        </span>
+      </div>
+    </div>
+  );
+
   return (
     <header className="w-full bg-[var(--clr-surface)] border-b border-[var(--clr-border)] relative z-50 py-2 text-left sticky top-0 lg:static">
       <div className="flex items-center justify-between w-full max-w-screen-2xl mx-auto px-3 sm:px-6 gap-2 sm:gap-4 flex-wrap lg:flex-nowrap">
         {/* MOBILE: Simple layout - Brand + Sign In */}
         <div className="lg:hidden flex items-center justify-between w-full">
-          <div
-            className="flex items-center gap-2 sm:gap-3 cursor-pointer"
-            onClick={onLogoClick}
-          >
-            <BrandLogo size={40} className="flex-shrink-0" />
-            <div className="font-sans font-extrabold text-[1.05rem] leading-[1.125rem] tracking-tight m-0 text-gray-900 dark:text-white whitespace-nowrap">
-              <span className="flex flex-col sm:block justify-center gap-0">
-                <span>PreMarket</span>
-                <span className="text-gray-500 dark:text-gray-400"> Price</span>
-              </span>
+          {onLogoClick ? (
+            <div
+              className="flex items-center gap-2 sm:gap-3 cursor-pointer"
+              onClick={onLogoClick}
+            >
+              {mobileLogoContent}
             </div>
-          </div>
+          ) : (
+            <Link
+              href="/"
+              prefetch={false}
+              aria-label="PreMarket Price home"
+              className="flex items-center gap-2 sm:gap-3 cursor-pointer hover:opacity-80 transition-opacity"
+            >
+              {mobileLogoContent}
+            </Link>
+          )}
           <div className="flex items-center gap-2">
             <ThemeToggle />
             <LoginButton />
@@ -50,20 +80,23 @@ export function PageHeader({ navigation, toolbar, subnav, onLogoClick, statusBad
           <div className="flex items-center justify-between w-full border-b border-[var(--clr-border-subtle)] pb-2">
             {/* Branding */}
             <div className="flex-none min-w-[200px] flex items-center">
-              <div
-                className="flex flex-col justify-center cursor-pointer hover:opacity-80 transition-opacity"
-                onClick={onLogoClick}
-              >
-                <div className="flex items-center gap-3">
-                  <BrandLogo size={42} className="flex-shrink-0" />
-                  <div className="font-sans font-extrabold text-2xl leading-none tracking-tight m-0 text-gray-900 dark:text-white whitespace-nowrap">
-                    <span className="flex items-center gap-1">
-                      <span>PreMarket</span>
-                      <span className="text-gray-500 dark:text-gray-400">Price</span>
-                    </span>
-                  </div>
+              {onLogoClick ? (
+                <div
+                  className="flex flex-col justify-center cursor-pointer hover:opacity-80 transition-opacity"
+                  onClick={onLogoClick}
+                >
+                  {desktopLogoContent}
                 </div>
-              </div>
+              ) : (
+                <Link
+                  href="/"
+                  prefetch={false}
+                  aria-label="PreMarket Price home"
+                  className="flex flex-col justify-center cursor-pointer hover:opacity-80 transition-opacity"
+                >
+                  {desktopLogoContent}
+                </Link>
+              )}
             </div>
 
             {/* Indices */}
