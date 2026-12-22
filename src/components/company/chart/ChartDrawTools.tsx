@@ -573,8 +573,10 @@ export function ChartDrawLayer({ tool, drawings, onAdd, onUpdate, onDelete, date
         const pct = d.a.v !== 0 ? (d.b.v / d.a.v - 1) * 100 : 0;
         const bars = Math.abs(dates.indexOf(d.b.date) - dates.indexOf(d.a.date));
         const label = `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%  $${Math.abs(d.b.v - d.a.v).toFixed(2)}  ·  ${bars} bars`;
-        const labelY = ry > T + 18 ? ry - 5 : ry + rh + 14;
-        const labelX = Math.min(Math.max(rx + rw / 2, L + 60), R - 60);
+        const fontSize = plot.width < 340 ? 9.5 : 11;
+        const estHalfW = Math.min(plot.width / 2 - 4, Math.ceil(label.length * (fontSize * 0.31)) + 6);
+        const labelY = ry > T + 18 ? ry - 5 : Math.min(B - 4, ry + rh + 14);
+        const labelX = Math.min(Math.max(rx + rw / 2, L + estHalfW), R - estHalfW);
         return (
           <g key={i} opacity={isDraft ? 0.85 : 1}>
             {editable && (
@@ -588,7 +590,7 @@ export function ChartDrawLayer({ tool, drawings, onAdd, onUpdate, onDelete, date
               strokeOpacity={selected ? 0.9 : 0.5} strokeDasharray={isDraft ? '4 3' : '4 3'}
               style={{ pointerEvents: 'none' }} />
             <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} strokeWidth={selected ? 2.5 : 1.5} style={{ pointerEvents: 'none' }} />
-            <text x={labelX} y={labelY} textAnchor="middle" fontSize={11} fontWeight={600} fill={color}
+            <text x={labelX} y={labelY} textAnchor="middle" fontSize={fontSize} fontWeight={600} fill={color}
               style={{ paintOrder: 'stroke', stroke: 'rgba(255,255,255,0.85)', strokeWidth: 3, pointerEvents: 'none' }}>
               {label}
             </text>

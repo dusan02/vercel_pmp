@@ -16,7 +16,9 @@ function prefersReducedMotion(): boolean {
 
 export default function ScrollToTopButton({ showAfterPx = 300 }: ScrollToTopButtonProps) {
   const pathname = usePathname();
-  const hideOnDesktop = pathname?.startsWith('/analysis/') ?? false;
+  // /analysis/* has a permanent ↑ Top button inside the sticky AnalysisSectionNav on both
+  // mobile and desktop, so hiding the floating FAB avoids covering headlines & table cells.
+  const isAnalysisPage = pathname?.startsWith('/analysis/') ?? false;
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -59,7 +61,7 @@ export default function ScrollToTopButton({ showAfterPx = 300 }: ScrollToTopButt
   const behavior = useMemo(() => (prefersReducedMotion() ? 'auto' : 'smooth'), []);
 
   // Keep DOM clean
-  if (!visible) return null;
+  if (!visible || isAnalysisPage) return null;
 
   return (
     <button
@@ -81,7 +83,7 @@ export default function ScrollToTopButton({ showAfterPx = 300 }: ScrollToTopButt
       }}
       className={[
         'fixed bottom-[4.5rem] right-2.5 md:bottom-10 md:right-6',
-        hideOnDesktop ? 'flex md:hidden' : 'flex',
+        'flex',
         'rounded-full shadow-md md:shadow-xl',
         'bg-blue-600/75 md:bg-blue-600 backdrop-blur-sm text-white',
         'hover:bg-blue-700 hover:shadow-2xl active:scale-95',

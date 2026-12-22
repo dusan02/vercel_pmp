@@ -504,13 +504,13 @@ export function PriceChartHeaderToolbar({
           </div>
         )}
 
-        <div className="flex items-center bg-gray-100 dark:bg-gray-700/50 rounded-lg p-0.5 gap-0.5">
+        <div className="flex items-center bg-gray-100 dark:bg-gray-700/50 rounded-lg p-0.5 gap-0.5 w-full sm:w-auto justify-between sm:justify-start">
           {periodChoices.map((p) => (
             <button
               key={p.label}
               type="button"
               onClick={() => animatedSet(() => { setPeriod(p.label); setPeBrush(null); setPeEpoch((e) => e + 1); gaEvent('chart_period', { period: p.label, ticker }); })}
-              className={`px-2 sm:px-3 py-1 text-xs font-bold rounded-md transition-colors ${
+              className={`flex-1 sm:flex-none px-1.5 sm:px-3 py-1 text-[11px] sm:text-xs font-bold rounded-md transition-colors text-center ${
                 activePeriod === p.label
                   ? 'bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
@@ -620,7 +620,7 @@ export function ChartDrawingRail({
                 setDrawTool(active ? null : k);
                 gaEvent('chart_draw', { tool: k, ticker });
               }}
-              className={`w-7 h-7 sm:w-7 sm:h-6 flex items-center justify-center rounded-md transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
+              className={`w-9 h-9 sm:w-7 sm:h-6 flex items-center justify-center rounded-md transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
                 active
                   ? 'bg-violet-600 text-white shadow-sm'
                   : 'text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-gray-100'
@@ -642,7 +642,7 @@ export function ChartDrawingRail({
             setDrawTool(null);
             clearDrawings();
           }}
-          className="relative w-7 h-7 sm:w-7 sm:h-6 flex items-center justify-center rounded-md text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 hover:text-rose-600 dark:hover:text-rose-400 transition-colors shrink-0 disabled:opacity-35 disabled:cursor-not-allowed"
+          className="relative w-9 h-9 sm:w-7 sm:h-6 flex items-center justify-center rounded-md text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 hover:text-rose-600 dark:hover:text-rose-400 transition-colors shrink-0 disabled:opacity-35 disabled:cursor-not-allowed"
         >
           <Eraser size={14} />
           {drawingsCount > 0 && (

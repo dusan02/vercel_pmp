@@ -190,6 +190,7 @@ function IndustryPeersTable({ peers }: { peers: PeerRow[] }) {
                       ) : (
                         <Link
                           href={`/analysis/${peer.symbol}`}
+                          prefetch={false}
                           className="font-semibold text-blue-600 dark:text-blue-400 hover:underline"
                         >
                           {peer.symbol}

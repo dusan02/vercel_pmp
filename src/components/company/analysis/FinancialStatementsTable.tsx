@@ -319,66 +319,73 @@ export function FinancialStatementsTable({
       </div>
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-lg border border-gray-100 dark:border-gray-800">
-        <table className="w-full text-xs tabular-nums border-collapse">
-          <thead className="bg-gray-50/90 dark:bg-gray-800/60 text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400 border-b border-gray-200/80 dark:border-gray-700">
-            <tr>
-              <th scope="col" className="sticky left-0 z-10 bg-gray-50 dark:bg-gray-800 px-3 py-2 text-left font-semibold min-w-[180px]">
-                Line Item ({periodMode === 'annual' ? `${columns.length}Y` : `${columns.length}Q`})
-              </th>
-              {columns.map((c) => (
-                <th key={`${c.fiscalYear}-${c.fiscalPeriod}`} scope="col" className="px-2.5 py-2 text-right font-semibold whitespace-nowrap">
-                  {colLabel(c)}
+      <div className="relative rounded-lg border border-gray-100 dark:border-gray-800 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-[11px] sm:text-xs tabular-nums border-collapse">
+            <thead className="bg-gray-50/90 dark:bg-gray-800/60 text-[10px] sm:text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400 border-b border-gray-200/80 dark:border-gray-700">
+              <tr>
+                <th scope="col" className="sticky left-0 z-10 bg-gray-50 dark:bg-gray-800 px-2 sm:px-3 py-2 text-left font-semibold min-w-[116px] max-w-[126px] sm:min-w-[180px] sm:max-w-none shadow-[1px_0_0_rgba(0,0,0,0.06)] dark:shadow-[1px_0_0_rgba(255,255,255,0.06)]">
+                  Line Item ({periodMode === 'annual' ? `${columns.length}Y` : `${columns.length}Q`})
                 </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100 dark:divide-gray-800/80">
-            {rows.map((row) => (
-              <tr
-                key={row.key}
-                className={
-                  row.bold
-                    ? 'bg-gray-50/40 dark:bg-gray-800/20 hover:bg-gray-100/60 dark:hover:bg-gray-800/50'
-                    : 'hover:bg-gray-50/60 dark:hover:bg-gray-800/30'
-                }
-              >
-                <td
-                  className={`sticky left-0 z-10 bg-white dark:bg-gray-900 px-3 py-2 whitespace-nowrap ${
-                    row.bold
-                      ? 'font-semibold text-gray-900 dark:text-white'
-                      : 'text-gray-600 dark:text-gray-300'
-                  }`}
-                >
-                  {row.label}
-                </td>
-                {columns.map((c, idx) => {
-                  const cell = getCellDisplay(row, idx);
-                  const toneCls =
-                    cell.tone === 'pos'
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : cell.tone === 'neg'
-                        ? 'text-rose-600 dark:text-rose-400'
-                        : row.bold
-                          ? 'text-gray-900 dark:text-white font-semibold'
-                          : 'text-gray-700 dark:text-gray-300';
-                  return (
-                    <td
-                      key={`${row.key}-${c.fiscalYear}-${c.fiscalPeriod}`}
-                      className={`px-2.5 py-2 text-right whitespace-nowrap ${toneCls}`}
-                    >
-                      {cell.text}
-                    </td>
-                  );
-                })}
+                {columns.map((c) => (
+                  <th key={`${c.fiscalYear}-${c.fiscalPeriod}`} scope="col" className="px-2 sm:px-2.5 py-2 text-right font-semibold whitespace-nowrap">
+                    {colLabel(c)}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-gray-100 dark:divide-gray-800/80">
+              {rows.map((row) => (
+                <tr
+                  key={row.key}
+                  className={
+                    row.bold
+                      ? 'bg-gray-50/40 dark:bg-gray-800/20 hover:bg-gray-100/60 dark:hover:bg-gray-800/50'
+                      : 'hover:bg-gray-50/60 dark:hover:bg-gray-800/30'
+                  }
+                >
+                  <td
+                    className={`sticky left-0 z-10 bg-white dark:bg-gray-900 px-2 sm:px-3 py-1.5 sm:py-2 max-w-[126px] sm:max-w-none sm:whitespace-nowrap leading-tight shadow-[1px_0_0_rgba(0,0,0,0.06)] dark:shadow-[1px_0_0_rgba(255,255,255,0.06)] ${
+                      row.bold
+                        ? 'font-semibold text-gray-900 dark:text-white'
+                        : 'text-gray-600 dark:text-gray-300'
+                    }`}
+                  >
+                    {row.label}
+                  </td>
+                  {columns.map((c, idx) => {
+                    const cell = getCellDisplay(row, idx);
+                    const toneCls =
+                      cell.tone === 'pos'
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : cell.tone === 'neg'
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : row.bold
+                            ? 'text-gray-900 dark:text-white font-semibold'
+                            : 'text-gray-700 dark:text-gray-300';
+                    return (
+                      <td
+                        key={`${row.key}-${c.fiscalYear}-${c.fiscalPeriod}`}
+                        className={`px-2 sm:px-2.5 py-1.5 sm:py-2 text-right whitespace-nowrap ${toneCls}`}
+                      >
+                        {cell.text}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none sm:hidden absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-white/85 dark:from-gray-900/85 to-transparent"
+        />
       </div>
-      <p className="mt-2 text-[11px] text-gray-400 dark:text-gray-500">
-        Source: SEC EDGAR XBRL filings. Values in USD; newest period on the left. Free CSV export included.
-      </p>
+      <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-gray-400 dark:text-gray-500">
+        <p>Source: SEC EDGAR XBRL filings. Values in USD; newest period on the left. Free CSV export included.</p>
+        <span className="sm:hidden shrink-0 font-medium text-blue-600/80 dark:text-blue-400/80">Swipe →</span>
+      </div>
     </div>
   );
 }

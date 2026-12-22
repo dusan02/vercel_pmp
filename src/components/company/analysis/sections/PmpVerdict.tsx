@@ -195,13 +195,13 @@ export function PmpVerdict(props: PmpVerdictProps) {
                         {allPillarHighlights.map((it, i) => (
                             <div
                                 key={i}
-                                className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${
+                                className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${
                                     it.kind === 'strength'
                                         ? 'border-emerald-200/70 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20'
                                         : 'border-amber-200/70 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20'
                                 }`}
                             >
-                                <span className="font-medium text-gray-700 dark:text-gray-300 truncate">{it.label}</span>
+                                <span className="font-medium text-gray-700 dark:text-gray-300 leading-tight">{it.label}</span>
                                 {it.score != null && (
                                     <span
                                         className={`tabular-nums font-bold ${

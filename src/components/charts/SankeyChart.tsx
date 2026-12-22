@@ -59,8 +59,8 @@ const COL_GAP_COMPACT_DENSE = 104;
 const PAD_T = 10;
 const PAD_B = 10;
 // Minimum node heights for label rows to fit without crowding
-const SHOW_LABEL_MIN_H = 10;
-const SHOW_VALUE_MIN_H = 26;
+const SHOW_LABEL_MIN_H = 7;
+const SHOW_VALUE_MIN_H = 14;
 const LABEL_BLOCK_2 = 30; // label + value rows
 const LABEL_BLOCK_1 = 16; // label only
 

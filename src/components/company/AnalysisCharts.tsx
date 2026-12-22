@@ -121,7 +121,7 @@ export function AnalysisCharts({ ticker, data, flowPeriods }: AnalysisChartsProp
                 <div
                     role="tablist"
                     aria-label="Financial chart categories"
-                    className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-gray-100 dark:bg-gray-800 p-1"
+                    className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1 rounded-lg bg-gray-100 dark:bg-gray-800 p-1 w-full sm:w-auto"
                 >
                     {CHART_TABS.map((t) => {
                         const active = tab === t.id;
@@ -132,7 +132,7 @@ export function AnalysisCharts({ ticker, data, flowPeriods }: AnalysisChartsProp
                                 role="tab"
                                 aria-selected={active}
                                 onClick={() => setTab(t.id)}
-                                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
+                                className={`px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-md transition-colors flex items-center justify-between sm:justify-start gap-1.5 ${
                                     active
                                         ? 'bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm'
                                         : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'

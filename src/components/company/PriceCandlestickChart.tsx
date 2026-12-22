@@ -260,13 +260,19 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
       { label: '3Y', years: 3 },
       { label: '5Y', years: 5 },
     ];
-    const fixed = candidates.filter(
-      (p, i, arr) =>
+    const eligible = candidates.filter(
+      (p) =>
         (p.years < spanYears - 0.1 || (p.label === '5Y' && spanYears >= 4.5)) &&
         p.years > 0.08 &&
-        (p.label !== 'YTD' || Math.abs(p.years - 1) > 0.12) &&
-        (i === 0 || p.years - arr[i - 1]!.years > 0.03),
+        (p.label !== 'YTD' || Math.abs(p.years - 1) > 0.12),
     );
+    // Deduplicate against previously *kept* items (not raw candidates),
+    // otherwise dropping YTD near year-end also accidentally dropped 1Y.
+    const fixed: { label: PeriodLabel; years: number }[] = [];
+    for (const p of eligible) {
+      const prev = fixed[fixed.length - 1];
+      if (!prev || p.years - prev.years > 0.03) fixed.push(p);
+    }
     return [...fixed, { label: 'All' as const, years: 99 }];
   }, [spanYears]);
 
@@ -646,12 +652,19 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
     const lo = Math.max(0, min - pad);
     const domMin = Math.max(0, (lo - 0.16 * hi) / 0.84);
     const volFrac = Math.max(0, Math.min(0.4, (lo - domMin) / (hi - domMin)));
+    const rawTicks = niceTicks(lo, hi, 5);
+    // Hide any Y-axis tick label that would collide vertically with the current-price pill
+    const domSpan = hi - domMin || 1;
+    const headline = currentPrice ?? data[data.length - 1]?.c ?? null;
+    const filteredTicks = headline != null
+      ? rawTicks.filter((t) => Math.abs(t - headline) / domSpan > 0.065)
+      : rawTicks;
     return {
       yDomain: [domMin, hi] as [number, number],
-      yTicks: niceTicks(lo, hi, 5),
+      yTicks: filteredTicks,
       volFrac,
     };
-  }, [data, inds, hiLo52, bmActive]);
+  }, [data, inds, hiLo52, bmActive, currentPrice]);
 
   const peYTicks = useMemo(
     () => niceTicks(peDomain[0], peDomain[1], 5),

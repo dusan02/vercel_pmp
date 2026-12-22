@@ -433,14 +433,15 @@ export default async function AnalysisPage({ params }: PageProps) {
               websiteUrl={data?.websiteUrl ?? null}
               showStockCv={showStockCv}
               screenBadges={matchedScreens.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-1" data-testid="screen-badges">
-                  <span className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mr-0.5">Screens:</span>
+                <div className="flex flex-nowrap sm:flex-wrap items-center gap-1 overflow-x-auto scrollbar-none max-w-full" data-testid="screen-badges">
+                  <span className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mr-0.5 shrink-0">Screens:</span>
                   {matchedScreens.map((s) => (
                     <Link
                       key={s.label}
                       href={s.href}
+                      prefetch={false}
                       title={s.tip}
-                      className="text-[11px] px-2 py-0.5 rounded-full border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:border-indigo-400 transition-colors"
+                      className="text-[11px] px-2 py-0.5 rounded-full border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:border-indigo-400 transition-colors whitespace-nowrap shrink-0"
                     >
                       <span className="inline-flex items-center gap-1">{renderPresetIcon(s.icon)}{s.label}</span>
                     </Link>

@@ -71,7 +71,7 @@ export function ChartSection({
                     {icon}
                 </div>
                 <div className="min-w-0">
-                    <H className={`${compact ? 'text-base sm:text-lg' : 'text-lg sm:text-xl'} font-bold text-gray-900 dark:text-white truncate`}>{title}</H>
+                    <H className={`${compact ? 'text-base sm:text-lg' : 'text-lg sm:text-xl'} font-bold text-gray-900 dark:text-white leading-snug`}>{title}</H>
                     <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 sm:truncate leading-snug" title={subtitle}>{subtitle}</p>
                 </div>
             </div>

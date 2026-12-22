@@ -15,6 +15,16 @@ interface RecentMovesSectionProps {
   embedded?: boolean;
 }
 
+function formatSessionShort(session: string): string {
+  const map: Record<string, string> = {
+    pre: 'Pre',
+    live: 'Reg',
+    after: 'After',
+    closed: 'Closed',
+  };
+  return map[session] ?? session;
+}
+
 function formatSessionLabel(session: string): string {
   const map: Record<string, string> = {
     pre: 'Pre-market',
@@ -47,14 +57,14 @@ export function RecentMovesSection({ ticker, moves, embedded = false }: RecentMo
         </Link>
       </div>
       <div className="overflow-x-auto rounded-xl border border-gray-100 dark:border-gray-700/80">
-        <table className="pmp-clean-table w-full text-xs sm:text-sm">
-          <thead className="bg-gray-50/90 dark:bg-gray-900/60 text-left text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-700 whitespace-nowrap">
+        <table className="pmp-clean-table w-full text-[11px] sm:text-sm">
+          <thead className="bg-gray-50/90 dark:bg-gray-900/60 text-left text-[10px] sm:text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-700 whitespace-nowrap">
             <tr>
-              <th scope="col" className="px-2 sm:px-3 py-2 font-medium">Date</th>
-              <th scope="col" className="px-2 sm:px-3 py-2 font-medium">Session</th>
-              <th scope="col" className="px-2 sm:px-3 py-2 font-medium text-right">Price</th>
-              <th scope="col" className="px-2 sm:px-3 py-2 font-medium text-right">Move</th>
-              <th scope="col" className="px-2 sm:px-3 py-2 font-medium text-right">Z-Score</th>
+              <th scope="col" className="px-1.5 sm:px-3 py-2 font-medium">Date</th>
+              <th scope="col" className="px-1.5 sm:px-3 py-2 font-medium">Session</th>
+              <th scope="col" className="px-1.5 sm:px-3 py-2 font-medium text-right">Price</th>
+              <th scope="col" className="px-1.5 sm:px-3 py-2 font-medium text-right">Move</th>
+              <th scope="col" className="px-1.5 sm:px-3 py-2 font-medium text-right">Z-Score</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
@@ -72,7 +82,7 @@ export function RecentMovesSection({ ticker, moves, embedded = false }: RecentMo
                 : null;
               return (
                 <tr key={`${dateStr}-${m.session}`} className="hover:bg-gray-50/60 dark:hover:bg-gray-700/20">
-                  <td className="px-2 sm:px-3 py-2 tabular-nums whitespace-nowrap text-gray-700 dark:text-gray-300">
+                  <td className="px-1.5 sm:px-3 py-2 tabular-nums whitespace-nowrap text-gray-700 dark:text-gray-300">
                     {archiveLink ? (
                       <Link href={archiveLink} className="hover:text-blue-600 dark:hover:text-blue-400 hover:underline">
                         {m.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}
@@ -81,14 +91,17 @@ export function RecentMovesSection({ ticker, moves, embedded = false }: RecentMo
                       m.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
                     )}
                   </td>
-                  <td className="px-2 sm:px-3 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300">{formatSessionLabel(m.session)}</td>
-                  <td className="px-2 sm:px-3 py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">
+                  <td className="px-1.5 sm:px-3 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300">
+                    <span className="sm:hidden">{formatSessionShort(m.session)}</span>
+                    <span className="hidden sm:inline">{formatSessionLabel(m.session)}</span>
+                  </td>
+                  <td className="px-1.5 sm:px-3 py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">
                     {m.lastPrice != null ? formatPrice(m.lastPrice) : '—'}
                   </td>
-                  <td className={`px-2 sm:px-3 py-2 tabular-nums whitespace-nowrap text-right font-semibold ${pct == null ? 'text-gray-500' : moveUp ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                  <td className={`px-1.5 sm:px-3 py-2 tabular-nums whitespace-nowrap text-right font-semibold ${pct == null ? 'text-gray-500' : moveUp ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                     {pct != null ? formatPercent(pct) : '—'}
                   </td>
-                  <td className="px-2 sm:px-3 py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">
+                  <td className="px-1.5 sm:px-3 py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">
                     {m.zScore != null ? m.zScore.toFixed(2) : '—'}
                   </td>
                 </tr>

@@ -292,19 +292,19 @@ export function EarningsSection({
           <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Recent Earnings Results</h3>
           <div className="relative rounded-xl border border-gray-100 dark:border-gray-700/80 overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="pmp-clean-table w-full text-xs">
-                <thead className="bg-gray-50/90 dark:bg-gray-900/60 text-left text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-700 whitespace-nowrap">
+              <table className="pmp-clean-table w-full text-[11px] sm:text-xs">
+                <thead className="bg-gray-50/90 dark:bg-gray-900/60 text-left text-[10px] sm:text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-700 whitespace-nowrap">
                   <tr>
-                    <th scope="col" className="px-1.5 sm:px-2 py-2 font-medium">Date</th>
+                    <th scope="col" className="px-1 sm:px-2 py-2 font-medium">Date</th>
                     <th scope="col" className="hidden sm:table-cell px-1.5 sm:px-2 py-2 font-medium">Time</th>
                     <th scope="col" className="px-1 sm:px-2 py-2 font-medium text-right">EPS Est.</th>
                     <th scope="col" className="px-1 sm:px-2 py-2 font-medium text-right">
                       <span className="2xl:hidden">EPS Act.</span>
                       <span className="hidden 2xl:inline">EPS Actual</span>
                     </th>
-                    <th scope="col" className="px-1.5 sm:px-2 py-2 font-medium">Surprise</th>
+                    <th scope="col" className="px-1 sm:px-2 py-2 font-medium">Surprise</th>
                     <th scope="col" className="hidden md:table-cell px-1.5 sm:px-2 py-2 font-medium text-right">Rev Est.</th>
-                    <th scope="col" className="px-1.5 sm:px-2 py-2 font-medium text-right">
+                    <th scope="col" className="px-1 sm:px-2 py-2 font-medium text-right">
                       <span className="2xl:hidden">Rev Act.</span>
                       <span className="hidden 2xl:inline">Rev Actual</span>
                     </th>
@@ -313,14 +313,14 @@ export function EarningsSection({
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
                   {usefulRecent.map((e) => (
                     <tr key={`${e.date}-${e.time}`} className="hover:bg-gray-50/60 dark:hover:bg-gray-700/20">
-                      <td className="px-1.5 sm:px-2 py-2 tabular-nums whitespace-nowrap text-gray-700 dark:text-gray-300">
+                      <td className="px-1 sm:px-2 py-1.5 sm:py-2 tabular-nums whitespace-nowrap text-gray-700 dark:text-gray-300">
                         <span className="sm:hidden">{formatDateCompact(e.date)}</span>
                         <span className="hidden sm:inline">{formatDateShort(e.date)}</span>
                       </td>
                       <td className="hidden sm:table-cell px-1.5 sm:px-2 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300">{timeLabel(e.time)}</td>
-                      <td className="px-1 sm:px-2 py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">{formatEpsShort(e.epsEstimate)}</td>
-                      <td className="px-1 sm:px-2 py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">{formatEpsShort(e.epsActual)}</td>
-                      <td className="px-1.5 sm:px-2 py-2 whitespace-nowrap">
+                      <td className="px-1 sm:px-2 py-1.5 sm:py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">{formatEpsShort(e.epsEstimate)}</td>
+                      <td className="px-1 sm:px-2 py-1.5 sm:py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">{formatEpsShort(e.epsActual)}</td>
+                      <td className="px-1 sm:px-2 py-1.5 sm:py-2 whitespace-nowrap">
                         {e.epsSurprisePercent != null ? (
                           <SurpriseBar surprise={e.epsSurprisePercent} />
                         ) : (
@@ -328,7 +328,7 @@ export function EarningsSection({
                         )}
                       </td>
                       <td className="hidden md:table-cell px-1.5 sm:px-2 py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">{formatRevShort(e.revenueEstimate)}</td>
-                      <td className="px-1.5 sm:px-2 py-2 tabular-nums whitespace-nowrap text-right font-medium text-gray-800 dark:text-gray-200">{formatRevShort(e.revenueActual)}</td>
+                      <td className="px-1 sm:px-2 py-1.5 sm:py-2 tabular-nums whitespace-nowrap text-right font-medium text-gray-800 dark:text-gray-200">{formatRevShort(e.revenueActual)}</td>
                     </tr>
                   ))}
                 </tbody>
