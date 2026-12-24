@@ -173,8 +173,8 @@ export default async function LosersPage() {
           </div>
         </section>
 
-        {/* SSR discovery section — ticker links from DB (independent of Redis) */}
-        <SsrMoverLinks direction="losers" limit={25} title="Today's Top Losers — Stock Analysis" />
+        {/* SSR discovery section — shares canonical rows with intro and table */}
+        <SsrMoverLinks direction="losers" limit={25} title="Today's Top Losers — Stock Analysis" items={rows} />
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
           <div className="overflow-x-auto">

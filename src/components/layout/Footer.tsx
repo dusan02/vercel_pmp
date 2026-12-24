@@ -33,50 +33,54 @@ const FOOTER_LINK_CLASS =
 interface FooterLinkItem {
   href: string;
   label: string;
+  zhLabel?: string;
   external?: boolean;
 }
 
-const FOOTER_LINK_COLUMNS: Array<{ heading: string; links: FooterLinkItem[] }> = [
+const FOOTER_LINK_COLUMNS: Array<{ heading: string; zhHeading: string; links: FooterLinkItem[] }> = [
   {
     heading: 'Markets',
+    zhHeading: '市场行情',
     links: [
-      { href: '/premarket-movers', label: 'Premarket Movers' },
-      { href: '/gainers', label: 'Top Gainers' },
-      { href: '/losers', label: 'Top Losers' },
-      { href: '/heatmap', label: 'Market Heatmap' },
-      { href: '/earnings', label: 'Earnings Calendar' },
-      { href: '/sectors', label: 'Sector Performance' },
-      { href: '/stocks', label: 'All Stocks' },
-      { href: '/capex-tracker', label: 'Capex Tracker' },
+      { href: '/premarket-movers', label: 'Premarket Movers', zhLabel: '盘前异动股' },
+      { href: '/gainers', label: 'Top Gainers', zhLabel: '盘前涨幅榜' },
+      { href: '/losers', label: 'Top Losers', zhLabel: '盘前跌幅榜' },
+      { href: '/heatmap', label: 'Market Heatmap', zhLabel: '市场热力图' },
+      { href: '/earnings', label: 'Earnings Calendar', zhLabel: '财报日历' },
+      { href: '/sectors', label: 'Sector Performance', zhLabel: '板块表现' },
+      { href: '/stocks', label: 'All Stocks', zhLabel: '全部美股' },
+      { href: '/capex-tracker', label: 'Capex Tracker', zhLabel: '资本支出追踪' },
     ],
   },
   {
     heading: 'Screens & Views',
+    zhHeading: '筛选与视图',
     links: [
-      { href: '/screener', label: 'Stock Screener' },
-      { href: '/screener/early-winners', label: 'Early Winners' },
-      { href: '/screener/most-undervalued', label: 'Most Undervalued' },
-      { href: '/screener/highest-growth', label: 'Highest Growth' },
-      { href: '/screener/insider-buying', label: 'Insider Buying' },
-      { href: '/screener/quality-compounders', label: 'Quality Compounders' },
-      { href: '/trading-ideas', label: 'Trading Ideas' },
-      { href: '/heatmap/pe-ratio', label: 'P/E Ratio Heatmap' },
-      { href: '/heatmap/dividend-yield', label: 'Dividend Heatmap' },
+      { href: '/screener', label: 'Stock Screener', zhLabel: '选股筛选器' },
+      { href: '/screener/early-winners', label: 'Early Winners', zhLabel: '早期赢家榜' },
+      { href: '/screener/most-undervalued', label: 'Most Undervalued', zhLabel: '低估值股票' },
+      { href: '/screener/highest-growth', label: 'Highest Growth', zhLabel: '高成长股票' },
+      { href: '/screener/insider-buying', label: 'Insider Buying', zhLabel: '内部人买入' },
+      { href: '/screener/quality-compounders', label: 'Quality Compounders', zhLabel: '优质复利股' },
+      { href: '/trading-ideas', label: 'Trading Ideas', zhLabel: '交易思路' },
+      { href: '/heatmap/pe-ratio', label: 'P/E Ratio Heatmap', zhLabel: '市盈率热力图' },
+      { href: '/heatmap/dividend-yield', label: 'Dividend Heatmap', zhLabel: '股息率热力图' },
     ],
   },
   {
     heading: 'Company',
+    zhHeading: '关于我们',
     links: [
-      { href: '/brief', label: 'Premarket Brief' },
-      { href: '/blog', label: 'Blog' },
-      { href: '/about', label: 'About Us' },
-      { href: '/contact', label: 'Contact' },
-      { href: '/privacy', label: 'Privacy Policy' },
-      { href: '/terms', label: 'Terms of Service' },
-      { href: '/disclaimer', label: 'Disclaimer' },
-      { href: '/api/rss', label: 'RSS Feed', external: true },
-      { href: '/embed', label: 'Widgets for your site' },
-      { href: 'https://stockcv.com', label: 'StockCV — company CVs', external: true },
+      { href: '/brief', label: 'Premarket Brief', zhLabel: '盘前简报' },
+      { href: '/blog', label: 'Blog', zhLabel: '市场博客' },
+      { href: '/about', label: 'About Us', zhLabel: '关于我们' },
+      { href: '/contact', label: 'Contact', zhLabel: '联系我们' },
+      { href: '/privacy', label: 'Privacy Policy', zhLabel: '隐私政策' },
+      { href: '/terms', label: 'Terms of Service', zhLabel: '服务条款' },
+      { href: '/disclaimer', label: 'Disclaimer', zhLabel: '免责声明' },
+      { href: '/api/rss', label: 'RSS Feed', zhLabel: 'RSS 订阅', external: true },
+      { href: '/embed', label: 'Widgets for your site', zhLabel: '网站嵌入组件' },
+      { href: 'https://stockcv.com', label: 'StockCV — company CVs', zhLabel: 'StockCV — 公司档案', external: true },
     ],
   },
 ];
@@ -108,7 +112,9 @@ export function Footer() {
               {desc}
             </p>
             <p className="mt-3 text-xs text-gray-400 dark:text-gray-500 leading-relaxed">
-              Market data powered by Polygon.io &amp; Finnhub · Fundamentals via SEC EDGAR XBRL.
+              {isZh
+                ? '行情数据由 Polygon.io 与 Finnhub 提供 · 基本面来自 SEC EDGAR XBRL。'
+                : 'Market data powered by Polygon.io & Finnhub · Fundamentals via SEC EDGAR XBRL.'}
             </p>
           </div>
 
@@ -116,18 +122,18 @@ export function Footer() {
           {FOOTER_LINK_COLUMNS.map((col) => (
             <div key={col.heading}>
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider mb-4">
-                {col.heading}
+                {isZh ? col.zhHeading : col.heading}
               </h3>
               <ul className="space-y-2">
                 {col.links.map((item) => (
                   <li key={item.href}>
                     {item.external ? (
                       <a href={item.href} className={FOOTER_LINK_CLASS}>
-                        {item.label}
+                        {isZh ? (item.zhLabel ?? item.label) : item.label}
                       </a>
                     ) : (
                       <Link prefetch={false} href={item.href} className={FOOTER_LINK_CLASS}>
-                        {item.label}
+                        {isZh ? (item.zhLabel ?? item.label) : item.label}
                       </Link>
                     )}
                   </li>
@@ -139,10 +145,10 @@ export function Footer() {
           {/* Support Section */}
           <div>
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider mb-4">
-              Support
+              {isZh ? '客户支持' : 'Support'}
             </h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-              Need help or have suggestions?
+              {isZh ? '需要帮助或有任何建议？' : 'Need help or have suggestions?'}
             </p>
             <ul className="space-y-2">
               <li>

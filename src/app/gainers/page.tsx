@@ -176,8 +176,8 @@ export default async function GainersPage() {
           </div>
         </section>
 
-        {/* SSR discovery section — ticker links from DB (independent of Redis) */}
-        <SsrMoverLinks direction="gainers" limit={25} title="Today's Top Gainers — Stock Analysis" />
+        {/* SSR discovery section — shares canonical rows with intro and table */}
+        <SsrMoverLinks direction="gainers" limit={25} title="Today's Top Gainers — Stock Analysis" items={rows} />
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
           <div className="overflow-x-auto">

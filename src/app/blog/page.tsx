@@ -2,7 +2,9 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 import { prisma } from '@/lib/db/prisma';
 
-export const revalidate = 300;
+// Dynamic render ensures CI's empty build DB can never bake a stale
+// "No reports yet" snapshot for /blog after a deploy.
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Premarket Reports & Market Insights | Blog',

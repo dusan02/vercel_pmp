@@ -294,6 +294,9 @@ export default function HomePage({ initialData = [], initialMoversData, initialB
         </MobileApp>
       )}
 
+      {/* Cookie consent: slim in-flow bar above desktop header (zero heatmap overlap), fixed above tabbar on mobile */}
+      <CookieConsent onAccept={() => setConsent(true)} />
+
       {/* Desktop Layout — render on SSR (default) + after mount on desktop */}
       {(!isMounted || isDesktop) && (
         <div className="homepage-container" data-debug="desktop-layout">
@@ -500,8 +503,6 @@ export default function HomePage({ initialData = [], initialMoversData, initialB
         </div >
       )
       }
-      {/* Cookie consent must exist on mobile too; favorites depend on consent for local persistence */}
-      <CookieConsent onAccept={() => setConsent(true)} />
     </>
   );
 }

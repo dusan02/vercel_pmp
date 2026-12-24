@@ -272,17 +272,19 @@ export default async function AnalysisPage({ params }: PageProps) {
         }
       : null;
   const pillarVals = analysisData?.pillars ?? fallbackPillars;
-  // Unified 5-pillar composite mean — matches AnalysisCache.overallScore, Screener,
-  // Compare, Competitors, and /api/stocks so every surface displays the identical PMP Score.
-  const overallPillarScore = pillarVals
-    ? Math.round(
-        (pillarVals.valuation.score +
-          pillarVals.growth.score +
-          pillarVals.profitability.score +
-          pillarVals.health.score +
-          pillarVals.quality.score) / 5
-      )
-    : (data?.analysisCache?.overallScore ?? null);
+  // Unified 5-pillar composite mean — prefer AnalysisCache.overallScore when available
+  // so Hero matches Peers, Compare, Screener, and /api/stocks with zero 1-point drift.
+  const overallPillarScore = data?.analysisCache?.overallScore != null
+    ? Math.round(data.analysisCache.overallScore)
+    : pillarVals
+      ? Math.round(
+          (pillarVals.valuation.score +
+            pillarVals.growth.score +
+            pillarVals.profitability.score +
+            pillarVals.health.score +
+            pillarVals.quality.score) / 5
+        )
+      : null;
   const pillarHealth = pillarVals?.health.score ?? null;
   const pillarValuation = pillarVals?.valuation.score ?? null;
   const pillarRoeVal = pillarVals?.profitability.legs.find((l: { key: string }) => l.key === 'roe')?.value;

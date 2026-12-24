@@ -189,17 +189,32 @@ export const usePWA = () => {
     }
   }, [isClient]);
 
-  // Update online status — only flag offline when browser explicitly fires offline
-  // or navigator.onLine is explicitly boolean false (never on ambiguous/undefined states).
+  // Update online status — never blindly trust navigator.onLine === false (macOS/Chrome/VPN
+  // can report false positives even while requests return 200). Probe a tiny same-origin
+  // asset before flipping the UI to offline.
   const updateOnlineStatus = useCallback(() => {
     if (!isClient || typeof navigator === 'undefined') return;
     if (typeof navigator.onLine !== 'boolean') return;
 
     if (navigator.onLine) {
       setPwaStatus(prev => (prev.isOnline ? prev : { ...prev, isOnline: true }));
-    } else {
-      setPwaStatus(prev => (!prev.isOnline ? prev : { ...prev, isOnline: false }));
+      return;
     }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 2500);
+    fetch('/favicon.svg', { method: 'HEAD', cache: 'no-store', signal: controller.signal })
+      .then(() => {
+        setPwaStatus(prev => (prev.isOnline ? prev : { ...prev, isOnline: true }));
+      })
+      .catch(() => {
+        if (!navigator.onLine) {
+          setPwaStatus(prev => (!prev.isOnline ? prev : { ...prev, isOnline: false }));
+        }
+      })
+      .finally(() => {
+        window.clearTimeout(timer);
+      });
   }, [isClient]);
 
   // Initialize PWA

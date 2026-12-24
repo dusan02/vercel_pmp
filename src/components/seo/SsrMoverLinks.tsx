@@ -25,7 +25,9 @@ async function getTopMoversFromDB(
 
   const tickers = await prisma.ticker.findMany({
     where: {
-      lastPrice: { gt: 0 },
+      lastPrice: { gt: 0.01 },
+      lastMarketCap: { gt: 0 },
+      name: { not: '' },
       lastChangePct: direction === 'gainers' ? { gt: 0.01 } : { lt: -0.01 },
       symbol: { in: [...eligibleAnalysis] },
     },
@@ -51,21 +53,49 @@ async function getTopMoversFromDB(
   }));
 }
 
+export interface SsrMoverInput {
+  symbol: string;
+  name?: string | null | undefined;
+  sector?: string | null | undefined;
+  price?: number | null | undefined;
+  changePct?: number | null | undefined;
+  marketCap?: number | null | undefined;
+}
+
 /**
  * Server-rendered discovery section with ticker links.
- * Renders top movers from DB data, independent of Redis.
+ * Uses caller-supplied canonical movers when provided (so /gainers and /losers
+ * match their intro and table 1:1), falling back to DB query otherwise.
  * Each ticker links directly to /analysis/[ticker].
  */
 export async function SsrMoverLinks({
   direction,
   limit = 25,
   title,
+  items,
 }: {
   direction: 'gainers' | 'losers';
   limit?: number;
   title: string;
+  items?: SsrMoverInput[];
 }) {
-  const movers = await getTopMoversFromDB(direction, limit);
+  let movers: MoverLink[];
+  if (items && items.length > 0) {
+    const eligibleAnalysis = new Set(await getEligibleAnalysisTickers());
+    movers = items
+      .filter((r) => eligibleAnalysis.has(r.symbol))
+      .slice(0, limit)
+      .map((r) => ({
+        symbol: r.symbol,
+        name: r.name || r.symbol,
+        sector: r.sector ?? null,
+        lastPrice: r.price ?? null,
+        lastChangePct: r.changePct ?? null,
+        lastMarketCap: r.marketCap ?? null,
+      }));
+  } else {
+    movers = await getTopMoversFromDB(direction, limit);
+  }
 
   if (movers.length === 0) {
     return null;

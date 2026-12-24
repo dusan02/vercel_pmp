@@ -205,7 +205,11 @@ export default async function CapexTrackerPage() {
                                             <td className="px-3 py-2 hidden md:table-cell text-slate-500 dark:text-slate-400 text-xs">{r.sector}</td>
                                             <td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-900 dark:text-white">{fmtB(r.capex)}</td>
                                             <td className={`px-3 py-2 text-right tabular-nums hidden sm:table-cell ${yoy == null ? 'text-slate-400' : yoy >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                                                {yoy == null ? '—' : `${yoy >= 0 ? '+' : ''}${(yoy * 100).toFixed(0)}%`}
+                                                {yoy == null ? '—' : (() => {
+                                                    const rounded = Math.round(yoy * 100);
+                                                    const norm = Object.is(rounded, -0) ? 0 : rounded;
+                                                    return `${norm > 0 ? '+' : ''}${norm}%`;
+                                                })()}
                                             </td>
                                             <td className="px-3 py-2 text-right tabular-nums text-slate-600 dark:text-slate-300">
                                                 {capexRev == null ? '—' : `${(capexRev * 100).toFixed(0)}%`}

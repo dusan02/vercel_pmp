@@ -136,16 +136,14 @@ export default async function BriefPage() {
   const advancers = rows.filter((r) => r.percentChange > 0.05).length;
   const decliners = rows.filter((r) => r.percentChange < -0.05).length;
   const unchanged = rows.length - advancers - decliners;
-  // Count ±5% gappers across the union of heatmap rows + liquid movers so
-  // the Gappers stat strip never contradicts the Top Gainers/Losers lists below.
-  const combinedChangeByTicker = new Map<string, number>();
-  for (const r of rows) combinedChangeByTicker.set(r.ticker, r.percentChange);
-  for (const m of liquidMovers) {
-    if (Number.isFinite(m.lastChangePct)) combinedChangeByTicker.set(m.symbol, m.lastChangePct);
-  }
-  const combinedChanges = [...combinedChangeByTicker.values()];
-  const gapUp = combinedChanges.filter((pct) => pct >= 5).length;
-  const gapDown = combinedChanges.filter((pct) => pct <= -5).length;
+  // Count ±5% gappers from the exact same liquidMovers universe displayed in
+  // Top Gainers / Top Losers below (fallback to heatmap rows if movers empty)
+  // so the Gappers stat cards never contradict the listed movers.
+  const gapperChanges = liquidMovers.length > 0
+    ? liquidMovers.map((m) => m.lastChangePct).filter((v): v is number => Number.isFinite(v))
+    : rows.map((r) => r.percentChange).filter((v) => Number.isFinite(v));
+  const gapUp = gapperChanges.filter((pct) => pct >= 5).length;
+  const gapDown = gapperChanges.filter((pct) => pct <= -5).length;
   const mcapSum = rows.reduce((s, r) => s + r.marketCap, 0);
   const weightedAvg = mcapSum > 0
     ? rows.reduce((s, r) => s + r.percentChange * r.marketCap, 0) / mcapSum
