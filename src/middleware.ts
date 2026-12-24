@@ -194,8 +194,13 @@ export async function middleware(request: NextRequest) {
   if (!request.nextUrl.pathname.startsWith('/embed/')) {
     response.headers.set('X-Frame-Options', 'DENY');
   }
-  response.headers.set('X-XSS-Protection', '1; mode=block');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  // Auth endpoints must never be cached
+  if (request.nextUrl.pathname.startsWith('/api/auth/')) {
+    response.headers.set('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+  }
   // Don't expose version info
   response.headers.delete('X-Powered-By');
 

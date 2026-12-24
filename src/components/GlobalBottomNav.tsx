@@ -52,8 +52,8 @@ export function GlobalBottomNav() {
   const pathname = usePathname();
   const { signalCount } = useFavoriteSignals();
 
-  // Homepage renders its own section-switching BottomNavigation
-  if (pathname === '/') return null;
+  // Homepage renders its own section-switching BottomNavigation; embeds render zero chrome
+  if (pathname === '/' || pathname?.startsWith('/embed/')) return null;
 
   return (
     <>

@@ -7,7 +7,7 @@ export const revalidate = 300;
 
 export async function generateMetadata(): Promise<Metadata> {
   return generatePageMetadata({
-    title: 'PreMarketPrice 中文 — 美股盘前行情与异动股',
+    title: '美股盘前行情与异动股 — 中文版',
     description:
       '免费实时美股盘前行情:盘前异动股排行、涨跌榜、财报日历与个股分析。覆盖 NYSE 与 NASDAQ,盘前时段持续更新。',
     path: '/zh',
@@ -56,7 +56,7 @@ const cards = [
 export default function ZhHomePage() {
   return (
     <div className="min-h-screen bg-white dark:bg-slate-900">
-        <StandaloneHeader homeHref="/zh" />
+        <StandaloneHeader homeHref="/" />
       <div className="container mx-auto py-10 px-4">
         <div className="mb-10">
           <h1 className="text-3xl font-bold text-slate-900 dark:text-white">

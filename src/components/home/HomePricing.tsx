@@ -112,14 +112,15 @@ function PricingCard({ plan }: { plan: Plan }) {
   );
 }
 
-export function HomePricing() {
+export function HomePricing({ headingAs = 'h2' }: { headingAs?: 'h1' | 'h2' } = {}) {
+  const Heading = headingAs;
   return (
     <SectionErrorBoundary sectionName="Pricing">
       <div className="max-w-5xl mx-auto px-4 py-8">
         <div className="text-center mb-10">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white sm:text-3xl">
+          <Heading className="text-2xl font-bold text-gray-900 dark:text-white sm:text-3xl">
             Simple, Transparent Pricing
-          </h2>
+          </Heading>
           <p className="mt-3 text-gray-600 dark:text-gray-400 max-w-xl mx-auto">
             Start free and upgrade when you need more. No hidden fees, cancel anytime.
           </p>

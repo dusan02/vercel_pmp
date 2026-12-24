@@ -782,6 +782,11 @@ export const SECTOR_INDUSTRY_OVERRIDES: Record<string, SectorIndustryOverride> =
       industry: "Travel Services",
       name: "Trip.com Group Limited",
     },
+    EXPE: {
+      sector: "Consumer Cyclical",
+      industry: "Travel Services",
+      name: "Expedia Group, Inc.",
+    },
     SPCX: {
       sector: "Industrials",
       industry: "Aerospace & Defense",

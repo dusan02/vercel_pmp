@@ -255,10 +255,15 @@ export function buildCompareFaq(input: CompareFaqInput): CompareFaqItem[] {
           : `${symA} trades at a trailing P/E of ${peStrA} versus ${symB} at ${peStrB}. Compare EV/EBIT and FCF Yield in the table above for a complete valuation picture.`,
   });
 
-  // 2. Growth FAQ
+  // 2. Growth FAQ — revenueCagr is stored in percent (e.g. 11.8 = 11.8%)
   const gWin = pickMetricWinner(input.revCagrA, input.revCagrB);
-  const gStrA = input.revCagrA != null ? `${(input.revCagrA * 100).toFixed(1)}%` : 'N/A';
-  const gStrB = input.revCagrB != null ? `${(input.revCagrB * 100).toFixed(1)}%` : 'N/A';
+  const fmtCagr = (v: number | null) => {
+    if (v == null || !Number.isFinite(v)) return 'N/A';
+    const norm = Math.abs(v) < 0.05 ? 0 : v;
+    return `${norm.toFixed(1)}%`;
+  };
+  const gStrA = fmtCagr(input.revCagrA);
+  const gStrB = fmtCagr(input.revCagrB);
   faqs.push({
     question: `Which company is growing faster, ${symA} or ${symB}?`,
     answer:

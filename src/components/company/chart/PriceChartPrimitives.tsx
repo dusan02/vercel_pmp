@@ -432,9 +432,9 @@ export const PriceReadoutStrip = React.forwardRef<
             </span>
           </span>
           <span className="border-l border-gray-200 dark:border-gray-700 pl-2">
-            <span className="text-gray-400 dark:text-gray-500 mr-0.5">Vol</span>
-            <span className="text-gray-700 dark:text-gray-300 font-medium">{fmtVol(point.v)}</span>
-            {point.volSpike ? ' ⚡' : ''}
+            <span className="text-gray-500 dark:text-gray-400 mr-0.5">Vol</span>
+            <span className="text-gray-700 dark:text-gray-300 font-medium">{point.v > 0 ? fmtVol(point.v) : '—'}</span>
+            {point.v > 0 && point.volSpike ? ' ⚡' : ''}
           </span>
           {point.pe != null && point.pe > 0 && (
             onOpenPe ? (

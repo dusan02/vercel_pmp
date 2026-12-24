@@ -111,33 +111,6 @@ export default async function BriefPage() {
     ? (heatmap.payload as HeatmapPayloadRow[]).filter((r) => r.currentPrice > 0 && r.marketCap > 0)
     : [];
 
-  // --- Breadth -----------------------------------------------------------
-  const advancers = rows.filter((r) => r.percentChange > 0.05).length;
-  const decliners = rows.filter((r) => r.percentChange < -0.05).length;
-  const unchanged = rows.length - advancers - decliners;
-  const gapUp = rows.filter((r) => r.percentChange >= 5).length;
-  const gapDown = rows.filter((r) => r.percentChange <= -5).length;
-  const mcapSum = rows.reduce((s, r) => s + r.marketCap, 0);
-  const weightedAvg = mcapSum > 0
-    ? rows.reduce((s, r) => s + r.percentChange * r.marketCap, 0) / mcapSum
-    : 0;
-
-  // --- Sectors: mcap-weighted avg + breadth ------------------------------
-  const sectorAgg = new Map<string, { wSum: number; mSum: number; up: number; down: number; n: number }>();
-  for (const r of rows) {
-    const s = sectorAgg.get(r.sector) ?? { wSum: 0, mSum: 0, up: 0, down: 0, n: 0 };
-    s.wSum += r.percentChange * r.marketCap;
-    s.mSum += r.marketCap;
-    if (r.percentChange > 0.05) s.up++;
-    else if (r.percentChange < -0.05) s.down++;
-    s.n++;
-    sectorAgg.set(r.sector, s);
-  }
-  const sectors = [...sectorAgg.entries()]
-    .map(([name, s]) => ({ name, avg: s.mSum > 0 ? s.wSum / s.mSum : 0, up: s.up, down: s.down, n: s.n }))
-    .sort((a, b) => b.avg - a.avg);
-  const maxAbsSector = Math.max(1, ...sectors.map((s) => Math.abs(s.avg)));
-
   // --- Top movers (shared Movers 2.0 pipeline, liquid movers only) ---------
   const toBriefItem = (m: MoverRecord): BriefMoverItem => ({
     ticker: m.symbol,
@@ -158,6 +131,41 @@ export default async function BriefPage() {
     .sort((a, b) => (a.lastChangePct ?? 0) - (b.lastChangePct ?? 0))
     .slice(0, 8)
     .map(toBriefItem);
+
+  // --- Breadth -----------------------------------------------------------
+  const advancers = rows.filter((r) => r.percentChange > 0.05).length;
+  const decliners = rows.filter((r) => r.percentChange < -0.05).length;
+  const unchanged = rows.length - advancers - decliners;
+  // Count ±5% gappers across the union of heatmap rows + liquid movers so
+  // the Gappers stat strip never contradicts the Top Gainers/Losers lists below.
+  const combinedChangeByTicker = new Map<string, number>();
+  for (const r of rows) combinedChangeByTicker.set(r.ticker, r.percentChange);
+  for (const m of liquidMovers) {
+    if (Number.isFinite(m.lastChangePct)) combinedChangeByTicker.set(m.symbol, m.lastChangePct);
+  }
+  const combinedChanges = [...combinedChangeByTicker.values()];
+  const gapUp = combinedChanges.filter((pct) => pct >= 5).length;
+  const gapDown = combinedChanges.filter((pct) => pct <= -5).length;
+  const mcapSum = rows.reduce((s, r) => s + r.marketCap, 0);
+  const weightedAvg = mcapSum > 0
+    ? rows.reduce((s, r) => s + r.percentChange * r.marketCap, 0) / mcapSum
+    : 0;
+
+  // --- Sectors: mcap-weighted avg + breadth ------------------------------
+  const sectorAgg = new Map<string, { wSum: number; mSum: number; up: number; down: number; n: number }>();
+  for (const r of rows) {
+    const s = sectorAgg.get(r.sector) ?? { wSum: 0, mSum: 0, up: 0, down: 0, n: 0 };
+    s.wSum += r.percentChange * r.marketCap;
+    s.mSum += r.marketCap;
+    if (r.percentChange > 0.05) s.up++;
+    else if (r.percentChange < -0.05) s.down++;
+    s.n++;
+    sectorAgg.set(r.sector, s);
+  }
+  const sectors = [...sectorAgg.entries()]
+    .map(([name, s]) => ({ name, avg: s.mSum > 0 ? s.wSum / s.mSum : 0, up: s.up, down: s.down, n: s.n }))
+    .sort((a, b) => b.avg - a.avg);
+  const maxAbsSector = Math.max(1, ...sectors.map((s) => Math.abs(s.avg)));
 
   // --- Earnings today -----------------------------------------------------
   const todayGroup = earningsGroups.find((g) => g.date === todayStr);

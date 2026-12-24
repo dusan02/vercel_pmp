@@ -27,11 +27,17 @@ interface PageProps {
 async function getSectorData(sectorSlug: string) {
     // Decode URL format (e.g. "Consumer%20Cyclical" -> "Consumer Cyclical")
     const decodedSector = decodeURIComponent(sectorSlug);
+    // Reject placeholder sectors like "Unknown" so corrupted/unmapped rows never get an indexable sector page
+    if (!decodedSector || decodedSector.toLowerCase() === 'unknown') {
+        return { sector: decodedSector, tickers: [] };
+    }
 
     const tickers = await prisma.ticker.findMany({
         where: {
             sector: decodedSector,
-            lastPrice: { gt: 0 }
+            lastPrice: { gt: 0.01 },
+            lastMarketCap: { gt: 0 },
+            name: { not: '' },
         },
         orderBy: [
             { lastChangePct: 'desc' }

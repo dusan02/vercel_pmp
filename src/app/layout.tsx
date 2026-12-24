@@ -193,6 +193,15 @@ export default function RootLayout({
                     window.__gaBotBlocked = true;
                     return;
                   }
+                  var declined = false;
+                  try {
+                    if (window.localStorage && window.localStorage.getItem('pmp-cookie-consent') === 'declined') declined = true;
+                    if (!declined && typeof document !== 'undefined' && document.cookie.indexOf('pmp-consent=declined') !== -1) declined = true;
+                  } catch (e) {}
+                  if (declined) {
+                    window['ga-disable-${GA_ID}'] = true;
+                    return;
+                  }
                   window.dataLayer = window.dataLayer || [];
                   if (!window.gtag) {
                     window.gtag = function gtag(){window.dataLayer.push(arguments);};

@@ -59,6 +59,28 @@ function formatDateLong(dateStr: string): string {
   });
 }
 
+function formatMcapChangeB(value: number | undefined): string {
+  const v = value ?? 0;
+  const rounded = Math.round(v);
+  if (rounded === 0) return '$0B';
+  const sign = rounded > 0 ? '+' : '-';
+  return `${sign}$${Math.abs(rounded).toLocaleString('en-US')}B`;
+}
+
+function formatWeeklyTitle(dateStr: string, rawTitle?: string): string {
+  const d = parseUtcNoon(dateStr);
+  const ageDays = Number.isNaN(d.getTime()) ? 0 : (Date.now() - d.getTime()) / 86_400_000;
+  const isArchivedWeek = ageDays > 7;
+  if (rawTitle) {
+    return isArchivedWeek
+      ? rawTitle.replace(/\bEarnings This Week\b/i, 'Weekly Earnings Recap')
+      : rawTitle;
+  }
+  return isArchivedWeek
+    ? `Weekly Earnings Recap — ${formatDateLong(dateStr)}`
+    : `Earnings This Week — ${formatDateLong(dateStr)}`;
+}
+
 function safeJson<T>(raw: string | null | undefined, fallback: T): T {
   if (!raw) return fallback;
   try { return JSON.parse(raw) as T; } catch { return fallback; }
@@ -73,7 +95,7 @@ export async function generateMetadata({ params }: { params: Promise<{ date: str
   const isWeekly = isWeeklyDate(date);
 
   if (isWeekly) {
-    const title = overview.title || `Earnings This Week — ${date}`;
+    const title = formatWeeklyTitle(date, overview.title);
     const description = overview.summary || `Weekly earnings report for ${formatDateLong(date)}.`;
     return {
       title,
@@ -93,7 +115,7 @@ export async function generateMetadata({ params }: { params: Promise<{ date: str
   const top3 = gainers.slice(0, 3).map(g => `${g.ticker} ${g.percentChange > 0 ? '+' : ''}${(g.percentChange ?? 0).toFixed(1)}%`).join(', ');
 
   const title = `Premarket Report ${formatDateLong(date)}`;
-  const description = `${overview.sentiment ?? 'Mixed'} market: ${overview.gainers ?? 0} gainers, ${overview.losers ?? 0} losers. Top movers: ${top3}. Total market cap change: ${(overview.totalMcapChange ?? 0) >= 0 ? '+' : ''}$${(overview.totalMcapChange ?? 0).toFixed(0)}B.`;
+  const description = `${overview.sentiment ?? 'Mixed'} market: ${overview.gainers ?? 0} gainers, ${overview.losers ?? 0} losers. Top movers: ${top3}. Total market cap change: ${formatMcapChangeB(overview.totalMcapChange)}.`;
 
   return {
     title,
@@ -246,7 +268,7 @@ export default async function BlogDatePage({ params }: { params: Promise<{ date:
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'NewsArticle',
-    headline: isWeekly ? (overview.title || `Earnings This Week — ${formatDateLong(date)}`) : `Premarket Report ${formatDateLong(date)}`,
+    headline: isWeekly ? formatWeeklyTitle(date, overview.title) : `Premarket Report ${formatDateLong(date)}`,
     description: isWeekly ? (overview.summary || '') : `${overview.sentiment} premarket session. ${overview.gainers} gainers, ${overview.losers} losers out of ${overview.totalStocks} tracked stocks.`,
     datePublished: new Date(isWeekly ? extractDateFromWeekly(date) : date).toISOString(),
     publisher: { '@type': 'Organization', name: 'PreMarketPrice', url: 'https://premarketprice.com' },
@@ -272,7 +294,7 @@ export default async function BlogDatePage({ params }: { params: Promise<{ date:
         <div className="mb-8">
           <div className="flex items-center gap-3 flex-wrap mb-2">
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
-              {isWeekly ? (overview.title || `Earnings This Week — ${formatDateLong(date)}`) : `Premarket Report — ${formatDateLong(date)}`}
+              {isWeekly ? formatWeeklyTitle(date, overview.title) : `Premarket Report — ${formatDateLong(date)}`}
             </h1>
             {isWeekly ? (
               <span className="text-sm font-semibold px-3 py-1 rounded-full border text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800">
@@ -358,7 +380,7 @@ export default async function BlogDatePage({ params }: { params: Promise<{ date:
           <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800 text-sm">
             <span className="text-gray-500 dark:text-gray-400">Total Market Cap Change: </span>
             <span className={`font-semibold ${(overview.totalMcapChange ?? 0) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}`}>
-              {(overview.totalMcapChange ?? 0) >= 0 ? '+' : ''}${(overview.totalMcapChange ?? 0).toFixed(0)}B
+              {formatMcapChangeB(overview.totalMcapChange)}
             </span>
           </div>
         </section>

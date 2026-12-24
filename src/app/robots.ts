@@ -6,9 +6,9 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        // JS/CSS chunks and the image optimizer must stay crawlable so
-        // Googlebot can fully render pages; only ISR data endpoints stay out.
-        allow: ['/', '/_next/static/', '/_next/image'],
+        // JS/CSS chunks, image optimizer, RSS feed and logo endpoints stay
+        // crawlable so search engines and feed readers work cleanly.
+        allow: ['/', '/_next/static/', '/_next/image', '/api/rss', '/api/logo/'],
         disallow: [
           '/api/',
           '/admin/',
@@ -30,12 +30,11 @@ export default function robots(): MetadataRoute.Robots {
           'Applebot-Extended',
           'cohere-ai',
         ],
-        allow: '/',
+        allow: ['/', '/api/rss', '/api/logo/'],
         disallow: ['/api/', '/admin/'],
       },
     ],
     sitemap: `${baseUrl}/sitemap.xml`,
-    host: baseUrl,
   };
 }
 

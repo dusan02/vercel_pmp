@@ -114,8 +114,14 @@ export function buildInsiderSentiment(raw: RawInsiderSentimentItem[] | null | un
   const netShares12m = months.reduce((s, m) => s + m.change, 0);
 
   const ref = avg3mMspr ?? latestMspr;
-  const signal: InsiderSentimentData['signal'] =
-    ref >= 15 ? 'bullish' : ref <= -15 ? 'bearish' : 'neutral';
+  // Never emit a contradictory "bullish" signal when both the latest month and
+  // trailing 12-month net share flow are negative (net insider selling).
+  let signal: InsiderSentimentData['signal'] = 'neutral';
+  if (ref >= 15 && latestMspr >= 0 && netShares12m >= 0) {
+    signal = 'bullish';
+  } else if (ref <= -15 || (latestMspr <= -15 && netShares12m < 0)) {
+    signal = 'bearish';
+  }
 
   return { months, latestMspr, avg3mMspr, netShares12m, signal };
 }

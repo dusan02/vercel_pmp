@@ -510,6 +510,14 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
     [metricSeries, peWindow],
   );
 
+  // Format P/E X-axis ticks with day-of-month when visible range is <= 7 months
+  // so 3M / 6M / YTD never repeat "Oct 26", "Oct 26", "Nov 26", "Nov 26".
+  const peUseDayTicks = useMemo(() => {
+    if (peVisible.length < 2) return false;
+    const spanMs = peVisible[peVisible.length - 1]!.t - peVisible[0]!.t;
+    return spanMs <= 210 * 24 * 60 * 60 * 1000;
+  }, [peVisible]);
+
   const hiLo52 = useMemo(() => {
     if (!allCandles?.length) return null;
     const last52 = [...allCandles].sort((a, b) => a.t - b.t).slice(-52);
@@ -852,10 +860,10 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
             <XAxis
               dataKey="date"
               scale="band"
-              tickFormatter={formatXTick}
+              tickFormatter={peUseDayTicks ? formatDailyXTick : formatXTick}
               minTickGap={40}
               tick={{ fontSize: CHART_FONT.axis, fill: 'currentColor' }}
-              className="text-gray-500 dark:text-gray-500"
+              className="text-gray-500 dark:text-gray-400"
               tickLine={false}
               axisLine={{ stroke: 'rgba(148,163,184,0.25)' }}
             />
@@ -865,7 +873,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
               orientation="right"
               tickFormatter={(v: number) => fmtMetric(v, activeMetric.unit, 0)}
               tick={{ fontSize: CHART_FONT.axis, fill: 'currentColor' }}
-              className="text-gray-500 dark:text-gray-500"
+              className="text-gray-500 dark:text-gray-400"
               tickLine={false}
               axisLine={false}
               width={narrow ? 40 : 52}
@@ -919,12 +927,13 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
               travellerWidth={8}
               startIndex={pePeriodStart}
               endIndex={Math.max(0, metricSeries.length - 1)}
+              ariaLabel={`Select ${activeMetric.label} date range`}
               onChange={(b: { startIndex?: number; endIndex?: number } | null) => {
                 if (b?.startIndex != null && b?.endIndex != null) {
                   setPeBrush({ startIndex: b.startIndex, endIndex: b.endIndex });
                 }
               }}
-              tickFormatter={(v: unknown) => (typeof v === 'string' && v.includes('-') ? formatXTick(v) : '')}
+              tickFormatter={(v: unknown) => (typeof v === 'string' && v.includes('-') ? (peUseDayTicks ? formatDailyXTick(v) : formatXTick(v)) : '')}
             >
               <AreaChart>
                 <Area type="monotone" dataKey={activeMetric.field} stroke={PE_LINE} strokeWidth={1} fill={PE_LINE} fillOpacity={0.15} isAnimationActive={false} dot={false} activeDot={false} />
@@ -995,7 +1004,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
             tickFormatter={useDaily && (activePeriod === '3M' || activePeriod === '6M' || activePeriod === 'YTD') ? formatDailyXTick : formatXTick}
             minTickGap={40}
             tick={{ fontSize: CHART_FONT.axis, fill: 'currentColor' }}
-            className="text-gray-500 dark:text-gray-500"
+            className="text-gray-500 dark:text-gray-400"
             tickLine={false}
             axisLine={{ stroke: 'rgba(148,163,184,0.25)' }}
           />
@@ -1007,7 +1016,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
               ? (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(0)}%`
               : formatPriceTick}
             tick={{ fontSize: CHART_FONT.axis, fill: 'currentColor' }}
-            className="text-gray-500 dark:text-gray-500"
+            className="text-gray-500 dark:text-gray-400"
             tickLine={false}
             axisLine={false}
             width={narrow ? 54 : 64}
@@ -1224,15 +1233,22 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
             </span>
           </span>
           <span
+            title="Gap vs composite Fair Value model (50% trailing multiple + 50% FCF DCF). Distinct from the Verdict card's historical P/E percentile."
             className={`px-2 py-0.5 rounded font-semibold tabular-nums ${
-              Math.abs(fairPremium.undervalPct) < 1
+              Math.abs(fairPremium.undervalPct) < 5
                 ? 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
                 : fairPremium.undervalPct > 0
                   ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                  : 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
+                  : Math.abs(fairPremium.undervalPct) <= 15
+                    ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                    : 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
             }`}
           >
-            {formatFairStatus(fairPremium.undervalPct)}
+            {Math.abs(fairPremium.undervalPct) < 5
+              ? 'Near FV model'
+              : fairPremium.undervalPct > 0
+                ? `${fairPremium.undervalPct.toFixed(0)}% below FV model`
+                : `${Math.abs(fairPremium.undervalPct).toFixed(0)}% above FV model`}
           </span>
           {fairPremium.bear != null && fairPremium.bull != null && (
             <span className="text-gray-500 dark:text-gray-400 tabular-nums">

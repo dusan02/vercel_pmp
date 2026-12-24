@@ -88,15 +88,37 @@ function computeStandouts(movers: MoverRecord[]): Standout[] {
     .sort((a, b) => Math.abs(b.analysis!.excessMovePct!) - Math.abs(a.analysis!.excessMovePct!));
 
   const out: Standout[] = [];
-  const add = (emoji: string, label: string, stat: (m: MoverRecord) => string, sorted: MoverRecord[]) => {
-    const m = pick(sorted);
+  const add = (
+    emoji: string,
+    label: string,
+    stat: (m: MoverRecord) => string,
+    sorted: MoverRecord[],
+    preferTrueTop = false,
+  ) => {
+    const m = preferTrueTop ? sorted[0] : pick(sorted);
     if (!m) return;
     used.add(m.symbol);
     out.push({ emoji, label, stat: stat(m), mover: m });
   };
 
-  add('🔥', 'Largest move', m => formatPercent(Math.abs(m.lastChangePct ?? 0)), byAbsMove);
-  add('💰', 'Largest MCap Δ', m => formatMarketCapDiff(m.marketCapDiff ?? undefined), byMcapDiff);
+  // Avoid repeating the % change (already printed in the card header) and never hide
+  // the true #1 MCap Δ mover behind a deduplication skip.
+  add(
+    '🔥',
+    'Largest move',
+    m => {
+      const parts = [formatPrice(m.lastPrice)];
+      if (m.marketCapDiff != null && Math.abs(m.marketCapDiff) >= 0.05) {
+        parts.push(formatMarketCapDiff(m.marketCapDiff));
+      } else if (m.lastVolume && m.lastVolume > 0) {
+        parts.push(`${formatCompactNumber(m.lastVolume)} vol`);
+      }
+      return parts.join(' · ');
+    },
+    byAbsMove,
+    true,
+  );
+  add('💰', 'Largest MCap Δ', m => formatMarketCapDiff(m.marketCapDiff ?? undefined), byMcapDiff, true);
   add('📊', 'Most unusual', m => `${Math.abs(m.latestMoversZScore!).toFixed(1)}σ`, bySigma);
   add('📈', 'Highest RVOL', m => `${(m.latestMoversRVOL ?? 0).toFixed(1)}× vol`, byRvol);
   add('⚡', 'Biggest vs sector', m => `${(m.analysis!.excessMovePct!) >= 0 ? '+' : ''}${m.analysis!.excessMovePct!.toFixed(1)}% excess`, byExcess);

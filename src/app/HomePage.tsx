@@ -299,10 +299,14 @@ export default function HomePage({ initialData = [], initialMoversData, initialB
         <div className="homepage-container" data-debug="desktop-layout">
           <div className="pwa-status-bar"></div>
 
-          {!isOnline && (
-            <div className="offline-indicator">
-              <span>📡</span>
-              <span>You're offline - using cached data</span>
+          {isMounted && !isOnline && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="offline-indicator fixed top-2 left-1/2 -translate-x-1/2 z-[2100] flex items-center gap-2 rounded-full bg-amber-600 px-4 py-1.5 text-xs font-semibold text-white shadow-lg"
+            >
+              <span aria-hidden="true">📡</span>
+              <span>You&apos;re offline — showing cached data</span>
             </div>
           )}
 

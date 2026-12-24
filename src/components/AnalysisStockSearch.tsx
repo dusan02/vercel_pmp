@@ -72,6 +72,8 @@ export function AnalysisStockSearch({
     <div ref={boxRef} className={`relative ${className}`}>
       <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={16} />
       <input
+        id="stock-search-input"
+        name="stockSearch"
         type="text"
         value={query}
         onChange={e => setQuery(e.target.value)}
@@ -81,9 +83,9 @@ export function AnalysisStockSearch({
         autoComplete="off"
         spellCheck={false}
         aria-label="Search stock ticker or company"
-        className={`w-full h-10 pl-9 pr-8 border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium ${
+        className={`w-full h-10 pl-9 pr-9 border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium ${
           dark
-            ? 'bg-gray-800/80 border-gray-700 text-white placeholder:text-gray-500'
+            ? 'bg-gray-800/80 border-gray-700 text-white placeholder:text-gray-400'
             : 'bg-gray-50 dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white'
         }`}
       />
@@ -91,7 +93,7 @@ export function AnalysisStockSearch({
         <button
           type="button"
           onClick={() => { setQuery(''); setOpen(false); }}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[24px] min-h-[24px] flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
           aria-label="Clear search"
         >
           <X size={15} />

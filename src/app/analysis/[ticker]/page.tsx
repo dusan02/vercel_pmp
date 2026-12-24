@@ -272,14 +272,15 @@ export default async function AnalysisPage({ params }: PageProps) {
         }
       : null;
   const pillarVals = analysisData?.pillars ?? fallbackPillars;
+  // Unified 5-pillar composite mean — matches AnalysisCache.overallScore, Screener,
+  // Compare, Competitors, and /api/stocks so every surface displays the identical PMP Score.
   const overallPillarScore = pillarVals
     ? Math.round(
         (pillarVals.valuation.score +
           pillarVals.growth.score +
           pillarVals.profitability.score +
           pillarVals.health.score +
-          pillarVals.quality.score +
-          pillarVals.moat.score) / 6
+          pillarVals.quality.score) / 5
       )
     : (data?.analysisCache?.overallScore ?? null);
   const pillarHealth = pillarVals?.health.score ?? null;

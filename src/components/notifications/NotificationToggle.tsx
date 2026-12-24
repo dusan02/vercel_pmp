@@ -143,29 +143,30 @@ export function NotificationToggle({
 
     return (
         <div className="flex flex-col gap-2 p-4 bg-blue-50 dark:bg-blue-900/10 rounded-xl border border-blue-100 dark:border-blue-800/50">
-            <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                    <ShieldCheck className="w-5 h-5 text-blue-600" />
-                    <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                    <ShieldCheck className="w-5 h-5 text-blue-600 shrink-0" />
+                    <div className="min-w-0">
                         <div className="text-sm font-bold text-blue-900 dark:text-blue-100">{title}</div>
-                        <div className="text-[10px] text-blue-600/80">{subtitle}</div>
+                        <div className="text-[11px] text-blue-700/80 dark:text-blue-300/80">{subtitle}</div>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                     {!isSubscribed && !symbol && !showEmailInput && (
                         <button
                             type="button"
                             onClick={() => setShowEmailInput(true)}
-                            className="text-[11px] font-medium text-blue-600/80 dark:text-blue-400 hover:underline px-1.5 py-1"
+                            className="text-[11px] font-medium text-blue-700 dark:text-blue-400 hover:underline px-1.5 py-1 whitespace-nowrap shrink-0"
                         >
                             + Email
                         </button>
                     )}
                     <button
+                        type="button"
                         onClick={() => isSubscribed ? unsubscribe() : subscribe()}
                         disabled={loading}
-                        className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${isSubscribed
+                        className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 ${isSubscribed
                             ? 'bg-white text-blue-600 shadow-sm border border-blue-100'
                             : 'bg-blue-600 text-white hover:bg-blue-700 shadow-md'
                             }`}
@@ -192,7 +193,10 @@ export function NotificationToggle({
                     <div className="relative">
                         <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400" />
                         <input
+                            id={`notify-email-${symbol || 'digest'}`}
+                            name="email"
                             type="email"
+                            aria-label="Email address for alerts (optional)"
                             placeholder="Email (optional)"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}

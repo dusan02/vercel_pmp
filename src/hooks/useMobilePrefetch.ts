@@ -1,30 +1,11 @@
 'use client';
 
-import { useEffect } from 'react';
-
 /**
- * Prefetch API endpoints for inactive mobile screens.
- * Fires after 3s delay to avoid blocking initial load.
+ * Mobile navigation pushes directly to standalone routes (/screener, /earnings,
+ * /analysis, etc.) rather than mounting hidden tabs inside HomePage, so firing
+ * background /api/stocks and /api/earnings/today requests on mobile homepage
+ * wastes bandwidth and server capacity. Kept as a no-op hook for API stability.
  */
-export function useMobilePrefetch(activeView: string) {
-  useEffect(() => {
-    const prefetchAPIs = () => {
-      if (activeView !== 'screener') {
-        fetch('/api/stocks?getAll=true&limit=50', {
-          cache: 'default',
-          priority: 'low' as RequestPriority
-        }).catch(() => {});
-      }
-
-      if (activeView !== 'earnings') {
-        fetch('/api/earnings/today', {
-          cache: 'default',
-          priority: 'low' as RequestPriority
-        }).catch(() => {});
-      }
-    };
-
-    const timer = setTimeout(prefetchAPIs, 3000);
-    return () => clearTimeout(timer);
-  }, [activeView]);
+export function useMobilePrefetch(_activeView: string) {
+  // Intentionally no-op: mobile tabs navigate to SSR standalone routes.
 }

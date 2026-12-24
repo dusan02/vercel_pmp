@@ -20,17 +20,19 @@ const EMPTY: MobileTileLabel = {
 const CHAR_W_RATIO = 0.62;
 // Digits/percent glyphs are narrower than uppercase letters.
 const VALUE_CHAR_W_RATIO = 0.56;
-// Readability floors (px). Below these the text is not comfortably readable on mobile.
-const MIN_SYMBOL_PX = 9;
+// Readability floors (px). Below these the text is not readable on mobile.
+// Never truncate a stock symbol into a prefix (e.g. INTC → INT, TMUS → TMU) —
+// truncated prefixes look like completely different real tickers.
+const MIN_SYMBOL_PX = 8;
 const MIN_VALUE_PX = 8;
 
 /**
  * 3-tier mobile tile labels (no expensive DOM text measurement):
  *
  *  - Tier 0 (tiny, minDim < 13px):  no text — the tile renders a dot indicator.
- *  - Tier 1 (small):                ticker only. Font shrinks to fit; as a last
- *                                   resort the ticker is truncated so SOMETHING
- *                                   is always shown when there's any room.
+ *  - Tier 1 (small):                full ticker only. Font shrinks down to MIN_SYMBOL_PX;
+ *                                   if the full symbol still cannot fit, render the dot
+ *                                   indicator instead of slicing into a misleading prefix.
  *  - Tier 2 (medium+, minDim >= 32):ticker + value on two lines (only when both
  *                                   lines fit comfortably).
  */
@@ -57,21 +59,19 @@ export function getMobileTileLabel(
   // Ideal font scales with tile size, capped by the box height (single line).
   const idealSymbolPx = Math.round(clamp(minDim * 0.34, MIN_SYMBOL_PX, 22));
   let symbolFontPx = Math.min(idealSymbolPx, Math.floor(maxH));
-  let displaySymbol = symbolText;
+  const displaySymbol = symbolText;
 
   const widthFor = (chars: number, px: number, ratio = CHAR_W_RATIO) => chars * px * ratio;
 
   if (widthFor(displaySymbol.length, symbolFontPx) > maxW) {
-    // Full ticker doesn't fit at the ideal font — try shrinking the font to fit width.
+    // Full ticker doesn't fit at the ideal font — shrink the font to fit width.
     const fontByWidth = Math.floor(maxW / (displaySymbol.length * CHAR_W_RATIO));
     if (fontByWidth >= MIN_SYMBOL_PX) {
       symbolFontPx = fontByWidth;
     } else {
-      // Last resort: keep the minimum readable font and truncate the ticker.
-      symbolFontPx = MIN_SYMBOL_PX;
-      const maxChars = Math.floor(maxW / (symbolFontPx * CHAR_W_RATIO));
-      if (maxChars < 1) return EMPTY; // genuinely no room even for one char
-      displaySymbol = symbolText.slice(0, maxChars);
+      // Never slice a symbol into another ticker (INTC -> INT, TMUS -> TMU).
+      // Render dot indicator instead; tile still exposes full symbol via aria-label & tap.
+      return EMPTY;
     }
   }
 

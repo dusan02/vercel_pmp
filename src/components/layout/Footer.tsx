@@ -71,6 +71,8 @@ const FOOTER_LINK_COLUMNS: Array<{ heading: string; links: FooterLinkItem[] }> =
       { href: '/blog', label: 'Blog' },
       { href: '/about', label: 'About Us' },
       { href: '/contact', label: 'Contact' },
+      { href: '/privacy', label: 'Privacy Policy' },
+      { href: '/terms', label: 'Terms of Service' },
       { href: '/disclaimer', label: 'Disclaimer' },
       { href: '/api/rss', label: 'RSS Feed', external: true },
       { href: '/embed', label: 'Widgets for your site' },
@@ -81,7 +83,13 @@ const FOOTER_LINK_COLUMNS: Array<{ heading: string; links: FooterLinkItem[] }> =
 
 export function Footer() {
   const pathname = usePathname();
-  const desc = resolveDescription(pathname);
+  // Embedded iframe widgets must render zero site chrome
+  if (pathname?.startsWith('/embed/')) return null;
+
+  const isZh = pathname === '/zh' || pathname?.startsWith('/zh/');
+  const desc = isZh
+    ? '实时追踪美股盘前价格、盘前异动股、市场热力图、财报日历与基本面分析。'
+    : resolveDescription(pathname);
   const currentYear = new Date().getFullYear();
 
   return (
@@ -190,20 +198,28 @@ export function Footer() {
         {/* Bottom Section */}
         <div className="pt-8 border-t border-gray-200 dark:border-gray-800 flex flex-col md:flex-row justify-between items-center gap-3 bg-transparent">
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            &copy; {currentYear} PreMarketPrice. All rights reserved.
+            &copy; {currentYear} PreMarketPrice. {isZh ? '保留所有权利。' : 'All rights reserved.'}
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-gray-400 dark:text-gray-500">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
             <Link
-              href="/zh"
+              href={isZh ? '/' : '/zh'}
               prefetch={false}
-              hrefLang="zh-CN"
-              className="text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              hrefLang={isZh ? 'en' : 'zh-CN'}
+              className="text-gray-600 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
             >
-              中文版
+              {isZh ? 'English' : '中文版'}
+            </Link>
+            <span aria-hidden="true" className="text-gray-300 dark:text-gray-700">·</span>
+            <Link prefetch={false} href="/privacy" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+              {isZh ? '隐私政策' : 'Privacy'}
+            </Link>
+            <span aria-hidden="true" className="text-gray-300 dark:text-gray-700">·</span>
+            <Link prefetch={false} href="/terms" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+              {isZh ? '服务条款' : 'Terms'}
             </Link>
             <span aria-hidden="true" className="text-gray-300 dark:text-gray-700">·</span>
             <span>
-              Data provided for informational purposes only.
+              {isZh ? '数据仅供参考，不构成投资建议。' : 'Data provided for informational purposes only.'}
             </span>
           </div>
         </div>

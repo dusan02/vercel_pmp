@@ -43,6 +43,16 @@ async function main() {
     const cached = data.cached ? 'cached' : 'fresh';
     console.log(`✅ Heatmap keep-warm: ${count} companies (${cached}) in ${duration}ms`);
 
+    // Pre-warm movers analysis Redis cache so visitor /api/stocks/movers hits never hit a cold Finnhub miss
+    try {
+      await fetch(`${BASE_URL}/api/stocks/movers?limit=50`, {
+        headers: { 'Accept': 'application/json' },
+        signal: AbortSignal.timeout(25000),
+      });
+    } catch {
+      // Best-effort warmup
+    }
+
     // Touch core ISR pages sequentially so stale disk snapshots trigger
     // background revalidation before a human visitor hits them.
     for (const p of ISR_WARM_PATHS) {

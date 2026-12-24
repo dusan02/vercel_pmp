@@ -75,16 +75,20 @@ export function KeyInsightsSection({
           : marketSession === 'closed'
             ? 'at the last close'
             : 'today';
+    const cleanReason = moversReason ? moversReason.trim().replace(/\.+$/, '') : null;
     insights.push(
-      moversReason
-        ? `${ticker} is ${dir} ${pct} ${sess} — ${moversReason}.`
+      cleanReason
+        ? `${ticker} is ${dir} ${pct} ${sess} — ${cleanReason}.`
         : `${ticker} is ${dir} ${pct} ${sess}.`,
     );
   }
 
   // AI verdict (already unique per ticker when present)
   if (cache?.verdictText) {
-    insights.push(`Composite verdict for ${companyName}: ${cache.verdictText}.`);
+    const cleanVerdict = cache.verdictText.trim().replace(/\.+$/, '');
+    if (cleanVerdict) {
+      insights.push(`Composite verdict for ${companyName}: ${cleanVerdict}.`);
+    }
   }
 
   // Piotroski F-Score

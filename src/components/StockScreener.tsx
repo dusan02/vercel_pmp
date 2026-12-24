@@ -272,8 +272,10 @@ export default function StockScreener({ initialData }: { initialData?: ScreenerR
             {/* 2×3 Control Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2.5">
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">Preset Screen</label>
+                <label htmlFor="screener-preset" className="text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Preset Screen</label>
                 <select
+                  id="screener-preset"
+                  name="preset"
                   value={activePresetIdx >= 0 ? String(activePresetIdx) : ''}
                   onChange={(e) => {
                     if (e.target.value === '') { resetFilters(); return; }
@@ -292,20 +294,24 @@ export default function StockScreener({ initialData }: { initialData?: ScreenerR
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">Search</label>
+                <label htmlFor="screener-search" className="text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Search</label>
                 <div className="relative">
                   <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>
                   <input
+                    id="screener-search"
+                    name="search"
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Ticker or company…"
-                    className="w-full h-8 pl-8 pr-6 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md text-xs text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 outline-none transition-all"
+                    placeholder="Ticker / name…"
+                    className="w-full h-8 pl-8 pr-7 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md text-xs text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 outline-none transition-all"
                   />
                   {searchQuery && (
                     <button
+                      type="button"
                       onClick={() => setSearchQuery('')}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-400 hover:text-gray-600"
+                      aria-label="Clear search"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[24px] min-h-[24px] flex items-center justify-center rounded text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
                       title="Clear search"
                     >
                       ×
@@ -315,8 +321,10 @@ export default function StockScreener({ initialData }: { initialData?: ScreenerR
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">Sort By</label>
+                <label htmlFor="screener-sort" className="text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Sort By</label>
                 <select
+                  id="screener-sort"
+                  name="sort"
                   value={`${sortField}:${sortOrder}`}
                   onChange={(e) => {
                     const parts = e.target.value.split(':');
@@ -333,8 +341,10 @@ export default function StockScreener({ initialData }: { initialData?: ScreenerR
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">Sector</label>
+                <label htmlFor="screener-sector" className="text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Sector</label>
                 <select
+                  id="screener-sector"
+                  name="sector"
                   value={selectedSector}
                   onChange={(e) => setSelectedSector(e.target.value)}
                   className="h-8 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md px-2 text-xs text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 outline-none transition-all cursor-pointer"
@@ -347,8 +357,10 @@ export default function StockScreener({ initialData }: { initialData?: ScreenerR
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">Industry</label>
+                <label htmlFor="screener-industry" className="text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Industry</label>
                 <select
+                  id="screener-industry"
+                  name="industry"
                   value={selectedIndustry}
                   onChange={(e) => setSelectedIndustry(e.target.value)}
                   className="h-8 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md px-2 text-xs text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 outline-none transition-all cursor-pointer"

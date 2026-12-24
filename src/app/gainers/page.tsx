@@ -31,11 +31,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 type Row = {
   symbol: string;
-  name?: string;
-  sector?: string;
-  price?: number;
-  changePct?: number;
-  marketCapDiff?: number;
+  name?: string | undefined;
+  sector?: string | undefined;
+  price?: number | undefined;
+  changePct?: number | undefined;
+  marketCapDiff?: number | undefined;
   volume?: number | null;
   rvol?: number | null;
 };
@@ -45,39 +45,75 @@ async function getRows(limit: number): Promise<Row[]> {
   const mapped =
     detected === 'closed' ? 'after' : (detected as 'pre' | 'live' | 'after');
   const session = mapToRedisSession(mapped) ?? 'after';
-  // Ranked keys are per trading session — on weekends/holidays today's
-  // key doesn't exist; fall back to the most recent session's rankings.
   const date = getSessionDateStr();
 
-  const symbols = await getRankedSymbols(date, session, 'chg', 'desc', 0, limit);
-  const last = await getManyLastWithDate(date, session, symbols);
+  // Read Redis rankings when populated across the full universe, AND query canonical DB
+  // gainers so session-boundary partial batches (e.g. only W* tickers written to Redis
+  // right before market freeze) can never starve or contradict the leaderboard.
+  const [redisSymbols, dbTickers] = await Promise.all([
+    getRankedSymbols(date, session, 'chg', 'desc', 0, limit).catch(() => []),
+    prisma.ticker.findMany({
+      where: {
+        lastPrice: { gt: 0.01 },
+        lastChangePct: { gt: 0.01 },
+        lastMarketCap: { gt: 0 },
+        name: { not: '' },
+      },
+      orderBy: { lastChangePct: 'desc' },
+      take: limit,
+      select: {
+        symbol: true,
+        name: true,
+        sector: true,
+        lastPrice: true,
+        lastChangePct: true,
+        lastMarketCapDiff: true,
+        lastVolume: true,
+        latestMoversRVOL: true,
+      },
+    }).catch(() => []),
+  ]);
 
-  // Absolute volume isn't in the Redis `last` payload (v = rvol) — pull
-  // Ticker.lastVolume for the ranked symbols; degrade to null on DB failure.
-  const volumeBySymbol = new Map<string, number>();
-  try {
-    const tickers = await prisma.ticker.findMany({
-      where: { symbol: { in: symbols } },
-      select: { symbol: true, lastVolume: true },
+  const bySymbol = new Map<string, Row>();
+  for (const t of dbTickers) {
+    if (!t.name || t.lastChangePct == null || t.lastChangePct <= 0.01) continue;
+    bySymbol.set(t.symbol, {
+      symbol: t.symbol,
+      name: t.name,
+      sector: t.sector ?? undefined,
+      price: t.lastPrice ?? undefined,
+      changePct: t.lastChangePct,
+      marketCapDiff: t.lastMarketCapDiff ?? undefined,
+      volume: t.lastVolume && t.lastVolume > 0 ? t.lastVolume : null,
+      rvol: t.latestMoversRVOL != null && t.latestMoversRVOL > 0 ? t.latestMoversRVOL : null,
     });
-    for (const t of tickers) {
-      if (t.lastVolume && t.lastVolume > 0) volumeBySymbol.set(t.symbol, t.lastVolume);
-    }
-  } catch {}
+  }
 
-  return symbols.map((symbol) => {
-    const d = last.get(symbol) ?? {};
-    return {
-      symbol,
-      name: d.name,
-      sector: d.sector,
-      price: d.p,
-      changePct: d.change_pct,
-      marketCapDiff: d.cap_diff,
-      volume: volumeBySymbol.get(symbol) ?? null,
-      rvol: typeof d.v === 'number' && d.v > 0 ? d.v : null,
-    };
-  }).filter(r => (r.changePct ?? 0) > 0.01);
+  // Only overlay Redis entries when Redis holds a broad snapshot (>= 50 symbols),
+  // avoiding partial-batch session-rollover artifacts.
+  if (redisSymbols.length >= 50) {
+    const last = await getManyLastWithDate(date, session, redisSymbols).catch(() => new Map());
+    for (const symbol of redisSymbols) {
+      const d = last.get(symbol);
+      if (!d || typeof d.change_pct !== 'number' || d.change_pct <= 0.01 || !(d.p > 0.01)) continue;
+      const existing = bySymbol.get(symbol);
+      bySymbol.set(symbol, {
+        symbol,
+        name: d.name || existing?.name,
+        sector: d.sector || existing?.sector,
+        price: d.p,
+        changePct: d.change_pct,
+        marketCapDiff: typeof d.cap_diff === 'number' ? d.cap_diff : existing?.marketCapDiff,
+        volume: existing?.volume ?? null,
+        rvol: typeof d.v === 'number' && d.v > 0 ? d.v : existing?.rvol ?? null,
+      });
+    }
+  }
+
+  return Array.from(bySymbol.values())
+    .filter((r) => (r.changePct ?? 0) > 0.01 && (r.price ?? 0) > 0.01)
+    .sort((a, b) => (b.changePct ?? 0) - (a.changePct ?? 0))
+    .slice(0, limit);
 }
 
 export default async function GainersPage() {

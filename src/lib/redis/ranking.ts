@@ -156,19 +156,26 @@ export async function updateRankIndexes(
     multi.expire(rvolKeyAsc, ttl);
     multi.expire(rvolKeyDesc, ttl);
 
-    // Increment version for ETag (one per sort field)
-    multi.incr(`meta:${chgKeyAsc}:v`);
-    multi.incr(`meta:${chgKeyDesc}:v`);
-    multi.incr(`meta:${priceKeyAsc}:v`);
-    multi.incr(`meta:${priceKeyDesc}:v`);
-    multi.incr(`meta:${capKeyAsc}:v`);
-    multi.incr(`meta:${capKeyDesc}:v`);
-    multi.incr(`meta:${capdiffKeyAsc}:v`);
-    multi.incr(`meta:${capdiffKeyDesc}:v`);
-    multi.incr(`meta:${zscoreKeyAsc}:v`);
-    multi.incr(`meta:${zscoreKeyDesc}:v`);
-    multi.incr(`meta:${rvolKeyAsc}:v`);
-    multi.incr(`meta:${rvolKeyDesc}:v`);
+    // Increment version for ETag (one per sort field) with 3-day TTL so keys never leak forever
+    const metaTtl = Math.max(ttl, 86400 * 3);
+    const metaKeys = [
+      `meta:${chgKeyAsc}:v`,
+      `meta:${chgKeyDesc}:v`,
+      `meta:${priceKeyAsc}:v`,
+      `meta:${priceKeyDesc}:v`,
+      `meta:${capKeyAsc}:v`,
+      `meta:${capKeyDesc}:v`,
+      `meta:${capdiffKeyAsc}:v`,
+      `meta:${capdiffKeyDesc}:v`,
+      `meta:${zscoreKeyAsc}:v`,
+      `meta:${zscoreKeyDesc}:v`,
+      `meta:${rvolKeyAsc}:v`,
+      `meta:${rvolKeyDesc}:v`,
+    ];
+    for (const mk of metaKeys) {
+      multi.incr(mk);
+      multi.expire(mk, metaTtl);
+    }
 
     // Update stats cache if needed (min/max tracking)
     if (updateStats) {
@@ -244,15 +251,24 @@ export async function incUpdateRanks(
       }
     }
 
-    // Increment versions for ETag (once per batch, not per symbol)
-    multi.incr(`meta:rank:cap:${date}:${session}:asc:v`);
-    multi.incr(`meta:rank:cap:${date}:${session}:desc:v`);
-    multi.incr(`meta:rank:capdiff:${date}:${session}:asc:v`);
-    multi.incr(`meta:rank:capdiff:${date}:${session}:desc:v`);
-    multi.incr(`meta:rank:chg:${date}:${session}:asc:v`);
-    multi.incr(`meta:rank:chg:${date}:${session}:desc:v`);
-    multi.incr(`meta:rank:price:${date}:${session}:asc:v`);
-    multi.incr(`meta:rank:price:${date}:${session}:desc:v`);
+    // Ensure TTLs on all touched rank ZSETs & ETag version counters (prevents unbounded Redis growth)
+    const metaTtl = Math.max(ttl, 86400 * 3);
+    const rankKeys = [
+      `rank:cap:${date}:${session}:asc`,
+      `rank:cap:${date}:${session}:desc`,
+      `rank:capdiff:${date}:${session}:asc`,
+      `rank:capdiff:${date}:${session}:desc`,
+      `rank:chg:${date}:${session}:asc`,
+      `rank:chg:${date}:${session}:desc`,
+      `rank:price:${date}:${session}:asc`,
+      `rank:price:${date}:${session}:desc`,
+    ];
+    for (const rk of rankKeys) {
+      multi.expire(rk, ttl);
+      const mk = `meta:${rk}:v`;
+      multi.incr(mk);
+      multi.expire(mk, metaTtl);
+    }
 
     await multi.exec();
     return true;

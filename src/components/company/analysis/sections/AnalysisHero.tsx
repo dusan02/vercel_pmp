@@ -46,7 +46,7 @@ interface AnalysisHeroProps {
   earningsDays?: number | null;
   verdict?: string | null;
 
-  /** Unified 6-Pillar Overall Score (0–100) — matches Peers table & Radar */
+  /** Unified 5-Pillar Overall Score (0–100) — matches Peers table, Screener & Compare */
   overallScore?: number | null;
   /** Early Winners composite snapshot — compact rank badge in the stats strip */
   ewScore?: {
@@ -271,9 +271,9 @@ export function AnalysisHero({
             {overallScore != null && (
               <span
                 className="text-gray-600 dark:text-gray-400"
-                title="PMP Overall Score (0–100) — composite of all 6 pillars (Valuation, Growth, Profitability, Health, Quality, Moat). Matches the Peers table."
+                title="PMP Overall Score (0–100) — equal-weight composite of the 5 core pillars (Valuation, Growth, Profitability, Health, Quality). Matches Screener, Compare & Peers."
               >
-                <span className="text-[10px] uppercase tracking-wider text-gray-500">PMP Score </span>
+                <span className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-gray-400">PMP Score </span>
                 <strong className="font-semibold text-gray-900 dark:text-white tabular-nums">
                   {Math.round(overallScore)}/100
                 </strong>

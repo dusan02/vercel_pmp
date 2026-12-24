@@ -61,27 +61,15 @@ export function preconnect(domain: string, options: { crossorigin?: boolean } = 
   document.head.appendChild(link);
 }
 
-// Preload critical company logos
-export function preloadCriticalLogos(tickers: string[]) {
-  const criticalTickers = tickers.slice(0, 10); // Preload first 10 logos
-  
-  criticalTickers.forEach(ticker => {
-    const logoUrl = `https://logo.clearbit.com/${ticker.toLowerCase()}.com?size=32&format=webp&quality=85`;
-    preloadImage(logoUrl);
-  });
+// Preload critical company logos (no-op: logos are served on-demand via /api/logo/[symbol]
+// so eager external Clearbit preloads would trigger unused-preload console warnings).
+export function preloadCriticalLogos(_tickers: string[]) {
+  // Intentionally no-op
 }
 
-// Preload external CDN resources
+// Preload external CDN resources (self-hosted fonts & local logos need no external preconnects)
 export function preloadCDNResources() {
-  // Preconnect to external CDNs
-  preconnect('logo.clearbit.com');
-  preconnect('ui-avatars.com');
-  preconnect('cdn.jsdelivr.net');
-  preconnect('unpkg.com');
-  
-  // DNS prefetch for additional domains
-  prefetchDNS('fonts.googleapis.com');
-  prefetchDNS('fonts.gstatic.com');
+  // Intentionally no-op
 }
 
 // Lazy load non-critical resources
@@ -102,17 +90,6 @@ export function lazyLoadResource(href: string, options: PreloadOptions = {}) {
 // Initialize all preloading optimizations
 export function initializePreloading() {
   if (typeof window === 'undefined') return;
-
-  // Preload CDN resources
-  preloadCDNResources();
-  
-  // Preload critical fonts
-  preloadFont('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-  
-  // Preload critical images
-  preloadImage('/favicon.png');
-  preloadImage('/og-image.png');
-  
-  // Lazy load non-critical resources
-  lazyLoadResource('/manifest.json', { as: 'fetch' });
+  // Fonts are self-hosted via next/font/local and images load on demand.
+  // Avoid emitting unused <link rel="preload"> hints that browsers warn about.
 } 

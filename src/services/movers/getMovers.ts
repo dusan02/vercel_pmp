@@ -46,8 +46,13 @@ export interface MoversResult {
 
 const MOVERS_FRESH_MS = 15_000;
 const MOVERS_STALE_MS = 120_000;
+const ANALYSIS_FRESH_S = 300;        // 5 min fresh Redis TTL (was 90s — caused frequent cold misses)
+const ANALYSIS_STALE_S = 1800;       // 30 min SWR stale fallback TTL
+const ANALYSIS_COLD_TIMEOUT_MS = 3500; // Bound cold-miss HTTP wait so /api/stocks/movers never 504s
 const memMoversCache = new Map<string, { result: MoversResult; fetchedAt: number }>();
 const inflightMovers = new Map<string, Promise<MoversResult>>();
+const memAnalysisCache = new Map<string, { data: Record<string, MoverAnalysis>; fetchedAt: number }>();
+const inflightAnalysis = new Map<string, Promise<Map<string, MoverAnalysis>>>();
 
 function refreshMoversSingleFlight(key: string, limit: number, minZScore: number): Promise<MoversResult> {
     const existing = inflightMovers.get(key);
@@ -346,20 +351,18 @@ async function computeMoversData(limit: number, minZScore: number): Promise<Move
     });
 
     // ── Step 6: Movers 2.0 analysis — sigma level, market/sector context,
-    // deterministic catalyst detection, pillar strip. List-level Redis cache
-    // (~90s) bounds the per-ticker Finnhub fetches; analysis failure never
-    // blocks the movers payload (degrades to analysis:null).
+    // deterministic catalyst detection, pillar strip. Uses SWR + single-flight
+    // dedup + bounded cold-miss timeout so Finnhub latency never causes 504s.
     let analysisBySymbol = new Map<string, MoverAnalysis>();
     let marketChangePct: number | null = null;
     try {
         const dateET = getSessionDateStr(etNow);
         const cacheKey = `movers:analysis:${dateET}:${session}`;
-        let cached: Record<string, MoverAnalysis> | null = null;
-        try { cached = await getCachedData(cacheKey); } catch { }
-        if (cached && typeof cached === 'object') {
-            analysisBySymbol = new Map(Object.entries(cached));
-            marketChangePct = Object.values(cached)[0]?.marketChangePct ?? null;
-        } else {
+        const staleKey = `movers:analysis:stale:${dateET}:${session}`;
+
+        const triggerAnalysisRefresh = (): Promise<Map<string, MoverAnalysis>> => {
+            const existing = inflightAnalysis.get(cacheKey);
+            if (existing) return existing;
             const inputs = finalMovers.map(m => ({
                 symbol: m.symbol,
                 name: m.name,
@@ -368,11 +371,65 @@ async function computeMoversData(limit: number, minZScore: number): Promise<Move
                 zScore: m.latestMoversZScore,
                 rvol: m.latestMoversRVOL,
             }));
-            analysisBySymbol = await analyzeMovers(inputs);
-            marketChangePct = Object.values(Object.fromEntries(analysisBySymbol))[0]?.marketChangePct ?? null;
-            try {
-                await setCachedData(cacheKey, Object.fromEntries(analysisBySymbol), 90);
-            } catch { }
+            const p = analyzeMovers(inputs)
+                .then(async (freshMap) => {
+                    const obj = Object.fromEntries(freshMap);
+                    memAnalysisCache.set(cacheKey, { data: obj, fetchedAt: Date.now() });
+                    try {
+                        await Promise.all([
+                            setCachedData(cacheKey, obj, ANALYSIS_FRESH_S),
+                            setCachedData(staleKey, obj, ANALYSIS_STALE_S),
+                        ]);
+                    } catch { }
+                    return freshMap;
+                })
+                .finally(() => {
+                    inflightAnalysis.delete(cacheKey);
+                });
+            inflightAnalysis.set(cacheKey, p);
+            return p;
+        };
+
+        let cached: Record<string, MoverAnalysis> | null = null;
+        const memHit = memAnalysisCache.get(cacheKey);
+        if (memHit && Date.now() - memHit.fetchedAt < ANALYSIS_FRESH_S * 1000) {
+            cached = memHit.data;
+        } else {
+            try { cached = await getCachedData(cacheKey); } catch { }
+        }
+
+        if (cached && typeof cached === 'object' && Object.keys(cached).length > 0) {
+            analysisBySymbol = new Map(Object.entries(cached));
+            marketChangePct = Object.values(cached)[0]?.marketChangePct ?? null;
+        } else {
+            // Check stale cache first (memory or Redis) — serve instantly & refresh in background
+            let stale: Record<string, MoverAnalysis> | null =
+                memHit && Date.now() - memHit.fetchedAt < ANALYSIS_STALE_S * 1000 ? memHit.data : null;
+            if (!stale) {
+                try { stale = await getCachedData(staleKey); } catch { }
+            }
+
+            if (stale && typeof stale === 'object' && Object.keys(stale).length > 0) {
+                analysisBySymbol = new Map(Object.entries(stale));
+                marketChangePct = Object.values(stale)[0]?.marketChangePct ?? null;
+                void triggerAnalysisRefresh().catch(() => {});
+            } else {
+                // Total cold miss — race against strict timeout so HTTP response never 504s
+                const refreshPromise = triggerAnalysisRefresh();
+                const raced = process.env.NODE_ENV === 'test'
+                    ? await refreshPromise
+                    : await Promise.race<Map<string, MoverAnalysis> | null>([
+                        refreshPromise,
+                        new Promise<null>((resolve) => setTimeout(() => resolve(null), ANALYSIS_COLD_TIMEOUT_MS)),
+                    ]);
+                if (raced) {
+                    analysisBySymbol = raced;
+                    marketChangePct = Object.values(Object.fromEntries(analysisBySymbol))[0]?.marketChangePct ?? null;
+                } else {
+                    // Let background promise keep populating Redis/memory for next request
+                    void refreshPromise.catch(() => {});
+                }
+            }
         }
     } catch (e) {
         console.warn('[Movers] analysis enrichment failed, continuing without:', e);

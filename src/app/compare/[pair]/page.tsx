@@ -78,13 +78,15 @@ function fmtMult(v: number | null | undefined): string {
 
 function fmtPct(v: number | null | undefined, isRatio = true): string {
   if (v == null || !Number.isFinite(v)) return 'N/A';
-  const pct = isRatio ? v * 100 : v;
-  return `${pct >= 0 ? '' : ''}${pct.toFixed(1)}%`;
+  const rawPct = isRatio ? v * 100 : v;
+  const pct = Math.abs(rawPct) < 0.05 ? 0 : rawPct;
+  return `${pct.toFixed(1)}%`;
 }
 
 function fmtSignedPct(v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v)) return 'N/A';
-  return `${v >= 0 ? '+' : ''}${v.toFixed(1)}%`;
+  const norm = Math.abs(v) < 0.05 ? 0 : v;
+  return `${norm >= 0 ? '+' : ''}${norm.toFixed(1)}%`;
 }
 
 function fmtNum(v: number | null | undefined, digits = 2): string {
@@ -241,8 +243,9 @@ export default async function CompareStocksPage({ params }: PageProps) {
       ? null
       : (mB?.finnhub?.roe != null ? mB.finnhub.roe / 100 : null);
 
-  const roicA = mA?.roic ?? (mA?.finnhub?.roic != null ? mA.finnhub.roic / 100 : null);
-  const roicB = mB?.roic ?? (mB?.finnhub?.roic != null ? mB.finnhub.roic / 100 : null);
+  // Both AnalysisCache.roic and FinnhubMetrics.roic are stored as percentages (e.g. 23.1 = 23.1%)
+  const roicA = mA?.roic ?? mA?.finnhub?.roic ?? null;
+  const roicB = mB?.roic ?? mB?.finnhub?.roic ?? null;
 
   const sections: Array<{ title: string; subtitle: string; rows: CompareRow[] }> = [
     {
@@ -281,8 +284,9 @@ export default async function CompareStocksPage({ params }: PageProps) {
         },
         {
           label: 'Free Cash Flow Yield',
-          valA: fmtPct(mA?.metrics?.fcfYield, false),
-          valB: fmtPct(mB?.metrics?.fcfYield, false),
+          // fcfYield is stored as a decimal ratio (e.g. 0.025 = 2.5%)
+          valA: fmtPct(mA?.metrics?.fcfYield, true),
+          valB: fmtPct(mB?.metrics?.fcfYield, true),
           winner: pickMetricWinner(mA?.metrics?.fcfYield, mB?.metrics?.fcfYield),
         },
       ],
@@ -299,14 +303,16 @@ export default async function CompareStocksPage({ params }: PageProps) {
         },
         {
           label: 'Revenue CAGR',
-          valA: fmtPct(mA?.revenueCagr),
-          valB: fmtPct(mB?.revenueCagr),
+          // AnalysisCache.revenueCagr is stored as a percentage (e.g. 11.8 = 11.8%)
+          valA: fmtPct(mA?.revenueCagr, false),
+          valB: fmtPct(mB?.revenueCagr, false),
           winner: pickMetricWinner(mA?.revenueCagr, mB?.revenueCagr),
         },
         {
           label: 'Net Income CAGR',
-          valA: fmtPct(mA?.netIncomeCagr),
-          valB: fmtPct(mB?.netIncomeCagr),
+          // AnalysisCache.netIncomeCagr is stored as a percentage (e.g. 14.8 = 14.8%)
+          valA: fmtPct(mA?.netIncomeCagr, false),
+          valB: fmtPct(mB?.netIncomeCagr, false),
           winner: pickMetricWinner(mA?.netIncomeCagr, mB?.netIncomeCagr),
         },
         {
@@ -335,8 +341,9 @@ export default async function CompareStocksPage({ params }: PageProps) {
         },
         {
           label: 'ROIC',
-          valA: fmtPct(roicA),
-          valB: fmtPct(roicB),
+          // roicA/roicB are percentages (e.g. 23.1 = 23.1%)
+          valA: fmtPct(roicA, false),
+          valB: fmtPct(roicB, false),
           winner: pickMetricWinner(roicA, roicB),
         },
         {
@@ -582,16 +589,19 @@ export default async function CompareStocksPage({ params }: PageProps) {
                       <div className="text-lg font-bold tabular-nums text-gray-900 dark:text-white">
                         {side.price != null ? `$${side.price.toFixed(2)}` : 'N/A'}
                       </div>
-                      {side.changePct != null && (
-                        <div
-                          className={`text-xs font-semibold tabular-nums ${
-                            side.changePct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
-                          }`}
-                        >
-                          {side.changePct >= 0 ? '+' : ''}
-                          {side.changePct.toFixed(2)}%
-                        </div>
-                      )}
+                      {side.changePct != null && (() => {
+                        const chg = Math.abs(side.changePct) < 0.005 ? 0 : side.changePct;
+                        return (
+                          <div
+                            className={`text-xs font-semibold tabular-nums ${
+                              chg >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                            }`}
+                          >
+                            {chg >= 0 ? '+' : ''}
+                            {chg.toFixed(2)}%
+                          </div>
+                        );
+                      })()}
                       <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
                         MCap {formatMarketCapCompact(side.marketCapB)}
                       </div>

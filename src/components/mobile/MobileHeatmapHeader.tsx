@@ -2,10 +2,12 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { Search } from 'lucide-react';
 import type { HeatmapMetric } from '@/lib/heatmap/types';
 import { HEATMAP_METRICS, HEATMAP_METRIC_GROUPS } from '@/lib/heatmap/metricValue';
 import { BrandLogo } from '../BrandLogo';
 import { LoginButton } from '../LoginButton';
+import { ThemeToggle } from '../ThemeToggle';
 
 interface MobileHeatmapHeaderProps {
   metric: HeatmapMetric;
@@ -101,8 +103,25 @@ export const MobileHeatmapHeader: React.FC<MobileHeatmapHeaderProps> = ({
       </div>
     )}
 
+    {/* Quick Stock Search */}
+    <Link
+      href="/analysis"
+      prefetch={false}
+      aria-label="Search stocks"
+      title="Search stocks"
+      className="inline-flex items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/85 hover:bg-white/10 transition-colors flex-shrink-0"
+      style={{ width: 28, height: 28, minWidth: 28, minHeight: 28 }}
+    >
+      <Search size={14} />
+    </Link>
+
+    {/* Theme Toggle */}
+    <div className="flex-shrink-0">
+      <ThemeToggle />
+    </div>
+
     {/* Login */}
-    <div className="flex-shrink-0 ml-1">
+    <div className="flex-shrink-0">
       <LoginButton />
     </div>
   </div>

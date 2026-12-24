@@ -39,14 +39,21 @@ const SECTOR_DESCRIPTIONS: Record<string, string> = {
 async function getSectorCounts(): Promise<SectorRow[]> {
   const groups = await prisma.ticker.groupBy({
     by: ['sector'],
-    where: { lastPrice: { gt: 0 } },
+    where: {
+      lastPrice: { gt: 0.01 },
+      lastMarketCap: { gt: 0 },
+      name: { not: '' },
+      sector: { notIn: ['Unknown', ''] },
+    },
     _count: { _all: true },
   });
 
-  const rows: SectorRow[] = groups.map((g) => ({
-    sector: (g.sector ?? 'Other').trim() || 'Other',
-    count: g._count._all,
-  }));
+  const rows: SectorRow[] = groups
+    .map((g) => ({
+      sector: (g.sector ?? 'Other').trim() || 'Other',
+      count: g._count._all,
+    }))
+    .filter((r) => r.sector.toLowerCase() !== 'unknown');
 
   // Merge duplicates caused by null -> "Other" mapping
   const merged = new Map<string, number>();

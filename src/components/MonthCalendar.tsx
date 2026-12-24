@@ -171,9 +171,9 @@ export default function MonthCalendar({ onDateSelect, selectedDate, initialDateC
   return (
     <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-neutral-200 dark:border-slate-800 p-3 sm:p-4">
       {/* Header */}
-      <div className="flex items-center justify-between mb-3 gap-2">
+      <div className="flex flex-wrap items-center justify-between mb-3 gap-2">
         <div className="min-w-0">
-          <h2 className="text-lg font-bold text-neutral-900 dark:text-white truncate">
+          <h2 className="text-base sm:text-lg font-bold text-neutral-900 dark:text-white whitespace-nowrap">
             {monthLabel}
           </h2>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">

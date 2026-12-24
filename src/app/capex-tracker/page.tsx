@@ -4,6 +4,7 @@ import { generatePageMetadata } from '@/lib/seo/metadata';
 import { toJsonLd } from '@/lib/seo/jsonLd';
 import { prisma } from '@/lib/prisma';
 import { StandaloneHeader } from '@/components/StandaloneHeader';
+import { dedupeShareClasses } from '@/lib/companyNames';
 
 // Render per-request — a static prerender can bake empty rows if the DB
 // query returns nothing during build (SQLite contention/dummy build DB).
@@ -84,7 +85,22 @@ async function getCapexRows(): Promise<CapexRow[]> {
             fiscalYear: latest.fiscalYear,
         });
     }
-    return out.sort((a, b) => b.capex - a.capex).slice(0, 50);
+    // Deduplicate dual-class shares (GOOG/GOOGL, BRK.A/BRK.B, FOX/FOXA, NWS/NWSA, etc.)
+    // so the same company's capex is never listed or summed twice.
+    const sorted = out.sort((a, b) => b.capex - a.capex);
+    const classDeduped = dedupeShareClasses(sorted, sorted.length);
+    const seenFilingSig = new Set<string>();
+    const unique: CapexRow[] = [];
+    for (const row of classDeduped) {
+        // Guard against any dual-class pair not in the static share-class map
+        // (same fiscal year + identical capex & revenue down to the dollar)
+        const sig = `${row.fiscalYear ?? ''}:${Math.round(row.capex)}:${Math.round(row.revenue ?? 0)}`;
+        if (seenFilingSig.has(sig)) continue;
+        seenFilingSig.add(sig);
+        unique.push(row);
+        if (unique.length >= 50) break;
+    }
+    return unique;
 }
 
 function fmtB(v: number | null): string {

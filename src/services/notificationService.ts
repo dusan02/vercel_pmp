@@ -14,16 +14,31 @@ if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
     );
 }
 
-// Configure Mailer
-const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: parseInt(process.env.SMTP_PORT || '587'),
-    secure: process.env.SMTP_PORT === '465',
-    auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
-    },
-});
+// Configure Mailer — only when SMTP_HOST is explicitly provided so we never
+// attempt to connect to localhost:587 (ECONNREFUSED log spam) when SMTP is disabled.
+const SMTP_HOST = process.env.SMTP_HOST?.trim() || '';
+const transporter = SMTP_HOST
+    ? nodemailer.createTransport({
+        host: SMTP_HOST,
+        port: parseInt(process.env.SMTP_PORT || '587', 10),
+        secure: process.env.SMTP_PORT === '465',
+        auth: process.env.SMTP_USER
+            ? {
+                user: process.env.SMTP_USER,
+                pass: process.env.SMTP_PASS,
+            }
+            : undefined,
+    })
+    : null;
+let smtpDisabledLogged = false;
+function isSmtpReady(): boolean {
+    if (transporter) return true;
+    if (!smtpDisabledLogged) {
+        smtpDisabledLogged = true;
+        console.warn('[E-mail] SMTP_HOST not configured — skipping email delivery.');
+    }
+    return false;
+}
 
 export class NotificationService {
     /**
@@ -69,7 +84,7 @@ export class NotificationService {
                 }
 
                 // Send E-mail
-                if (sub.email) {
+                if (sub.email && isSmtpReady() && transporter) {
                     try {
                         const unsubscribeUrl = `${process.env.NEXTAUTH_URL}/api/notifications/unsubscribe?email=${encodeURIComponent(sub.email)}`;
 
@@ -204,7 +219,7 @@ export class NotificationService {
                     }
                 }
 
-                if (sub.email) {
+                if (sub.email && isSmtpReady() && transporter) {
                     try {
                         const rows = top
                             .map(

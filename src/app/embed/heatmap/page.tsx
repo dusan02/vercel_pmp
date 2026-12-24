@@ -5,7 +5,7 @@ import { EmbedHeatmap } from './EmbedHeatmap';
 // Embeddable widget — served inside iframes on third-party sites, so it must
 // never compete with the canonical /heatmap page in search results.
 export const metadata: Metadata = {
-  title: 'Premarket Heatmap Widget — PreMarketPrice',
+  title: 'Premarket Heatmap Widget',
   robots: { index: false, follow: false },
 };
 

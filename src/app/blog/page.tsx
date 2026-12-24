@@ -42,6 +42,29 @@ function formatDateShort(dateStr: string): string {
   });
 }
 
+function formatMcapChangeB(value: number | undefined): string {
+  const v = value ?? 0;
+  const rounded = Math.round(v);
+  if (rounded === 0) return '$0B';
+  const sign = rounded > 0 ? '+' : '-';
+  return `${sign}$${Math.abs(rounded).toLocaleString('en-US')}B`;
+}
+
+function formatWeeklyTitle(dateStr: string, rawTitle?: string): string {
+  const clean = dateStr.replace(/^weekly-/, '');
+  const d = parseUtcNoon(dateStr);
+  const ageDays = Number.isNaN(d.getTime()) ? 0 : (Date.now() - d.getTime()) / 86_400_000;
+  const isArchivedWeek = ageDays > 7;
+  if (rawTitle) {
+    return isArchivedWeek
+      ? rawTitle.replace(/\bEarnings This Week\b/i, 'Weekly Earnings Recap')
+      : rawTitle;
+  }
+  return isArchivedWeek
+    ? `Weekly Earnings Recap — ${formatDate(clean)}`
+    : `Earnings This Week — ${formatDate(clean)}`;
+}
+
 interface Overview {
   totalStocks?: number;
   gainers?: number;
@@ -114,7 +137,7 @@ export default async function BlogIndexPage() {
                           <span className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/40 px-2 py-0.5 rounded-full">Weekly Earnings</span>
                         </div>
                         <h2 className="text-lg font-semibold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                          {overview.title || `Earnings This Week — ${formatDate(snap.date.replace('weekly-', ''))}`}
+                          {formatWeeklyTitle(snap.date, overview.title)}
                         </h2>
                         {overview.summary && (
                           <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{overview.summary}</p>
@@ -169,7 +192,7 @@ export default async function BlogIndexPage() {
                     <div>
                       <span className="text-gray-400 dark:text-gray-500">Market cap Δ</span>
                       <span className={`ml-2 font-medium ${mcapColor}`}>
-                        {(overview.totalMcapChange ?? 0) >= 0 ? '+' : ''}${(overview.totalMcapChange ?? 0).toFixed(0)}B
+                        {formatMcapChangeB(overview.totalMcapChange)}
                       </span>
                     </div>
                   </div>

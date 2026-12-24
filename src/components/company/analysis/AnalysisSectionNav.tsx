@@ -120,6 +120,22 @@ export function AnalysisSectionNav({
                 onClick={(e) => {
                   setActiveId(item.id);
                   e.currentTarget.blur();
+                  const target = document.getElementById(item.id);
+                  if (target) {
+                    // If the clicked section is hidden by Focus Mode (e.g. Investor section
+                    // while in Trader mode), switch back to All so navigation actually scrolls!
+                    const isHidden =
+                      target.offsetParent === null ||
+                      window.getComputedStyle(target).display === 'none';
+                    if (isHidden && viewMode !== 'all') {
+                      e.preventDefault();
+                      handleViewMode('all');
+                      requestAnimationFrame(() => {
+                        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        window.history.replaceState(null, '', `#${item.id}`);
+                      });
+                    }
+                  }
                 }}
                 aria-current={active ? 'location' : undefined}
                 className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs transition-colors whitespace-nowrap shrink-0 ${

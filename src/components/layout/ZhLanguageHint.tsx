@@ -17,13 +17,13 @@ export function ZhLanguageHint() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (window.location.pathname.startsWith('/zh')) return;
+    if (window.location.pathname.startsWith('/zh') || window.location.pathname.startsWith('/embed/')) return;
     if (localStorage.getItem(DISMISS_KEY)) return;
     const lang = (navigator.language || '').toLowerCase();
     if (lang.startsWith('zh')) setShow(true);
   }, []);
 
-  if (!show) return null;
+  if (!show || pathname?.startsWith('/embed/')) return null;
 
   const zhHref = pathname?.startsWith('/premarket-movers')
     ? '/zh/premarket-movers'

@@ -52,12 +52,14 @@ export function PageHeader({ navigation, toolbar, subnav, onLogoClick, statusBad
         {/* MOBILE: Simple layout - Brand + Sign In */}
         <div className="lg:hidden flex items-center justify-between w-full">
           {onLogoClick ? (
-            <div
-              className="flex items-center gap-2 sm:gap-3 cursor-pointer"
+            <button
+              type="button"
+              aria-label="PreMarket Price home"
+              className="flex items-center gap-2 sm:gap-3 cursor-pointer bg-transparent border-0 p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-md"
               onClick={onLogoClick}
             >
               {mobileLogoContent}
-            </div>
+            </button>
           ) : (
             <Link
               href="/"
@@ -81,12 +83,14 @@ export function PageHeader({ navigation, toolbar, subnav, onLogoClick, statusBad
             {/* Branding */}
             <div className="flex-none min-w-[200px] flex items-center">
               {onLogoClick ? (
-                <div
-                  className="flex flex-col justify-center cursor-pointer hover:opacity-80 transition-opacity"
+                <button
+                  type="button"
+                  aria-label="PreMarket Price home"
+                  className="flex flex-col justify-center cursor-pointer hover:opacity-80 transition-opacity bg-transparent border-0 p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-md"
                   onClick={onLogoClick}
                 >
                   {desktopLogoContent}
-                </div>
+                </button>
               ) : (
                 <Link
                   href="/"

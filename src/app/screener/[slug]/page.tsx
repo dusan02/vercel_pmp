@@ -100,21 +100,33 @@ export default async function LeaderboardPage({ params }: { params: Promise<{ sl
             )}
           </div>
 
-          {isEw && (
-            <div className="mb-4 rounded-lg border border-amber-200 dark:border-amber-800/50 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 text-xs text-amber-800 dark:text-amber-300 max-w-3xl">
-              <strong>Current-data score — V5-B methodology.</strong> This is a
-              screening snapshot using the validated V5-B configuration. The
-              earnings pillar is <strong>BLOCKED</strong> because verified
-              historical point-in-time consensus data is not available —
-              it is not counted as zero. Historical V5-C performance has not
-              been established.
-              {ewRows[0] && (
-                <span className="block mt-1">
-                  Scores as of {new Date(ewRows[0].asOfDate).toISOString().slice(0, 10)}.
-                </span>
-              )}
-            </div>
-          )}
+          {isEw && (() => {
+            const asOfDate = ewRows[0]?.asOfDate ? new Date(ewRows[0].asOfDate) : null;
+            const asOfStr = asOfDate ? asOfDate.toISOString().slice(0, 10) : null;
+            const ageDays = asOfDate ? Math.floor((Date.now() - asOfDate.getTime()) / 86_400_000) : null;
+            const isStale = ageDays != null && ageDays > 14;
+            return (
+              <div className="mb-4 rounded-lg border border-amber-200 dark:border-amber-800/50 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 text-xs text-amber-800 dark:text-amber-300 max-w-3xl">
+                <strong>Current-data score — V5-B methodology.</strong> Scores are
+                normalized to a <strong>0–100 scale</strong> across the 3 active
+                pillars (Fundamentals, Momentum, Quality; raw max{' '}
+                {ewRows[0]?.maxPossible ? Math.round(ewRows[0].maxPossible) : 65} pts).
+                The earnings pillar is <strong>BLOCKED</strong> pending verified
+                point-in-time consensus data and is excluded from the denominator
+                rather than counted as zero.
+                {asOfStr && (
+                  <span className="block mt-1">
+                    Snapshot date: <strong>{asOfStr}</strong>
+                    {isStale && (
+                      <span className="ml-1.5 font-semibold text-amber-900 dark:text-amber-200">
+                        (historical batch — {ageDays} days old; awaiting next quant export)
+                      </span>
+                    )}
+                  </span>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Leaderboard table — fully server-rendered for crawlers */}
           <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
@@ -181,8 +193,16 @@ export default async function LeaderboardPage({ params }: { params: Promise<{ sl
                       <td className="px-3 py-2 text-right hidden sm:table-cell text-slate-600 dark:text-slate-300 tabular-nums">
                         {formatMarketCapUsd(r.marketCapB)}
                       </td>
-                      <td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-900 dark:text-white">
-                        {r.totalScore.toFixed(1)}
+                      <td
+                        className="px-3 py-2 text-right font-semibold tabular-nums text-slate-900 dark:text-white"
+                        title={`Raw V5-B score: ${r.totalScore.toFixed(1)} / ${r.maxPossible.toFixed(0)} active pillar points`}
+                      >
+                        {r.maxPossible > 0
+                          ? ((r.totalScore / r.maxPossible) * 100).toFixed(1)
+                          : r.totalScore.toFixed(1)}
+                        <span className="block text-[10px] font-normal text-slate-400 dark:text-slate-500">
+                          {r.totalScore.toFixed(1)}/{r.maxPossible.toFixed(0)}
+                        </span>
                       </td>
                       <td className="px-3 py-2 text-right hidden lg:table-cell tabular-nums text-slate-600 dark:text-slate-300">
                         {r.fundamentalsScore != null ? r.fundamentalsScore.toFixed(0) : '—'}

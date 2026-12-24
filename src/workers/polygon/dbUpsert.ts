@@ -207,25 +207,12 @@ export async function upsertToDB(
         && lastTradingDay.getTime() < existingTicker.latestPrevCloseDate.getTime();
       if (previousClose && existingTicker && !skipPrevCloseIsNewer
         && (!existingTicker.latestPrevClose || previousClose !== existingTicker.latestPrevClose)) {
-        await prisma.ticker.upsert({
+        await prisma.ticker.update({
           where: { symbol },
-          update: {
+          data: {
             latestPrevClose: previousClose,
             latestPrevCloseDate: lastTradingDay,
             updatedAt: new Date()
-          },
-          create: {
-            symbol,
-            latestPrevClose: previousClose,
-            latestPrevCloseDate: lastTradingDay,
-            updatedAt: new Date(),
-            lastPrice: 0,
-            lastChangePct: 0,
-            lastMarketCap: 0,
-            lastMarketCapDiff: 0,
-            lastVolume: 0,
-            sector: 'Unknown',
-            industry: 'Unknown'
           }
         });
       }

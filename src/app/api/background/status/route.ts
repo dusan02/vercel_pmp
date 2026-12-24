@@ -1,6 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { validateRequest } from '@/lib/security/security';
 
 export async function GET(request: NextRequest) {
+  const validation = validateRequest(request);
+  if (!validation.isValid) {
+    return NextResponse.json(
+      { success: false, error: 'Unauthorized - Invalid or missing API key' },
+      { status: 401 }
+    );
+  }
+
   try {
     // In Edge Runtime, background service is not available
     // Return a simplified status response

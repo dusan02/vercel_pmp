@@ -34,13 +34,27 @@ export const MobileHeatmapTile = React.memo<MobileHeatmapTileProps>(({
   const opticalOffset = height > 60 && labelH > 20 ? getMobileTileOpticalOffsetPx(label) : 0;
   const r = width > 40 && height > 40 ? 3 : width > 20 && height > 20 ? 2 : 1;
 
+  const accessibleLabel = [
+    company.symbol,
+    company.name ? company.name : null,
+    label.value ? label.value : null,
+  ].filter(Boolean).join(' — ');
+
   return (
     <div
       role="button"
       tabIndex={0}
+      aria-label={accessibleLabel}
       data-heatmap-tile="1"
       data-min-dim={Math.min(width, height)}
       onClick={(e) => { e.stopPropagation(); onClick(company); }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          onClick(company);
+        }
+      }}
       style={{
         position: 'absolute',
         left: `${x}px`,

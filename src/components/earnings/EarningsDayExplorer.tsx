@@ -326,14 +326,22 @@ export default function EarningsDayExplorer({
         <div className="flex items-center gap-2 px-3 py-2.5 mb-3 bg-white dark:bg-slate-900 border border-neutral-200 dark:border-slate-800 rounded-xl">
           <Search size={14} className="text-neutral-400 shrink-0" />
           <input
+            id="earnings-day-search"
+            name="earningsDaySearch"
             type="text"
+            aria-label="Search companies reporting earnings"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={`Search ${allRows.length} companies...`}
             className="flex-1 text-sm bg-transparent text-neutral-900 dark:text-white placeholder-neutral-400 focus:outline-none min-w-0"
           />
           {search && (
-            <button onClick={() => setSearch('')} className="p-0.5 rounded-full text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800" aria-label="Clear search">
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="min-w-[24px] min-h-[24px] flex items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              aria-label="Clear search"
+            >
               <X size={14} />
             </button>
           )}

@@ -61,6 +61,7 @@ export function EmbedHeatmap() {
           onTileClick={openAnalysis}
           initialMetric={metric}
           hideMetricButtons
+          hideMobileHeader
           sectorLabelVariant="compact"
           autoRefresh
           refreshInterval={60000}

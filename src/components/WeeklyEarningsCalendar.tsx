@@ -282,7 +282,10 @@ function EarningsDetailTable({
       <div className="flex items-center gap-2 px-3 py-2.5 border-b border-neutral-200 dark:border-neutral-800">
         <Search size={14} className="text-neutral-400 shrink-0" />
         <input
+          id="weekly-earnings-search"
+          name="earningsSearch"
           type="text"
+          aria-label="Search scheduled earnings"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={`Search ${total} earnings...`}
@@ -290,8 +293,9 @@ function EarningsDetailTable({
         />
         {search && (
           <button
+            type="button"
             onClick={() => setSearch('')}
-            className="p-0.5 rounded-full text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+            className="min-w-[24px] min-h-[24px] flex items-center justify-center rounded-full text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
             aria-label="Clear search"
           >
             <X size={14} />

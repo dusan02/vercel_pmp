@@ -49,27 +49,41 @@ export const corsOptions = {
   exposedHeaders: ['X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset'],
 };
 
-// API Key validation
-const VALID_API_KEYS = new Set([
-  process.env.ADMIN_API_KEY,
-  process.env.PARTNER_API_KEY,
-  process.env.MONITORING_API_KEY,
-].filter(Boolean));
+import { timingSafeEqual } from 'crypto';
+
+// API Key validation — evaluated dynamically per request, fails closed when no keys are configured.
+function getConfiguredApiKeys(): string[] {
+  return [
+    process.env.ADMIN_API_KEY,
+    process.env.PARTNER_API_KEY,
+    process.env.MONITORING_API_KEY,
+    process.env.CRON_SECRET_KEY,
+    process.env.CRON_SECRET,
+  ].filter((k): k is string => typeof k === 'string' && k.trim().length > 0);
+}
+
+function constantTimeEquals(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
 
 export function validateApiKey(apiKey: string | null): boolean {
-  if (!apiKey) return false;
-  return VALID_API_KEYS.has(apiKey);
+  if (!apiKey || !apiKey.trim()) return false;
+  const configuredKeys = getConfiguredApiKeys();
+  if (configuredKeys.length === 0) return false;
+  return configuredKeys.some((valid) => constantTimeEquals(apiKey, valid));
 }
 
 // Security headers middleware
 export const securityHeaders = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
-  'X-XSS-Protection': '1; mode=block',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   'Strict-Transport-Security': process.env.NODE_ENV === 'production'
-    ? 'max-age=31536000; includeSubDomains; preload'
+    ? 'max-age=31536000; includeSubDomains'
     : undefined,
 };
 
@@ -79,13 +93,17 @@ export function validateRequest(request: NextRequest): {
   error?: string;
   apiKey?: string;
 } {
-  const apiKeyRaw = request.headers.get('X-API-Key') || request.headers.get('Authorization')?.replace('Bearer ', '');
-  const apiKey = apiKeyRaw || null;
+  const apiKeyRaw = request.headers.get('X-API-Key') || request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
+  const apiKey = apiKeyRaw?.trim() || null;
 
   // Check if API key is required for this endpoint
   const url = new URL(request.url);
-  const isProtectedEndpoint = url.pathname.startsWith('/api/background/') ||
+  const isProtectedEndpoint =
+    url.pathname.startsWith('/api/background/') ||
     url.pathname.startsWith('/api/admin/') ||
+    url.pathname.startsWith('/api/security/') ||
+    url.pathname.startsWith('/api/cache/') ||
+    url.pathname.startsWith('/api/performance') ||
     url.pathname.includes('/control');
 
   if (isProtectedEndpoint && !validateApiKey(apiKey)) {

@@ -276,6 +276,35 @@ async function buildCandlesPayload(symbol: string): Promise<CandlesPayload> {
     return emptyResponse;
   }
 
+  // Filter isolated single-day Polygon split/bad-print wick spikes (e.g. a single
+  // bad high print 40%+ above the day's open/close AND 35%+ above both neighboring
+  // days' highs, like NVDA's ~$200 mid-2024 glitch tick) before weekly aggregation.
+  const cleanAggs: PolygonAgg[] = aggs.map((a, idx) => {
+    if (!a || a.o <= 0 || a.c <= 0) return a;
+    const bodyHi = Math.max(a.o, a.c);
+    const bodyLo = Math.min(a.o, a.c);
+    const prev = idx > 0 ? aggs[idx - 1] : null;
+    const next = idx < aggs.length - 1 ? aggs[idx + 1] : null;
+    let { h, l } = a;
+
+    if (prev && next && prev.h > 0 && next.h > 0) {
+      const neighborHi = Math.max(prev.h, next.h);
+      if (h > bodyHi * 1.3 && h > neighborHi * 1.35) {
+        h = Math.max(bodyHi, Math.min(h, neighborHi * 1.05));
+      }
+    }
+    if (prev && next && prev.l > 0 && next.l > 0) {
+      const neighborLo = Math.min(prev.l, next.l);
+      if (l < bodyLo * 0.7 && l < neighborLo * 0.65) {
+        l = Math.min(bodyLo, Math.max(l, neighborLo * 0.95));
+      }
+    }
+    if (h !== a.h || l !== a.l) {
+      return { ...a, h, l };
+    }
+    return a;
+  });
+
   // Downsample daily → weekly: proper OHLC aggregation
   // open = first trading day's open, high = week max, low = week min,
   // close = last trading day's close, volume = sum, t = first day's timestamp.
@@ -285,7 +314,7 @@ async function buildCandlesPayload(symbol: string): Promise<CandlesPayload> {
   const MS_MONDAY_OFFSET = 4 * 24 * 60 * 60 * 1000;
   type WeekBucket = { t: number; o: number; h: number; l: number; c: number; v: number };
   const weekMap = new Map<number, WeekBucket>();
-  for (const agg of aggs) {
+  for (const agg of cleanAggs) {
     if (!agg || agg.o <= 0) continue;
     const weekKey = Math.floor((agg.t - MS_MONDAY_OFFSET) / MS_WEEK);
     const existing = weekMap.get(weekKey);
@@ -464,7 +493,7 @@ async function buildCandlesPayload(symbol: string): Promise<CandlesPayload> {
   for (const wc of candles) {
     weeklyByKey.set(Math.floor((wc.t - MS_MONDAY_OFFSET) / MS_WEEK), wc);
   }
-  const dailyCandles: Candle[] = aggs
+  const dailyCandles: Candle[] = cleanAggs
     .filter((a) => a && a.o > 0 && a.h > 0 && a.l > 0 && a.c > 0)
     .slice(-400)
     .map((a) => {

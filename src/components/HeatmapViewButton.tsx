@@ -21,14 +21,8 @@ export function HeatmapViewButton({ className = '', overlay = false }: HeatmapVi
   const [isNavigating, setIsNavigating] = useState(false);
   const [hasPrefetched, setHasPrefetched] = useState(false);
 
-  // Prefetch /heatmap route on desktop mount (heatmap data itself is already
-  // fetched and cached in localStorage by ResponsiveMarketHeatmap right below —
-  // firing a separate /api/heatmap?metric=percent request duplicated ~580KB).
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) return;
-    router.prefetch('/heatmap');
-    setHasPrefetched(true);
-  }, [router]);
+  // Prefetch /heatmap only on hover (not eagerly on mount) so homepage doesn't
+  // fire duplicate /heatmap?_rsc requests before the user intends to navigate.
 
   // Reset isNavigating if user returns to page without completing navigation
   useEffect(() => {

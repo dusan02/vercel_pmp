@@ -31,7 +31,7 @@ export default function AboutPage() {
             
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white mt-8 mb-4">Real-Time Data</h2>
             <p className="text-gray-600 dark:text-gray-300 mb-6">
-              We leverage advanced API integrations to bring you life-like updates on price action, volume, and market capitalization changes. Our platform is designed for speed and reliability, ensuring you never miss a mover.
+              We leverage advanced API integrations to bring you live updates on price action, volume, and market capitalization changes. Our platform is designed for speed and reliability, ensuring you never miss a mover.
             </p>
             
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white mt-8 mb-4">Technical Excellence</h2>

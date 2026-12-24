@@ -3,7 +3,6 @@ import { Metadata } from 'next';
 import HomePage from './HomePage';
 import { getStocksData } from '@/services/stockService';
 import { getProjectTickers } from '@/data/defaultTickers';
-import { getCompanyName } from '@/lib/companyNames';
 import { logger } from '@/lib/utils/logger';
 import { getDateET, createETDate } from '@/lib/utils/dateET';
 import { getSessionDateStr } from '@/lib/utils/timeUtils';
@@ -177,32 +176,22 @@ export default async function Page() {
 
   // All eligible tickers for crawlable internal links (SEO discovery)
   const allTickersForNav = await getEligibleAnalysisTickers();
-  // Only include top 50 by hardcoded priority in sr-only nav.
-  // Full discovery is handled by /stocks hub page (server-rendered, 700 tickers).
-  const topTickersForNav = allTickersForNav.slice(0, 50);
   const eligibleSet = new Set(allTickersForNav);
   const renderedAt = Date.now();
 
   return (
     <>
       <SsrFreshnessGuard renderedAt={renderedAt} maxAgeMs={60_000} refreshIntervalMs={0} />
-      {/* Server-rendered internal links (helps crawl/discovery even if the main UI is client-heavy) */}
-      <nav className="sr-only" aria-label="Primary navigation">
-        <Link href="/premarket-movers">Premarket Movers</Link>
-        <Link href="/gainers">Top Gainers</Link>
-        <Link href="/losers">Top Losers</Link>
-        <Link href="/sectors">Sectors</Link>
-        <Link href="/screener">All Stocks</Link>
-        <Link href="/heatmap">Market Heatmap</Link>
-        <Link href="/earnings">Earnings Calendar</Link>
-        {/* Top 50 tickers for crawl priority. Remaining 650 are discoverable via /stocks hub. */}
-        {topTickersForNav.map((ticker) => (
-          <span key={ticker}>
-            <Link href={`/analysis/${ticker}`}>
-              {getCompanyName(ticker)} ({ticker}) Analysis
-            </Link>
-          </span>
-        ))}
+      {/* Server-rendered core hub links (keeps crawl discovery without a 50-link keyboard trap; full stock discovery lives on /stocks) */}
+      <nav className="sr-only" aria-label="Core sections">
+        <Link prefetch={false} href="/premarket-movers">Premarket Movers</Link>
+        <Link prefetch={false} href="/gainers">Top Gainers</Link>
+        <Link prefetch={false} href="/losers">Top Losers</Link>
+        <Link prefetch={false} href="/sectors">Sectors</Link>
+        <Link prefetch={false} href="/screener">All Stocks</Link>
+        <Link prefetch={false} href="/stocks">Stock Directory</Link>
+        <Link prefetch={false} href="/heatmap">Market Heatmap</Link>
+        <Link prefetch={false} href="/earnings">Earnings Calendar</Link>
       </nav>
       {/* Hero positioning text — single hairline strip; H1 stays first for SEO */}
       <section className="bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">

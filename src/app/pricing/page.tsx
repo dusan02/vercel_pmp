@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function PricingPage() {
   return (
     <main className="min-h-screen">
-      <HomePricing />
+      <HomePricing headingAs="h1" />
     </main>
   );
 }

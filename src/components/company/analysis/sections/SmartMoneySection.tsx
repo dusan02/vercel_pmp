@@ -50,8 +50,11 @@ export function SmartMoneySection({
               >
                 Top Market Insider Buying →
               </Link>
-              <span className="text-[10px] text-gray-400 dark:text-gray-500">
-                SEC Form 4 · {insiderTxs.length} records
+              <span className="text-[10px] text-gray-500 dark:text-gray-400">
+                SEC Form 4 · {insiderTxs.length} recent
+                {insiderActivity && insiderActivity.length > insiderTxs.length
+                  ? ` (${insiderActivity.length} in 90d)`
+                  : ''}
               </span>
             </div>
           </div>

@@ -11,6 +11,7 @@ import { getSessionDateStr } from './timeUtils';
 // Kept for long-running dev/PM2 single-process scenarios only.
 const shareCountCache = new Map<string, { shares: number; timestamp: number }>();
 const CACHE_TTL = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
+const NEGATIVE_CACHE_TTL = 6 * 60 * 60 * 1000; // 6 hours for tickers without Polygon/DB shares (e.g. OTC ADRs like TCEHY)
 
 /**
  * Shared outlier threshold for percent change validation.
@@ -59,10 +60,15 @@ export async function getSharesOutstanding(ticker: string, currentPrice?: number
   const now = Date.now();
   const cached = shareCountCache.get(ticker);
 
-  // Return cached value if still valid (24-hour cache)
-  if (cached && (now - cached.timestamp) < CACHE_TTL) {
-    console.log(`📊 Using cached shares for ${ticker}: ${cached.shares.toLocaleString()}`);
-    return cached.shares;
+  // Return cached value if still valid (24-hour positive cache, 6-hour negative cache)
+  if (cached) {
+    const ttl = cached.shares > 0 ? CACHE_TTL : NEGATIVE_CACHE_TTL;
+    if ((now - cached.timestamp) < ttl) {
+      if (cached.shares > 0) {
+        console.log(`📊 Using cached shares for ${ticker}: ${cached.shares.toLocaleString()}`);
+      }
+      return cached.shares;
+    }
   }
 
   try {
@@ -120,7 +126,9 @@ export async function getSharesOutstanding(ticker: string, currentPrice?: number
     }
 
     if (!shares || shares <= 0) {
-      console.warn(`⚠️ All fallbacks failed for ${ticker} shares, using 0`);
+      // Negative-cache so OTC ADRs without Polygon shares (e.g. TCEHY) don't spam logs every worker cycle
+      shareCountCache.set(ticker, { shares: 0, timestamp: now });
+      console.warn(`⚠️ All fallbacks failed for ${ticker} shares, using 0 (cached 6h)`);
       return 0;
     }
 

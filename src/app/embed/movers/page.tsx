@@ -5,7 +5,7 @@ import { EmbedMovers } from './EmbedMovers';
 // Embeddable widget — served inside iframes on third-party sites, so it must
 // never compete with the canonical /premarket-movers page in search results.
 export const metadata: Metadata = {
-  title: 'Market Movers Widget — PreMarketPrice',
+  title: 'Market Movers Widget',
   robots: { index: false, follow: false },
 };
 

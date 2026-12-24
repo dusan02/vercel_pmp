@@ -189,14 +189,17 @@ export const usePWA = () => {
     }
   }, [isClient]);
 
-  // Update online status
+  // Update online status — only flag offline when browser explicitly fires offline
+  // or navigator.onLine is explicitly boolean false (never on ambiguous/undefined states).
   const updateOnlineStatus = useCallback(() => {
     if (!isClient || typeof navigator === 'undefined') return;
-    
-    setPwaStatus(prev => ({
-      ...prev,
-      isOnline: navigator.onLine
-    }));
+    if (typeof navigator.onLine !== 'boolean') return;
+
+    if (navigator.onLine) {
+      setPwaStatus(prev => (prev.isOnline ? prev : { ...prev, isOnline: true }));
+    } else {
+      setPwaStatus(prev => (!prev.isOnline ? prev : { ...prev, isOnline: false }));
+    }
   }, [isClient]);
 
   // Initialize PWA

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { validateRequest } from '@/lib/security/security';
 
 interface PerformanceMetric {
   name: string;
@@ -76,6 +77,14 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  const validation = validateRequest(request);
+  if (!validation.isValid) {
+    return NextResponse.json(
+      { success: false, error: 'Unauthorized - Invalid or missing API key' },
+      { status: 401 }
+    );
+  }
+
   try {
     const { searchParams } = new URL(request.url);
     const timeRange = searchParams.get('timeRange') || '24h';

@@ -64,7 +64,9 @@ export function EmbedMovers() {
         if (!res.ok) throw new Error(String(res.status));
         const json = await res.json();
         if (!alive) return;
-        let list: EmbedMover[] = json.movers ?? [];
+        let list: EmbedMover[] = (json.movers ?? []).filter(
+          (m: EmbedMover) => typeof m.lastPrice === 'number' && Number.isFinite(m.lastPrice) && m.lastPrice > 0.01
+        );
         if (side === 'gainers') list = list.filter(m => m.lastChangePct > 0);
         if (side === 'losers') list = list.filter(m => m.lastChangePct < 0);
         setMovers(list.slice(0, count));
@@ -125,11 +127,11 @@ export function EmbedMovers() {
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={m.logoUrl || `/logos/${m.symbol.toLowerCase()}-32.webp`}
+                      src={m.logoUrl || `/api/logo/${encodeURIComponent(m.symbol)}?s=32&prefer=icon`}
                       alt=""
                       width={20}
                       height={20}
-                      className="h-5 w-5 shrink-0 rounded"
+                      className="h-5 w-5 shrink-0 rounded object-contain bg-slate-800/60"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-1.5">
