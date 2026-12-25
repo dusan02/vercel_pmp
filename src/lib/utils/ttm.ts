@@ -29,16 +29,23 @@ export interface TTMResult {
  */
 export const isAnnualPeriod = (p: string | null): boolean => p === 'FY' || p === 'H2';
 
+interface TTMContext {
+    canTtm: boolean;
+    ttmActive: boolean;
+    latestQ: FinancialStatement | null;
+    matchingFY: FinancialStatement | null;
+    prevYearSameQ: FinancialStatement | null;
+    fallbackFY: FinancialStatement | null;
+}
+
 /**
- * Compute TTM values from a set of financial statements.
- * @param stmts Financial statements sorted by endDate desc (most recent first)
- * @returns TTMResult with all TTM fields, or null values if TTM can't be computed
+ * Shared TTM triad resolver used by both `computeTTM` and `computeTTMAtDate`
+ * so current and point-in-time historical TTM never diverge in period-selection
+ * or period-alignment rules.
+ *
+ * Expects `sorted` already ordered by `endDate` descending.
  */
-export function computeTTM(stmts: FinancialStatement[]): TTMResult {
-    // Defensively sort descending by endDate so unsorted callers never pick a stale row
-    const sorted = [...stmts].sort(
-        (a, b) => new Date(b.endDate).getTime() - new Date(a.endDate).getTime(),
-    );
+function resolveTTMContext(sorted: FinancialStatement[]): TTMContext {
     const quarterlyStmts = sorted.filter(s => !isAnnualPeriod(s.fiscalPeriod));
     const annualStmts = sorted.filter(s => isAnnualPeriod(s.fiscalPeriod));
 
@@ -56,27 +63,28 @@ export function computeTTM(stmts: FinancialStatement[]): TTMResult {
             (newestAnnual.fiscalYear != null && latestQ.fiscalYear != null && newestAnnual.fiscalYear >= latestQ.fiscalYear)
         )
     );
-    // Use the FY whose fiscalYear = latestQ.fiscalYear - 1 (the correct one for TTM formula).
-    // Falls back to most recent FY if the matching one doesn't exist.
+
+    // The matching FY for the 3-row triad is always `latestQ.fiscalYear - 1`
+    // (the fiscal year ending between prevYearSameQ and latestQ).
     const matchingFY = !latestAnnualIsNewer && latestQ?.fiscalYear != null
         ? annualStmts.find(s => s.fiscalYear === latestQ.fiscalYear! - 1) ?? null
         : null;
-    const latestFY = latestAnnualIsNewer ? newestAnnual : (matchingFY ?? newestAnnual ?? null);
     const prevYearSameQ = !latestAnnualIsNewer && latestQ
-        ? quarterlyStmts.find(s => s.fiscalPeriod === latestQ.fiscalPeriod && s.fiscalYear === latestQ.fiscalYear! - 1)
+        ? quarterlyStmts.find(s => s.fiscalPeriod === latestQ.fiscalPeriod && s.fiscalYear === latestQ.fiscalYear! - 1) ?? null
         : null;
+    const fallbackFY = latestAnnualIsNewer ? newestAnnual : (matchingFY ?? newestAnnual ?? null);
 
     const canTtm = !latestAnnualIsNewer && !!(latestQ && matchingFY && prevYearSameQ);
     const revTtmActive = !!(
         canTtm
         && latestQ?.revenue != null
-        && latestFY?.revenue != null
+        && matchingFY?.revenue != null
         && prevYearSameQ?.revenue != null
     );
     const niTtmActive = !!(
         canTtm
         && latestQ?.netIncome != null
-        && latestFY?.netIncome != null
+        && matchingFY?.netIncome != null
         && prevYearSameQ?.netIncome != null
     );
     // When core TTM (revenue or net income) is active on the newer quarterly period,
@@ -85,32 +93,50 @@ export function computeTTM(stmts: FinancialStatement[]): TTMResult {
     // (e.g. JPM Q3 FY26 revenue vs Dec 2025 FY EBIT).
     const ttmActive = revTtmActive || niTtmActive;
 
-    function ttmVal(field: keyof FinancialStatement, absFields = false): number | null {
-        if (canTtm && latestQ && latestFY && prevYearSameQ) {
-            const qVal = latestQ[field] as number | null;
-            const fyVal = latestFY[field] as number | null;
-            const prevQVal = prevYearSameQ[field] as number | null;
-            if (qVal != null && fyVal != null && prevQVal != null) {
-                // capex/sbc sign conventions differ between providers (Finnhub
-                // positive outflow vs SimFin raw negative) — use magnitudes.
-                if (absFields) return Math.abs(qVal) + Math.abs(fyVal) - Math.abs(prevQVal);
-                return qVal + fyVal - prevQVal;
-            }
+    return { canTtm, ttmActive, latestQ, matchingFY, prevYearSameQ, fallbackFY };
+}
+
+function resolveTTMField(
+    ctx: TTMContext,
+    field: keyof FinancialStatement,
+    absFields = false,
+): number | null {
+    if (ctx.canTtm && ctx.latestQ && ctx.matchingFY && ctx.prevYearSameQ) {
+        const qVal = ctx.latestQ[field] as number | null;
+        const fyVal = ctx.matchingFY[field] as number | null;
+        const prevQVal = ctx.prevYearSameQ[field] as number | null;
+        if (qVal != null && fyVal != null && prevQVal != null) {
+            // capex/sbc sign conventions differ between providers (Finnhub
+            // positive outflow vs SimFin raw negative) — use magnitudes.
+            if (absFields) return Math.abs(qVal) + Math.abs(fyVal) - Math.abs(prevQVal);
+            return qVal + fyVal - prevQVal;
         }
-        if (ttmActive) return null;
-        const fb = (latestFY as any)?.[field] as number | null;
-        return fb != null && absFields ? Math.abs(fb) : fb ?? null;
     }
+    if (ctx.ttmActive) return null;
+    const fb = (ctx.fallbackFY as any)?.[field] as number | null;
+    return fb != null && absFields ? Math.abs(fb) : fb ?? null;
+}
+
+/**
+ * Compute TTM values from a set of financial statements.
+ * @param stmts Financial statements (defensively sorted by endDate desc internally)
+ * @returns TTMResult with all TTM fields, or null values if TTM can't be computed
+ */
+export function computeTTM(stmts: FinancialStatement[]): TTMResult {
+    const sorted = [...stmts].sort(
+        (a, b) => new Date(b.endDate).getTime() - new Date(a.endDate).getTime(),
+    );
+    const ctx = resolveTTMContext(sorted);
 
     return {
-        netIncome: ttmVal('netIncome'),
-        netIncomeCommon: ttmVal('netIncomeCommon'),
-        revenue: ttmVal('revenue'),
-        ebit: ttmVal('ebit'),
-        grossProfit: ttmVal('grossProfit'),
-        operatingCashFlow: ttmVal('operatingCashFlow'),
-        capex: ttmVal('capex', true),
-        sbc: ttmVal('sbc', true),
+        netIncome: resolveTTMField(ctx, 'netIncome'),
+        netIncomeCommon: resolveTTMField(ctx, 'netIncomeCommon'),
+        revenue: resolveTTMField(ctx, 'revenue'),
+        ebit: resolveTTMField(ctx, 'ebit'),
+        grossProfit: resolveTTMField(ctx, 'grossProfit'),
+        operatingCashFlow: resolveTTMField(ctx, 'operatingCashFlow'),
+        capex: resolveTTMField(ctx, 'capex', true),
+        sbc: resolveTTMField(ctx, 'sbc', true),
     };
 }
 
@@ -119,16 +145,9 @@ export function computeTTM(stmts: FinancialStatement[]): TTMResult {
  * Only uses statements with endDate <= the given date.
  *
  * Primary formula: TTM = latestQ + matchingFY - prevYearSameQ
- * This works because Finnhub reports cumulative quarterly values
- * (Q1=3M, Q2=6M, Q3=9M, FY=12M), so Q + FY - prevYearSameQ gives
- * exactly 12 contiguous months — BUT only when FY is the fiscal year
- * that ends between prevYearSameQ and latestQ (i.e. FY.fiscalYear =
- * latestQ.fiscalYear - 1). Using a different FY produces non-contiguous
- * months and garbage results.
- *
- * Fallback: when the matching FY or prevYearSameQ is missing, use the
- * latest available FY value as TTM. This is slightly stale but correct
- * in magnitude.
+ * Fallback: when the matching FY or prevYearSameQ is missing, or when a
+ * completed FY/H2 report is at least as recent as the newest quarter on or
+ * before `date`, use the latest available FY value as TTM.
  */
 export function computeTTMAtDate(stmts: FinancialStatement[], date: Date): {
     netIncome: number | null;
@@ -138,80 +157,19 @@ export function computeTTMAtDate(stmts: FinancialStatement[], date: Date): {
     operatingCashFlow: number | null;
     capex: number | null;
 } {
-    // Sort descending by endDate to ensure latest-first ordering
-    const sorted = [...stmts].sort(
-        (a, b) => new Date(b.endDate).getTime() - new Date(a.endDate).getTime(),
-    );
-    const stmtsBeforeDate = sorted.filter(s => new Date(s.endDate).getTime() <= date.getTime());
-    const quarterlyBeforeDate = stmtsBeforeDate.filter(s => !isAnnualPeriod(s.fiscalPeriod));
-    const annualBeforeDate = stmtsBeforeDate.filter(s => isAnnualPeriod(s.fiscalPeriod));
-    const latestQ = quarterlyBeforeDate[0] ?? null;
-    const newestAnnualBeforeDate = annualBeforeDate[0] ?? null;
-    // If a completed FY/H2 report is at least as recent as the newest quarter
-    // on or before `date`, that annual report IS the freshest 12M period.
-    const latestAnnualIsNewer = !!(
-        newestAnnualBeforeDate &&
-        latestQ &&
-        (
-            new Date(newestAnnualBeforeDate.endDate).getTime() >= new Date(latestQ.endDate).getTime() ||
-            (newestAnnualBeforeDate.fiscalYear != null && latestQ.fiscalYear != null && newestAnnualBeforeDate.fiscalYear >= latestQ.fiscalYear)
-        )
-    );
-
-    // The correct FY for the TTM formula is the one whose fiscalYear =
-    // latestQ.fiscalYear - 1 (the fiscal year that just ended).
-    // Using any other FY produces non-contiguous months.
-    const matchingFY = !latestAnnualIsNewer && latestQ?.fiscalYear != null
-        ? annualBeforeDate.find(s => s.fiscalYear === latestQ.fiscalYear! - 1) ?? null
-        : null;
-
-    const prevYearSameQ = !latestAnnualIsNewer && latestQ
-        ? quarterlyBeforeDate.find(s => s.fiscalPeriod === latestQ.fiscalPeriod && s.fiscalYear === latestQ.fiscalYear! - 1)
-        : null;
-
-    // Fallback: latest available FY value when the primary formula can't run
-    // (missing matching FY or prevYearSameQ, or FY is already the newest row).
-    const fallbackFY = newestAnnualBeforeDate ?? null;
-    const revTtmActive = !!(
-        latestQ
-        && matchingFY
-        && prevYearSameQ
-        && latestQ.revenue != null
-        && matchingFY.revenue != null
-        && prevYearSameQ.revenue != null
-    );
-    const niTtmActive = !!(
-        latestQ
-        && matchingFY
-        && prevYearSameQ
-        && latestQ.netIncome != null
-        && matchingFY.netIncome != null
-        && prevYearSameQ.netIncome != null
-    );
-    const ttmActive = revTtmActive || niTtmActive;
-
-    function field(name: 'netIncome' | 'netIncomeCommon' | 'revenue' | 'ebit' | 'operatingCashFlow' | 'capex', absField = false): number | null {
-        if (latestQ && matchingFY && prevYearSameQ) {
-            const q = latestQ[name];
-            const fy = matchingFY[name];
-            const pq = prevYearSameQ[name];
-            if (q != null && fy != null && pq != null) {
-                if (absField) return Math.abs(q) + Math.abs(fy) - Math.abs(pq);
-                return q + fy - pq;
-            }
-        }
-        if (ttmActive) return null;
-        const fb = fallbackFY?.[name];
-        return fb != null && absField ? Math.abs(fb) : fb ?? null;
-    }
+    const cutoff = date.getTime();
+    const stmtsBeforeDate = [...stmts]
+        .filter(s => new Date(s.endDate).getTime() <= cutoff)
+        .sort((a, b) => new Date(b.endDate).getTime() - new Date(a.endDate).getTime());
+    const ctx = resolveTTMContext(stmtsBeforeDate);
 
     return {
-        netIncome: field('netIncome'),
-        netIncomeCommon: field('netIncomeCommon'),
-        revenue: field('revenue'),
-        ebit: field('ebit'),
-        operatingCashFlow: field('operatingCashFlow'),
-        capex: field('capex', true),
+        netIncome: resolveTTMField(ctx, 'netIncome'),
+        netIncomeCommon: resolveTTMField(ctx, 'netIncomeCommon'),
+        revenue: resolveTTMField(ctx, 'revenue'),
+        ebit: resolveTTMField(ctx, 'ebit'),
+        operatingCashFlow: resolveTTMField(ctx, 'operatingCashFlow'),
+        capex: resolveTTMField(ctx, 'capex', true),
     };
 }
 

@@ -219,7 +219,7 @@ export function buildMetrics(data: AnalysisData) {
     const valuation: MetricCardDef[] = [
         peDistorted
             ? def('P/E (TTM)', `${pe!.toFixed(0)}x`, 'warn', 'Distorted', `TTM earnings are temporarily depressed — this multiple overstates expensiveness. Forward P/E is a better guide${peBasisTip}${histTip(vh?.pe, 'x')}`, true)
-            : def('P/E (TTM)', pe != null ? `${pe.toFixed(1)}x` : 'N/A', pe == null ? 'neutral' : pe < 15 ? 'good' : pe <= 25 ? 'neutral' : pe <= 35 ? 'warn' : 'bad', pe == null ? '-' : pe < 15 ? 'Cheap' : pe <= 25 ? 'Fair' : 'Expensive', `Price / TTM EPS (own statements)${peBasisTip}${histTip(vh?.pe, 'x')}`, true),
+            : def('P/E (TTM)', pe != null ? `${pe.toFixed(1)}x` : 'N/A', pe == null ? 'neutral' : pe < 15 ? 'good' : pe <= 25 ? 'neutral' : pe <= 35 ? 'warn' : 'bad', pe == null ? '-' : pe < 15 ? 'Cheap' : pe <= 25 ? 'Fair' : 'Expensive', `Price / derived TTM EPS (own statements net income / shares — may differ from SEC diluted-EPS P/E when convertibles exist)${peBasisTip}${histTip(vh?.pe, 'x')}`, true),
         def(
             'P/FCF',
             pfcf != null ? `${pfcf.toFixed(1)}x` : 'N/A',
@@ -248,7 +248,7 @@ export function buildMetrics(data: AnalysisData) {
     // Per-share snapshot — absolute amounts rather than ratios
     const niPs = m?.currentEps ?? fh?.netIncomePerShare ?? null;
     const perShare: MetricCardDef[] = [
-        def('EPS (TTM)', niPs != null && Number.isFinite(niPs) ? `$${niPs.toFixed(2)}` : 'N/A', 'neutral', '-', m?.currentEps != null ? 'Own TTM net income / shares — same earnings basis as P/E' : 'TTM net income per share (Finnhub fallback)'),
+        def('EPS (TTM)', niPs != null && Number.isFinite(niPs) ? `$${niPs.toFixed(2)}` : 'N/A', 'neutral', '-', m?.currentEps != null ? 'Derived TTM EPS (own TTM net income / basic shares — may differ from SEC diluted EPS when convertibles exist); same earnings basis as P/E' : 'TTM net income per share (Finnhub fallback)'),
         def('Cash / Share', cps != null ? `$${cps.toFixed(2)}` : 'N/A', 'neutral', '-', 'Cash & short-term investments per share (Finnhub)'),
         def('Book Value / Share', bvps != null ? `$${bvps.toFixed(2)}` : 'N/A', bvps == null ? 'neutral' : bvps < 0 ? 'warn' : 'neutral', bvps == null ? '-' : bvps < 0 ? 'Negative' : '-', "Shareholders' equity per share (Finnhub). Negative = accumulated losses / heavy buybacks"),
     ];

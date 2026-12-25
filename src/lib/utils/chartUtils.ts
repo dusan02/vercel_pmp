@@ -82,39 +82,10 @@ export function filterStatementsByViewMode(
                 // Point-in-time balance-sheet fields remain intact; all flow fields become null.
                 const prevQ = qMap.get(qNum - 1);
                 if (!prevQ) {
-                    result.push({
-                        ...q,
-                        id: q.id,
-                        revenue: null,
-                        netIncome: null,
-                        ...(q.netIncomeCommon !== undefined ? { netIncomeCommon: null } : {}),
-                        ebit: null,
-                        grossProfit: null,
-                        operatingCashFlow: null,
-                        capex: null,
-                        sbc: null,
-                        ...(q.interestExpense !== undefined ? { interestExpense: null } : {}),
-                    });
+                    result.push(nullFlowFields(q));
                     continue;
                 }
-                const deCumulated: FinancialStatement = {
-                    ...q,
-                    id: q.id,
-                    revenue: deCumulate(q.revenue, prevQ.revenue),
-                    netIncome: deCumulate(q.netIncome, prevQ.netIncome),
-                    ...(q.netIncomeCommon !== undefined
-                        ? { netIncomeCommon: deCumulate(q.netIncomeCommon, prevQ.netIncomeCommon) }
-                        : {}),
-                    ebit: deCumulate(q.ebit, prevQ.ebit),
-                    grossProfit: deCumulate(q.grossProfit, prevQ.grossProfit),
-                    operatingCashFlow: deCumulate(q.operatingCashFlow, prevQ.operatingCashFlow),
-                    capex: deCumulateAbs(q.capex, prevQ.capex),
-                    sbc: deCumulateAbs(q.sbc, prevQ.sbc),
-                    ...(q.interestExpense !== undefined
-                        ? { interestExpense: deCumulate(q.interestExpense, prevQ.interestExpense) }
-                        : {}),
-                };
-                result.push(deCumulated);
+                result.push(deCumulateFlows(q, prevQ));
             }
         }
 
@@ -122,31 +93,52 @@ export function filterStatementsByViewMode(
         if (fyStmt && !qMap.has(4)) {
             const q3 = qMap.get(3);
             if (q3) {
-                const q4: FinancialStatement = {
-                    ...fyStmt,
-                    id: fyStmt.id,
+                result.push({
+                    ...deCumulateFlows(fyStmt, q3),
                     fiscalPeriod: 'Q4',
                     period: 'Q4',
-                    revenue: deCumulate(fyStmt.revenue, q3.revenue),
-                    netIncome: deCumulate(fyStmt.netIncome, q3.netIncome),
-                    ...(fyStmt.netIncomeCommon !== undefined
-                        ? { netIncomeCommon: deCumulate(fyStmt.netIncomeCommon, q3.netIncomeCommon) }
-                        : {}),
-                    ebit: deCumulate(fyStmt.ebit, q3.ebit),
-                    grossProfit: deCumulate(fyStmt.grossProfit, q3.grossProfit),
-                    operatingCashFlow: deCumulate(fyStmt.operatingCashFlow, q3.operatingCashFlow),
-                    capex: deCumulateAbs(fyStmt.capex, q3.capex),
-                    sbc: deCumulateAbs(fyStmt.sbc, q3.sbc),
-                    ...(fyStmt.interestExpense !== undefined
-                        ? { interestExpense: deCumulate(fyStmt.interestExpense, q3.interestExpense) }
-                        : {}),
-                };
-                result.push(q4);
+                });
             }
         }
     }
 
     return result;
+}
+
+function nullFlowFields(q: FinancialStatement): FinancialStatement {
+    return {
+        ...q,
+        id: q.id,
+        revenue: null,
+        netIncome: null,
+        ...(q.netIncomeCommon !== undefined ? { netIncomeCommon: null } : {}),
+        ebit: null,
+        grossProfit: null,
+        operatingCashFlow: null,
+        capex: null,
+        sbc: null,
+        ...(q.interestExpense !== undefined ? { interestExpense: null } : {}),
+    };
+}
+
+function deCumulateFlows(cur: FinancialStatement, prev: FinancialStatement): FinancialStatement {
+    return {
+        ...cur,
+        id: cur.id,
+        revenue: deCumulate(cur.revenue, prev.revenue),
+        netIncome: deCumulate(cur.netIncome, prev.netIncome),
+        ...(cur.netIncomeCommon !== undefined
+            ? { netIncomeCommon: deCumulate(cur.netIncomeCommon, prev.netIncomeCommon) }
+            : {}),
+        ebit: deCumulate(cur.ebit, prev.ebit),
+        grossProfit: deCumulate(cur.grossProfit, prev.grossProfit),
+        operatingCashFlow: deCumulate(cur.operatingCashFlow, prev.operatingCashFlow),
+        capex: deCumulateAbs(cur.capex, prev.capex),
+        sbc: deCumulateAbs(cur.sbc, prev.sbc),
+        ...(cur.interestExpense !== undefined
+            ? { interestExpense: deCumulate(cur.interestExpense, prev.interestExpense) }
+            : {}),
+    };
 }
 
 function parseQuarterNum(fiscalPeriod: string | undefined | null): number {
