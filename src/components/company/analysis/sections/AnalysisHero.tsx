@@ -171,7 +171,7 @@ export function AnalysisHero({
     <div
       className={`h-full min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] px-4 py-3 sm:px-4 sm:py-3.5 ${
         hasVerdict
-          ? 'grid grid-cols-1 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-3.5 xl:gap-0'
+          ? 'grid grid-cols-1 xl:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)] gap-3.5 xl:gap-0'
           : 'flex flex-col gap-3'
       }`}
     >
@@ -573,8 +573,8 @@ export function AnalysisHero({
                   Capex Tracker
                 </Link>
                 {comparePeers && comparePeers.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 w-full">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mr-0.5">
+                  <>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 ml-1 mr-0.5">
                       Compare:
                     </span>
                     {comparePeers.map((cp) => (
@@ -587,7 +587,7 @@ export function AnalysisHero({
                         vs {cp.ticker}
                       </Link>
                     ))}
-                  </div>
+                  </>
                 )}
               </div>
               {screenBadges}

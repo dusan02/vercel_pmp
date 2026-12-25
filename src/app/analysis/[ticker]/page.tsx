@@ -435,6 +435,26 @@ export default async function AnalysisPage({ params }: PageProps) {
           )}
 
           {/* ROW 1: Executive Hero + Integrated PMP Verdict Cockpit (left) + 6-Axis Profile Radar (right) */}
+          {(() => {
+            const hasVerdictPanel = Boolean(isEtf || (hasPillars && pillarVals));
+            const screenBadgesEl = matchedScreens.length > 0 ? (
+              <div className="flex flex-nowrap sm:flex-wrap items-center gap-1 overflow-x-auto scrollbar-none max-w-full" data-testid="screen-badges">
+                <span className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mr-0.5 shrink-0">Screens:</span>
+                {matchedScreens.map((s) => (
+                  <Link
+                    key={s.label}
+                    href={s.href}
+                    prefetch={false}
+                    title={s.tip}
+                    className="text-[11px] px-2 py-0.5 rounded-full border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:border-indigo-400 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <span className="inline-flex items-center gap-1">{renderPresetIcon(s.icon)}{s.label}</span>
+                  </Link>
+                ))}
+              </div>
+            ) : undefined;
+
+            return (
           <div className={`mb-2.5 grid grid-cols-1 gap-3.5 ${hasPillars ? 'lg:grid-cols-[minmax(0,1fr)_20.5rem]' : ''} lg:items-stretch`}>
             <AnalysisHero
               ticker={tickerUpper}
@@ -468,10 +488,11 @@ export default async function AnalysisPage({ params }: PageProps) {
               websiteUrl={data?.websiteUrl ?? null}
               comparePeers={comparePeers}
               showStockCv={showStockCv}
-              verdictPanel={(isEtf || (hasPillars && pillarVals)) ? (
+              verdictPanel={hasVerdictPanel ? (
                 <PmpVerdict
                   embedded
                   hideRadarDuplicates={Boolean(hasPillars && pillarVals)}
+                  screenBadges={screenBadgesEl}
                   pillars={pillarVals}
                   insufficientData={effectiveInsufficientData}
                   pePercentile={analysisData?.valuationHistoryStats?.pe?.percentile ?? cachedAc?.pePercentile ?? null}
@@ -501,22 +522,7 @@ export default async function AnalysisPage({ params }: PageProps) {
                   dipItem={dipData}
                 />
               ) : undefined}
-              screenBadges={matchedScreens.length > 0 ? (
-                <div className="flex flex-nowrap sm:flex-wrap items-center gap-1 overflow-x-auto scrollbar-none max-w-full" data-testid="screen-badges">
-                  <span className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mr-0.5 shrink-0">Screens:</span>
-                  {matchedScreens.map((s) => (
-                    <Link
-                      key={s.label}
-                      href={s.href}
-                      prefetch={false}
-                      title={s.tip}
-                      className="text-[11px] px-2 py-0.5 rounded-full border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:border-indigo-400 transition-colors whitespace-nowrap shrink-0"
-                    >
-                      <span className="inline-flex items-center gap-1">{renderPresetIcon(s.icon)}{s.label}</span>
-                    </Link>
-                  ))}
-                </div>
-              ) : undefined}
+              screenBadges={hasVerdictPanel ? undefined : screenBadgesEl}
             />
             {hasPillars && pillarVals && (
               <div className="hidden lg:block h-full">
@@ -524,6 +530,8 @@ export default async function AnalysisPage({ params }: PageProps) {
               </div>
             )}
           </div>
+            );
+          })()}
 
           {/* Mobile-only profile chips — quick score strip right above the chart on phones */}
           {hasPillars && pillarVals && (
@@ -538,10 +546,10 @@ export default async function AnalysisPage({ params }: PageProps) {
             formattedPrice={displayPrice != null ? formatPrice(displayPrice) : null}
             items={[
               { id: 'price-chart', label: 'Price & Valuation' },
+              ...(!isEtf ? [{ id: 'key-metrics', label: 'Key Metrics' }] : []),
+              ...(!isEtf ? [{ id: 'financial-charts', label: 'Financials & Sankey' }] : []),
               { id: 'verdict-news', label: 'News & Catalysts' },
               ...(!isEtf ? [{ id: 'earnings-outlook', label: 'Earnings' }] : []),
-              ...(!isEtf ? [{ id: 'financial-charts', label: 'Financials & Sankey' }] : []),
-              ...(!isEtf ? [{ id: 'key-metrics', label: 'Key Metrics' }] : []),
               { id: 'smart-money', label: isEtf ? 'Timing & Moves' : 'Smart Money & Timing' },
               { id: 'market-profile', label: isEtf ? 'Alpha & Dividends' : 'Alpha, Peers & Dividends' },
               ...(faqItems.length > 0 ? [{ id: 'faq', label: 'FAQ' }] : []),
@@ -562,7 +570,49 @@ export default async function AnalysisPage({ params }: PageProps) {
             />
           </div>
 
-          {/* ROW 3: Intraday + Catalyst (Trader) | Latest News (2-col grid in Investor mode) */}
+          {/* ── ZONE 2: Fundamentals & Valuation (Key Metrics → Financials, Sankey & Deep-Dive right below chart) ── */}
+          {!isEtf && (
+            <div className="mt-2 mb-3 pt-4 border-t border-gray-200/80 dark:border-gray-800 flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Fundamentals &amp; Valuation
+                </span>
+                <span className="text-[11px] text-gray-400 dark:text-gray-500">
+                  · SEC XBRL filings, financial scorecard &amp; cash flow breakdown
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* ROW 3: Key Metrics — pure fundamental scorecard right below Price Chart */}
+          {!isEtf && analysisData && (
+            <div id="key-metrics" data-section-role="investor" className="mb-6 scroll-mt-16">
+              <KeyMetricsTable
+                data={analysisData}
+                ticker={tickerUpper}
+                insiderTransactions={data.finnhubInsiderTransactions}
+                insiderActivity={insiderActivity}
+                positioning={positioning}
+                hidePositioning
+              />
+            </div>
+          )}
+
+          {/* ROW 4: Financials, Sankey, Scenario Lab & 10Y Statements Table */}
+          {!isEtf && (
+            <div id="financial-charts" data-section-role="investor" className="mb-6 scroll-mt-16">
+              <AnalysisTabClient
+                key={tickerUpper}
+                ticker={tickerUpper}
+                initialAnalysisData={analysisData}
+                initialHistoryData={historyData}
+                flowPeriods={flowPeriods}
+                ewScore={ewScore}
+              />
+            </div>
+          )}
+
+          {/* ROW 5: Intraday + Catalyst (Trader) | Latest News (2-col grid in Investor mode) */}
           <div id="verdict-news" className="scroll-mt-16 mb-6 grid gap-4 grid-cols-1 lg:grid-cols-2 lg:items-stretch">
             <div data-section-role="trader" className="flex min-w-0 flex-col gap-4 h-full">
               <IntradayChart ticker={tickerUpper} />
@@ -584,21 +634,7 @@ export default async function AnalysisPage({ params }: PageProps) {
             </div>
           </div>
 
-          {/* ── ZONE 2: Fundamentals & Valuation (Earnings, Financials, Sankey & Key Metrics) ── */}
-          {!isEtf && (
-            <div className="mt-2 mb-3 pt-4 border-t border-gray-200/80 dark:border-gray-800 flex flex-wrap items-baseline justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  Fundamentals &amp; Valuation
-                </span>
-                <span className="text-[11px] text-gray-400 dark:text-gray-500">
-                  · SEC XBRL filings, earnings &amp; financial scorecard
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* ROW 4: Earnings & Forward Outlook (promoted right below Verdict & News) */}
+          {/* ROW 6: Earnings & Forward Outlook */}
           {!isEtf && (
             <div id="earnings-outlook" className="mb-6 scroll-mt-16">
               <EarningsSection
@@ -614,34 +650,6 @@ export default async function AnalysisPage({ params }: PageProps) {
                   recommendation: data?.finnhubRecommendation ?? null,
                 }}
                 embedded
-              />
-            </div>
-          )}
-
-          {/* ROW 5: Financials, Sankey, Scenario Lab & 10Y Statements Table (signature visual deep-dive) */}
-          {!isEtf && (
-            <div id="financial-charts" data-section-role="investor" className="mb-6 scroll-mt-16">
-              <AnalysisTabClient
-                key={tickerUpper}
-                ticker={tickerUpper}
-                initialAnalysisData={analysisData}
-                initialHistoryData={historyData}
-                flowPeriods={flowPeriods}
-                ewScore={ewScore}
-              />
-            </div>
-          )}
-
-          {/* ROW 6: Key Metrics — pure fundamental scorecard (Insiders & Short moved to Smart Money) */}
-          {!isEtf && analysisData && (
-            <div id="key-metrics" data-section-role="investor" className="mb-6 scroll-mt-16">
-              <KeyMetricsTable
-                data={analysisData}
-                ticker={tickerUpper}
-                insiderTransactions={data.finnhubInsiderTransactions}
-                insiderActivity={insiderActivity}
-                positioning={positioning}
-                hidePositioning
               />
             </div>
           )}

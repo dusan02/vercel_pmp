@@ -37,6 +37,8 @@ interface PmpVerdictProps {
     embedded?: boolean;
     /** Omit the 3 summary score boxes & top pillar highlights already visible in the adjacent PillarsRadar */
     hideRadarDuplicates?: boolean;
+    /** Optional matched screener badges rendered under Bull Case / Risk Flags */
+    screenBadges?: React.ReactNode;
 }
 
 const TONE_DOT: Record<VerdictTone, string> = {
@@ -310,6 +312,12 @@ export function PmpVerdict(props: PmpVerdictProps) {
                                 <span>No financial distress or accounting warning flags detected</span>
                             </div>
                         )}
+                    </div>
+                )}
+
+                {props.screenBadges && (
+                    <div className="pt-2 border-t border-gray-100 dark:border-gray-800">
+                        {props.screenBadges}
                     </div>
                 )}
             </div>
