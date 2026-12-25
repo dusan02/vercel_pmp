@@ -201,6 +201,10 @@ export interface AnalysisData {
     healthScore: number | null;
     profitabilityScore: number | null;
     valuationScore: number | null;
+    growthScore?: number | null;
+    qualityScore?: number | null;
+    moatScore?: number | null;
+    overallScore?: number | null;
     verdictText: string | null;
     updatedAt: string;
     metrics: AnalysisMetrics;

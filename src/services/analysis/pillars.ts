@@ -275,6 +275,33 @@ export interface PillarScores {
     moat: Pillar;
 }
 
+/**
+ * Separates the six pillars into three clear investor concepts so a great
+ * business at a rich price (e.g. AAPL) is never conflated with a cheap
+ * low-quality business:
+ * - businessQuality: average of Profitability, Growth, Quality, and Moat
+ * - financialHealth: Financial Health pillar (solvency & liquidity)
+ * - valuation: Valuation pillar (price attractiveness vs own history & growth)
+ */
+export interface ScoreDimensions {
+    businessQuality: number;
+    financialHealth: number;
+    valuation: number;
+}
+
+export function computeScoreDimensions(p: PillarScores): ScoreDimensions {
+    const qParts = [p.profitability?.score, p.growth?.score, p.quality?.score, p.moat?.score]
+        .filter((s): s is number => typeof s === 'number' && Number.isFinite(s));
+    const businessQuality = qParts.length
+        ? Math.round(qParts.reduce((a, b) => a + b, 0) / qParts.length)
+        : 0;
+    return {
+        businessQuality,
+        financialHealth: Math.round(p.health?.score ?? 0),
+        valuation: Math.round(p.valuation?.score ?? 0),
+    };
+}
+
 const shareValue = (s: MoatShare | null): number | null => (s == null || s.total < 3 ? null : s.good / s.total);
 const shareDisplay = (s: MoatShare | null): string => (s == null ? 'n/a' : `${s.good}/${s.total} yrs`);
 const pctDisplay = (v: number | null) => (v == null ? 'n/a' : `${v.toFixed(1)}%`);
@@ -305,7 +332,7 @@ export function computePillars(i: PillarInputs): PillarScores {
             leg('currentRatio', 'Current ratio', i.currentRatio, score(i.currentRatio, CURRENT_RATIO), fmtNum(i.currentRatio)),
             leg('interestCoverage', 'Interest coverage', i.interestCoverage, interestCoveragePoints(i.interestCoverage), i.interestCoverage == null ? 'no interest expense' : `${i.interestCoverage.toFixed(1)}x`),
             leg('balance', 'Net cash / debt', i.debtRatio, balanceSheetPoints(i.netCash, i.debtRatio),
-                i.netCash === true ? 'Net cash' : i.debtRatio == null ? 'n/a' : `D/A ${(i.debtRatio * 100).toFixed(0)}%`),
+                i.netCash === true ? 'Net cash' : i.debtRatio == null ? 'n/a' : `Net D/A ${(i.debtRatio * 100).toFixed(0)}%`),
         ]),
         quality: assemble('quality', 'Quality', [
             leg('piotroski', 'Piotroski F', i.piotroski, score(i.piotroski, PIOTROSKI), i.piotroski == null ? 'n/a' : `${i.piotroski}/9`),

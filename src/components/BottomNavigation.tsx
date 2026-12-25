@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutGrid, PieChart, Star, Calendar, Globe, BarChart3, Zap } from 'lucide-react';
+import { LayoutGrid, PieChart, Star, Calendar, SlidersHorizontal, BarChart3, Zap } from 'lucide-react';
 
 type NavSection = 'heatmap' | 'analysis' | 'portfolio' | 'favorites' | 'earnings' | 'screener' | 'movers';
 
@@ -61,7 +61,7 @@ export function BottomNavigation({ activeSection, onSectionChange }: BottomNavig
     {
       id: 'screener',
       label: 'Screener',
-      icon: Globe,
+      icon: SlidersHorizontal,
       path: '/screener',
       isActive: (section?: string) => section === 'screener'
     }

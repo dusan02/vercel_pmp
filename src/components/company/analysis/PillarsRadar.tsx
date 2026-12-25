@@ -1,5 +1,6 @@
+import Link from 'next/link';
 import type { PillarScores } from './types';
-import { pillarSummary } from '@/services/analysis/pillars';
+import { computeScoreDimensions, pillarSummary } from '@/services/analysis/pillars';
 
 /**
  * Six-axis profile radar: Valuation · Growth · Profitability · Health ·
@@ -26,6 +27,16 @@ const SHORT_LABEL: Record<(typeof AXIS_ORDER)[number], string> = {
     profitability: 'Profitability',
     health: 'Health',
     quality: 'Quality',
+    moat: 'Moat',
+};
+
+/** Short readable chip labels for mobile strip (avoids cryptic single letters). */
+const CHIP_LABEL: Record<(typeof AXIS_ORDER)[number], string> = {
+    valuation: 'Val',
+    growth: 'Grw',
+    profitability: 'Prof',
+    health: 'Hlth',
+    quality: 'Qual',
     moat: 'Moat',
 };
 
@@ -107,18 +118,27 @@ export default function PillarsRadar({
     pillars,
     previous,
     peer,
+    sector,
 }: {
     pillars: PillarScores;
     /** Same scores ~30 days ago — dotted ghost + per-axis delta. */
     previous?: { asOf: string; scores: Record<string, number> } | null;
     /** Peer-median scores (industry or sector) — dashed gray polygon. */
     peer?: { label: string; n: number; scores: Record<string, number> } | null;
+    /** Sector name — surfaces bank/financial-sector solvency caveat when applicable. */
+    sector?: string | null;
 }) {
     // Tolerate a pillar missing from a stale serialized payload (e.g. a
     // pre-deploy Redis analysis:cache row) — render the axis at 0 instead
     // of crashing the whole page.
     const axes = AXIS_ORDER.map(k => pillars[k] ?? null);
     const values = axes.map(p => p?.score ?? 0);
+    const dims = computeScoreDimensions(pillars);
+    const isFinancialSector = !!sector && /financ|bank|insur/i.test(sector);
+    const healthMissingIndustrial =
+        isFinancialSector &&
+        pillars.health?.legs?.some(l => l.key === 'altmanZ' && l.value == null) &&
+        pillars.health?.legs?.some(l => l.key === 'currentRatio' && l.value == null);
     const prevValues = previous ? AXIS_ORDER.map(k => previous.scores[k]) : null;
     const hasPrev = !!prevValues && prevValues.every(v => typeof v === 'number')
         && prevValues.some((v, i) => v !== values[i]);
@@ -214,7 +234,27 @@ export default function PillarsRadar({
                 })}
             </svg>
 
-            <div className="shrink-0 space-y-1 pt-0.5">
+            <div className="shrink-0 space-y-1.5 pt-0.5">
+            {/* Three separated investor concepts: Business Quality vs Financial Health vs Valuation */}
+            <div className="grid grid-cols-3 gap-1 text-center" aria-label="Separated score dimensions">
+                <div className="rounded-md border border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 px-1.5 py-1" title="Business Quality = average of Profitability, Growth, Quality & Moat">
+                    <div className="text-[9px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Quality</div>
+                    <div className={`text-xs font-bold tabular-nums ${chipScoreClass(dims.businessQuality)}`}>{dims.businessQuality}</div>
+                </div>
+                <div className="rounded-md border border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 px-1.5 py-1" title="Financial Health = balance-sheet solvency & liquidity">
+                    <div className="text-[9px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Health</div>
+                    <div className={`text-xs font-bold tabular-nums ${chipScoreClass(dims.financialHealth)}`}>{dims.financialHealth}</div>
+                </div>
+                <div className="rounded-md border border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 px-1.5 py-1" title="Valuation = price attractiveness vs own history & growth (independent of business quality)">
+                    <div className="text-[9px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Valuation</div>
+                    <div className={`text-xs font-bold tabular-nums ${chipScoreClass(dims.valuation)}`}>{dims.valuation}</div>
+                </div>
+            </div>
+            {healthMissingIndustrial && (
+                <p className="text-[10px] leading-snug text-amber-700 dark:text-amber-400">
+                    Financial sector note: Altman Z &amp; Current Ratio do not apply to banks/insurers, depressing the Health axis.
+                </p>
+            )}
             {(hasPeer || hasPrev) && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-gray-500 dark:text-gray-400">
                     <span className="inline-flex items-center gap-1">
@@ -270,16 +310,22 @@ export default function PillarsRadar({
                         </li>
                     ))}
                 </ul>
+                <p className="mt-2 pt-1.5 border-t border-gray-100 dark:border-gray-800 text-[10px] leading-snug text-gray-400 dark:text-gray-500">
+                    Analytical model only — not a return forecast or buy recommendation.{' '}
+                    <Link href="/about#methodology" className="text-blue-600 dark:text-blue-400 hover:underline font-medium">
+                        Methodology →
+                    </Link>
+                </p>
             </details>
             </div>
         </section>
     );
 }
 
-/** One-line chip strip — "V 40 · G 87 · P 100 · H 67 · Q 54 · M 81". Rendered
+/** One-line chip strip — "Val 40 · Grw 87 · Prof 100 · Hlth 67 · Qual 54 · Moat 81". Rendered
     only below `lg` (call site uses lg:hidden): on desktop the radar card
-    carries the profile, on mobile it sits ~1100px deep behind the price
-    chart, so the chips keep the six-axis profile in the first viewport. */
+    carries the profile, on mobile it sits below the fold, so the chips keep
+    the six-axis profile legible in the first viewport. */
 export function PillarChips({ pillars }: { pillars: PillarScores }) {
     return (
         <div className="flex flex-wrap items-center gap-1.5" aria-label="Profile scores">
@@ -294,7 +340,7 @@ export function PillarChips({ pillars }: { pillars: PillarScores }) {
                         title={`${p?.label ?? SHORT_LABEL[k]}: ${p?.score ?? 0}/100`}
                         className="inline-flex items-baseline gap-1 rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/60 px-1.5 py-0.5"
                     >
-                        <span className="text-[9px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">{k[0]}</span>
+                        <span className="text-[9px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{CHIP_LABEL[k]}</span>
                         <span className={`text-[11px] font-bold tabular-nums ${chipScoreClass(p?.score ?? 0)}`}>{p?.score ?? '–'}</span>
                     </span>
                 );

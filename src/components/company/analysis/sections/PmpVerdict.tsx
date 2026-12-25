@@ -1,5 +1,6 @@
+import Link from 'next/link';
 import { buildVerdict, type VerdictTone } from '@/lib/analysis/verdict';
-import type { PillarScores } from '@/services/analysis/pillars';
+import { computeScoreDimensions, type PillarScores } from '@/services/analysis/pillars';
 import type { AnalysisData } from '../types';
 import { computeThesisPoints } from './ThesisCard';
 import type { DipIdeaItem } from '@/lib/tradingIdeas/dipEngine';
@@ -166,6 +167,13 @@ export function PmpVerdict(props: PmpVerdictProps) {
         ...verdict.strengths.map((s) => ({ ...s, kind: 'strength' as const })),
         ...verdict.risks.map((r) => ({ ...r, kind: 'risk' as const })),
     ];
+    const dims = props.pillars && !props.insufficientData ? computeScoreDimensions(props.pillars) : null;
+    const dimColor = (s: number) =>
+        s >= 75
+            ? 'text-emerald-700 dark:text-emerald-400'
+            : s >= 50
+                ? 'text-amber-700 dark:text-amber-400'
+                : 'text-rose-700 dark:text-rose-400';
 
     return (
         <section
@@ -187,6 +195,23 @@ export function PmpVerdict(props: PmpVerdictProps) {
                     <p className="text-xs sm:text-sm font-medium text-gray-800 dark:text-gray-100 border-l-2 border-emerald-500/70 dark:border-emerald-400/70 pl-2.5 leading-snug">
                         {verdict.bottomLine}
                     </p>
+                )}
+
+                {dims && (
+                    <div className="grid grid-cols-3 gap-1.5 text-center" aria-label="Business Quality, Financial Health, and Valuation summary">
+                        <div className="rounded-lg border border-gray-200/80 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 px-2 py-1.5">
+                            <div className="text-[9px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Business Quality</div>
+                            <div className={`text-sm font-bold tabular-nums ${dimColor(dims.businessQuality)}`}>{dims.businessQuality}/100</div>
+                        </div>
+                        <div className="rounded-lg border border-gray-200/80 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 px-2 py-1.5">
+                            <div className="text-[9px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Financial Health</div>
+                            <div className={`text-sm font-bold tabular-nums ${dimColor(dims.financialHealth)}`}>{dims.financialHealth}/100</div>
+                        </div>
+                        <div className="rounded-lg border border-gray-200/80 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 px-2 py-1.5">
+                            <div className="text-[9px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Valuation</div>
+                            <div className={`text-sm font-bold tabular-nums ${dimColor(dims.valuation)}`}>{dims.valuation}/100</div>
+                        </div>
+                    </div>
                 )}
 
                 {/* Full-width 2-col grid of top pillar highlights — never leaves a blank right column */}
@@ -274,20 +299,28 @@ export function PmpVerdict(props: PmpVerdictProps) {
                 )}
             </div>
 
-            {mc && (
-                <div className="mt-3 pt-2.5 border-t border-dashed border-gray-200 dark:border-gray-800">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-0.5">
-                        Market context
-                    </p>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 flex flex-wrap items-center gap-x-2">
-                        <span className={`font-semibold tabular-nums ${mc.changePct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
-                            {mc.changePct >= 0 ? '+' : ''}{mc.changePct.toFixed(1)}% today
-                        </span>
-                        {mc.zScore != null && <span>· Z {Math.abs(mc.zScore).toFixed(1)}σ</span>}
-                        {mc.rvol != null && mc.rvol >= 1.5 && <span>· RVOL {mc.rvol.toFixed(1)}×</span>}
-                    </p>
-                </div>
-            )}
+            <div className="mt-3 pt-2 border-t border-dashed border-gray-200 dark:border-gray-800 space-y-1.5">
+                {mc && (
+                    <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-0.5">
+                            Market context
+                        </p>
+                        <p className="text-xs text-gray-600 dark:text-gray-400 flex flex-wrap items-center gap-x-2">
+                            <span className={`font-semibold tabular-nums ${mc.changePct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+                                {mc.changePct >= 0 ? '+' : ''}{mc.changePct.toFixed(1)}% today
+                            </span>
+                            {mc.zScore != null && <span>· Z {Math.abs(mc.zScore).toFixed(1)}σ</span>}
+                            {mc.rvol != null && mc.rvol >= 1.5 && <span>· RVOL {mc.rvol.toFixed(1)}×</span>}
+                        </p>
+                    </div>
+                )}
+                <p className="text-[10px] leading-snug text-gray-400 dark:text-gray-500">
+                    Analytical model based on reported SEC financials — not investment advice or a return prediction.{' '}
+                    <Link href="/about#methodology" className="text-blue-600 dark:text-blue-400 hover:underline font-medium">
+                        Methodology →
+                    </Link>
+                </p>
+            </div>
         </section>
     );
 }

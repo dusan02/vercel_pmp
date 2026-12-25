@@ -193,14 +193,14 @@ export default async function Page() {
         <Link prefetch={false} href="/heatmap">Market Heatmap</Link>
         <Link prefetch={false} href="/earnings">Earnings Calendar</Link>
       </nav>
-      {/* Hero positioning text — single hairline strip; H1 stays first for SEO */}
+      {/* Hero positioning text — unified value proposition strip; H1 stays first */}
       <section className="bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800">
-        <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 py-1.5 flex items-baseline justify-center gap-x-3 flex-wrap text-center">
-          <h1 className="text-sm font-bold text-gray-900 dark:text-white tracking-tight whitespace-nowrap">
-            Track US Stocks Before the Market Opens
+        <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 py-1.5 flex items-baseline justify-center gap-x-3 gap-y-0.5 flex-wrap text-center">
+          <h1 className="text-sm font-bold text-gray-900 dark:text-white tracking-tight">
+            Find unusual stocks. Understand the business. Evaluate the price.
           </h1>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            Real-time pre-market prices, earnings, analysis for 1,000+ NYSE &amp; NASDAQ stocks — no sign-up needed
+            Pre-market movers, SEC XBRL fundamentals &amp; historical valuation for 1,000+ US stocks — click any tile to analyze
           </p>
         </div>
       </section>

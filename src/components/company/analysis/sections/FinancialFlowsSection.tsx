@@ -8,6 +8,7 @@
  */
 
 import { type FlowPeriod } from './FinancialFlowsClient';
+import { formatFiscalPeriodLabel } from '@/lib/utils/format';
 
 export interface StatementRow {
     period: string | null;
@@ -137,9 +138,11 @@ export function buildFlowPeriods(statements: StatementRow[]): FlowPeriods | null
         qRow = deriveQuarter(latestYtd, sorted);
     }
 
-    const annual = fyRow ? toPeriod(fyRow, `FY ${fyRow.fiscalYear ?? new Date(fyRow.endDate).getUTCFullYear()}`) : null;
+    const annual = fyRow
+        ? toPeriod(fyRow, formatFiscalPeriodLabel('FY', fyRow.fiscalYear ?? new Date(fyRow.endDate).getUTCFullYear(), fyRow.endDate))
+        : null;
     const qLabel = qRow
-        ? `${qRow.period ?? qRow.fiscalPeriod} ${qRow.fiscalYear ?? new Date(qRow.endDate).getUTCFullYear()}`
+        ? formatFiscalPeriodLabel(qRow.period ?? qRow.fiscalPeriod, qRow.fiscalYear ?? new Date(qRow.endDate).getUTCFullYear(), qRow.endDate)
         : '';
     const quarterly = qRow ? toPeriod(qRow, qLabel) : null;
 

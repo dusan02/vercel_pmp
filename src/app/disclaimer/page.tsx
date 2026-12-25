@@ -40,7 +40,7 @@ export default function DisclaimerPage() {
             
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white mt-8 mb-4">Data Sources</h2>
             <p className="text-gray-600 dark:text-gray-300 mb-6">
-              Our data is aggregated from various sources, including institutional feeds and public market APIs. We are not responsible for any losses incurred due to data inaccuracies from our providers.
+              Our data is aggregated from third-party market APIs and public filings, including Polygon.io, Finnhub, SEC EDGAR (XBRL 10-K / 10-Q filings), and FINRA short-interest reports. We are not responsible for any losses incurred due to delays, omissions, or inaccuracies from third-party providers or source filings.
             </p>
             
             <div className="mt-12 p-6 bg-amber-50 dark:bg-amber-900/20 rounded-xl border border-amber-100 dark:border-amber-800">

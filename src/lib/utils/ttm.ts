@@ -39,17 +39,30 @@ export function computeTTM(stmts: FinancialStatement[]): TTMResult {
     const annualStmts = stmts.filter(s => isAnnualPeriod(s.fiscalPeriod));
 
     const latestQ = quarterlyStmts[0] ?? null;
+    const newestAnnual = annualStmts[0] ?? null;
+    // When the newest annual (FY/H2) report is at least as recent as the newest
+    // quarterly row (e.g. AAPL / V right after FY26 10-K is filed, while Q3 FY26
+    // is 3 months older), the completed annual report IS the current TTM —
+    // computing Q3 + prior_FY - prior_Q3 would freeze TTM 3 months in the past.
+    const latestAnnualIsNewer = !!(
+        newestAnnual &&
+        latestQ &&
+        (
+            new Date(newestAnnual.endDate).getTime() >= new Date(latestQ.endDate).getTime() ||
+            (newestAnnual.fiscalYear != null && latestQ.fiscalYear != null && newestAnnual.fiscalYear >= latestQ.fiscalYear)
+        )
+    );
     // Use the FY whose fiscalYear = latestQ.fiscalYear - 1 (the correct one for TTM formula).
     // Falls back to most recent FY if the matching one doesn't exist.
-    const matchingFY = latestQ?.fiscalYear != null
+    const matchingFY = !latestAnnualIsNewer && latestQ?.fiscalYear != null
         ? annualStmts.find(s => s.fiscalYear === latestQ.fiscalYear! - 1) ?? null
         : null;
-    const latestFY = matchingFY ?? annualStmts[0] ?? null;
-    const prevYearSameQ = latestQ
+    const latestFY = latestAnnualIsNewer ? newestAnnual : (matchingFY ?? newestAnnual ?? null);
+    const prevYearSameQ = !latestAnnualIsNewer && latestQ
         ? quarterlyStmts.find(s => s.fiscalPeriod === latestQ.fiscalPeriod && s.fiscalYear === latestQ.fiscalYear! - 1)
         : null;
 
-    const canTtm = !!(latestQ && matchingFY && prevYearSameQ);
+    const canTtm = !latestAnnualIsNewer && !!(latestQ && matchingFY && prevYearSameQ);
     const niTtmActive = !!(
         canTtm
         && latestQ?.netIncome != null
@@ -119,21 +132,32 @@ export function computeTTMAtDate(stmts: FinancialStatement[], date: Date): {
     const quarterlyBeforeDate = stmtsBeforeDate.filter(s => !isAnnualPeriod(s.fiscalPeriod));
     const annualBeforeDate = stmtsBeforeDate.filter(s => isAnnualPeriod(s.fiscalPeriod));
     const latestQ = quarterlyBeforeDate[0] ?? null;
+    const newestAnnualBeforeDate = annualBeforeDate[0] ?? null;
+    // If a completed FY/H2 report is at least as recent as the newest quarter
+    // on or before `date`, that annual report IS the freshest 12M period.
+    const latestAnnualIsNewer = !!(
+        newestAnnualBeforeDate &&
+        latestQ &&
+        (
+            new Date(newestAnnualBeforeDate.endDate).getTime() >= new Date(latestQ.endDate).getTime() ||
+            (newestAnnualBeforeDate.fiscalYear != null && latestQ.fiscalYear != null && newestAnnualBeforeDate.fiscalYear >= latestQ.fiscalYear)
+        )
+    );
 
     // The correct FY for the TTM formula is the one whose fiscalYear =
     // latestQ.fiscalYear - 1 (the fiscal year that just ended).
     // Using any other FY produces non-contiguous months.
-    const matchingFY = latestQ?.fiscalYear != null
+    const matchingFY = !latestAnnualIsNewer && latestQ?.fiscalYear != null
         ? annualBeforeDate.find(s => s.fiscalYear === latestQ.fiscalYear! - 1) ?? null
         : null;
 
-    const prevYearSameQ = latestQ
+    const prevYearSameQ = !latestAnnualIsNewer && latestQ
         ? quarterlyBeforeDate.find(s => s.fiscalPeriod === latestQ.fiscalPeriod && s.fiscalYear === latestQ.fiscalYear! - 1)
         : null;
 
     // Fallback: latest available FY value when the primary formula can't run
-    // (missing matching FY or prevYearSameQ). Slightly stale, correct magnitude.
-    const fallbackFY = annualBeforeDate[0] ?? null;
+    // (missing matching FY or prevYearSameQ, or FY is already the newest row).
+    const fallbackFY = newestAnnualBeforeDate ?? null;
     const niTtmActive = !!(
         latestQ
         && matchingFY

@@ -6,7 +6,8 @@ import { AnalysisData, ValuationHistoryStat } from './types';
 import { MetricCardDef, StatusType, StatusBadge, VALUE_COLORS } from '../shared/MetricCard';
 import { summarizeLossYears, capexCycleContext } from '@/lib/utils/analysisMath';
 import { isPeDistorted } from '@/lib/analysis/peDistortion';
-import { formatOrdinal } from '@/lib/utils/format';
+import { formatOrdinal, formatFiscalPeriodLabel } from '@/lib/utils/format';
+import { beneishGrowthDistorted } from '@/services/analysis/pillars';
 import { buildSnapshotCells } from './sections/FinancialSnapshot';
 import {
     InsiderTransactionsBody,
@@ -103,6 +104,11 @@ export function buildMetrics(data: AnalysisData) {
     const fcfY   = m?.fcfYield ?? null;
     const pio    = data.piotroskiScore ?? null;
     const ben    = data.beneishScore ?? null;
+    const benLeg = data.pillars?.quality?.legs.find(l => l.key === 'beneish');
+    const benDistorted = Boolean(
+        benLeg?.note?.toLowerCase().includes('not meaningful') ||
+        beneishGrowthDistorted({ beneish: ben, revenueGrowthYoY: fh?.revenueGrowth ?? null }),
+    );
     const mv     = data.marginStability ?? null;
     const lossHistory = summarizeLossYears(data.statements ?? []);
     const dil    = bs?.dilution5y;
@@ -227,7 +233,7 @@ export function buildMetrics(data: AnalysisData) {
         def('EV/Sales', evSales != null ? `${evSales.toFixed(1)}x` : 'N/A', evSales == null ? 'neutral' : evSales < 2 ? 'good' : evSales <= 5 ? 'neutral' : evSales <= 10 ? 'warn' : 'bad', evSales == null ? '-' : evSales < 2 ? 'Cheap' : evSales <= 5 ? 'Fair' : evSales <= 10 ? 'Expensive' : 'Very expensive', 'Enterprise Value / TTM Revenue (Finnhub) — capital-structure neutral sales multiple'),
         def('Forward P/E', fpe != null ? `${fpe.toFixed(1)}x` : 'N/A', fpe == null ? 'neutral' : fpe < 15 ? 'good' : fpe <= 25 ? 'neutral' : fpe <= 35 ? 'warn' : 'bad', fpe == null ? '-' : fpe < 15 ? 'Cheap' : fpe <= 25 ? 'Fair' : 'Expensive', 'Price / next-year EPS estimate — shows whether the TTM multiple is rich or just front-loading growth'),
         def('P/B Ratio', pbRatio != null ? mul(pbRatio) : (hasNegEquity ? 'Neg. Equity' : 'N/A'), pbRatio == null ? (hasNegEquity ? 'warn' : 'neutral') : pbRatio < 3 ? 'good' : pbRatio < 8 ? 'warn' : 'bad', pbRatio == null ? (hasNegEquity ? 'Buybacks' : '-') : pbRatio < 3 ? 'Fair' : pbRatio < 8 ? 'Expensive' : 'Very expensive', 'Price to Book Value. Neg. equity = heavy buybacks'),
-        def('PEG Ratio', peg != null ? `${peg.toFixed(2)}` : 'N/A', peg == null ? 'neutral' : peg < 1 ? 'good' : peg <= 2 ? 'neutral' : peg <= 3 ? 'warn' : 'bad', peg == null ? '-' : peg < 1 ? 'Cheap' : peg <= 2 ? 'Fair' : 'Expensive', 'Finnhub PEG — their P/E basis ÷ expected EPS growth. Suppressed when their P/E diverges >2× from our TTM P/E (different basis)'),
+        def('PEG Ratio', peg != null ? `${peg.toFixed(2)}` : 'N/A', peg == null ? 'neutral' : peg < 1 ? 'good' : peg <= 2 ? 'neutral' : peg <= 3 ? 'warn' : 'bad', peg == null ? '-' : peg < 1 ? 'Cheap' : peg <= 2 ? 'Fair' : 'Expensive', 'Finnhub consensus PEG (Finnhub P/E ÷ consensus growth; suppressed when Finnhub P/E diverges >2× from our TTM P/E). The Valuation pillar scores PMP’s own PEG using median growth capped at 40%.'),
         def('Dividend Yield', divY != null ? `${divY.toFixed(2)}%` : 'N/A', divY == null ? 'neutral' : divY <= 0 ? 'neutral' : divY < 6 ? 'good' : 'warn', divY == null ? '-' : divY <= 0 ? 'None' : divY < 6 ? 'Pays' : 'High', 'TTM dividend yield (Finnhub) — annual dividends / price. None = no dividend; very high yield can signal distress'),
         def('Payout Ratio', payout != null ? `${payout.toFixed(1)}%` : 'N/A', payout == null ? 'neutral' : payout < 0 || payout > 90 ? 'bad' : payout <= 60 ? 'good' : 'warn', payout == null ? '-' : payout < 0 || payout > 90 ? 'Unsustainable' : payout <= 60 ? 'Safe' : 'High', 'Dividends / Net Income (Finnhub) — share of earnings paid out; >90% or negative = unsustainable'),
     ];
@@ -274,14 +280,34 @@ export function buildMetrics(data: AnalysisData) {
         def('Quick Ratio', quick != null ? mul(quick) : 'N/A', quick == null ? 'neutral' : quick > 1 ? 'good' : quick > 0.5 ? 'warn' : 'bad', quick == null ? '-' : quick > 1 ? 'High' : quick > 0.5 ? 'Ok' : 'Low', '(Current Assets − Inventory) / Current Liabilities (Finnhub) — stricter liquidity test, excludes inventory'),
         def('Interest Coverage', intCov != null ? `${intCov.toFixed(1)}x` : 'N/A', intCov == null ? 'neutral' : intCov > 10 ? 'good' : intCov > 3 ? 'warn' : 'bad', intCov == null ? '-' : intCov > 10 ? 'Strong' : intCov > 3 ? 'Ok' : 'Risky', 'EBIT/Interest. >10 Strong'),
         def('Debt Repayment', yr(debtRp), debtRp == null ? 'neutral' : debtRp <= 3 ? 'good' : debtRp > 10 ? 'bad' : 'warn', debtRp == null ? '-' : debtRp <= 3 ? 'Fast' : debtRp > 10 ? 'Slow' : 'Average', `Years to repay net debt via FCF${capexTip}`),
-        def('Net Debt/EBIT', nde != null ? (nde < 0 ? 'Net Cash' : `${nde.toFixed(1)}x`) : 'N/A', nde == null ? 'neutral' : nde < 4 ? (nde < 2 ? 'good' : 'warn') : 'bad', nde == null ? '-' : nde < 2 ? 'Low' : nde < 4 ? 'Med' : 'High', 'Leverage. <2x Low, >4x High'),
-        def('Debt/Equity', dte != null ? `${dte.toFixed(2)}x` : 'N/A', dte == null ? 'neutral' : dte < 1 ? 'good' : dte < 2 ? 'warn' : 'bad', dte == null ? '-' : dte < 1 ? 'Low' : dte < 2 ? 'Med' : 'High', 'Debt / Equity: <1 Conservative, >2 Risky. Not meaningful with non-positive equity; shown as unavailable rather than low debt.'),
+        def(
+            'Net Debt/EBIT',
+            bs?.netDebt != null && bs.netDebt <= 0
+                ? 'Net Cash'
+                : nde != null && Number.isFinite(nde) && nde >= 0
+                    ? `${nde.toFixed(1)}x`
+                    : 'N/A',
+            bs?.netDebt != null && bs.netDebt <= 0
+                ? 'good'
+                : nde == null || !Number.isFinite(nde) || nde < 0
+                    ? 'neutral'
+                    : nde < 4 ? (nde < 2 ? 'good' : 'warn') : 'bad',
+            bs?.netDebt != null && bs.netDebt <= 0
+                ? 'Net Cash'
+                : nde == null || !Number.isFinite(nde) || nde < 0
+                    ? '-'
+                    : nde < 2 ? 'Low' : nde < 4 ? 'Med' : 'High',
+            'Net Debt / TTM EBIT (<2x Low, >4x High). Shown as Net Cash when Cash ≥ Debt, and N/A when EBIT ≤ 0.',
+        ),
+        def('Debt/Equity', dte != null ? `${dte.toFixed(2)}x` : 'N/A', dte == null ? 'neutral' : dte < 1 ? 'good' : dte < 2 ? 'warn' : 'bad', dte == null ? '-' : dte < 1 ? 'Low' : dte < 2 ? 'Med' : 'High', 'Financial Debt / Equity: <1 Conservative, >2 Risky. Not meaningful with non-positive equity; shown as unavailable rather than low debt.'),
         def('Cash / Debt', cashDebt === Infinity ? 'No Debt' : cashDebt != null ? `${cashDebt.toFixed(2)}x` : 'N/A', cashDebt == null ? 'neutral' : cashDebt === Infinity || cashDebt >= 1 ? 'good' : cashDebt >= 0.3 ? 'warn' : 'bad', cashDebt == null ? '-' : cashDebt === Infinity ? 'Clean' : cashDebt >= 1 ? 'Covered' : cashDebt >= 0.3 ? 'Partial' : 'Thin', 'Cash covers how much of total debt. >1 = could repay all debt from cash'),
     ];
 
     const quality: MetricCardDef[] = [
         def('Piotroski F-Score', pio != null ? `${pio}/9` : 'N/A', pio == null ? 'neutral' : pio >= 7 ? 'good' : pio >= 4 ? 'warn' : 'bad', pio == null ? '-' : pio >= 7 ? 'Strong' : pio >= 4 ? 'Average' : 'Weak', 'Financial strength 0–9. >7 Strong', true),
-        def('Beneish M-Score', ben != null ? ben.toFixed(2) : 'N/A', ben == null ? 'neutral' : ben < -2.22 ? 'good' : ben < -1.78 ? 'warn' : 'bad', ben == null ? '-' : ben < -2.22 ? 'Safe' : ben < -1.78 ? 'Gray zone' : 'Risky', 'Earnings manipulation risk. < -2.22 Safe'),
+        benDistorted
+            ? def('Beneish M-Score', `${ben!.toFixed(2)} (N/M)`, 'neutral', 'N/M (High Growth)', benLeg?.note ?? 'Not meaningful during rapid revenue expansion (>40% YoY) because the Sales Growth Index inflates the score; treated as neutral by the Quality pillar.')
+            : def('Beneish M-Score', ben != null ? ben.toFixed(2) : 'N/A', ben == null ? 'neutral' : ben < -2.22 ? 'good' : ben < -1.78 ? 'warn' : 'bad', ben == null ? '-' : ben < -2.22 ? 'Safe' : ben < -1.78 ? 'Gray zone' : 'Risky', 'Earnings manipulation risk. < -2.22 Safe, > -1.78 Elevated flag'),
         def('FCF Conversion', pct(fcfCon), fcfCon == null ? 'neutral' : fcfCon > 0.80 ? 'good' : fcfCon > 0.50 ? 'warn' : 'bad', fcfCon == null ? '-' : fcfCon > 0.8 ? 'Strong' : fcfCon > 0.5 ? 'Average' : 'Poor', `FCF / Net Income${capexTip}`),
         def('Margin Stability', mv != null ? `${(mv * 100).toFixed(1)}%` : 'N/A', mv == null ? 'neutral' : mv < 0.08 ? 'good' : mv < 0.15 ? 'warn' : 'bad', mv == null ? '-' : mv < 0.08 ? 'Stable' : mv < 0.15 ? 'Average' : 'Volatile', 'EBIT margin std deviation. Lower = stable'),
         def('Capex / Revenue', pct(capexRev), capexRev == null ? 'neutral' : capexRev < 0.05 ? 'good' : capexRev < 0.15 ? 'warn' : 'bad', capexRev == null ? '-' : capexRev < 0.05 ? 'Asset-light' : capexRev < 0.15 ? 'Average' : 'Heavy', 'TTM CapEx / TTM Revenue — high % = capital-hungry business'),
@@ -525,7 +551,14 @@ export function KeyMetricsTable({ data, ticker, insiderTransactions, insiderActi
         () => buildMetrics(data),
         [data]
     );
-    const snapshotCells = useMemo(() => buildSnapshotCells(data.statements), [data.statements]);
+    const snapshotCells = useMemo(
+        () => buildSnapshotCells(data.statements, data.metrics?.currentEps ?? null),
+        [data.statements, data.metrics?.currentEps],
+    );
+    const latestStmt = data.statements?.[0] ?? null;
+    const latestPeriodBadge = latestStmt
+        ? formatFiscalPeriodLabel(latestStmt.fiscalPeriod || latestStmt.period, latestStmt.fiscalYear, latestStmt.endDate)
+        : null;
     const insiderTxs = insiderTransactions ?? [];
     const peStat = data.valuationHistoryStats?.pe;
     const symbol = ticker ?? data.statements?.[0]?.symbol;
@@ -586,7 +619,9 @@ export function KeyMetricsTable({ data, ticker, insiderTransactions, insiderActi
                             <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300">
                                 TTM Snapshot
                             </h3>
-                            <span className="text-[10px] text-gray-400 dark:text-gray-500">trailing twelve months · YoY</span>
+                            <span className="text-[10px] text-gray-400 dark:text-gray-500">
+                                trailing twelve months · YoY{latestPeriodBadge ? ` · thru ${latestPeriodBadge}` : ''}
+                            </span>
                         </div>
                         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px bg-gray-100 dark:bg-gray-800/60">
                             {snapshotCells.map((c) => (
@@ -706,15 +741,19 @@ export function KeyMetricsTable({ data, ticker, insiderTransactions, insiderActi
                 A+–E. Stating it once here keeps every header self-explanatory. */}
             <p className="mt-3 px-2.5 text-[10px] leading-snug text-gray-400 dark:text-gray-500">
                 <span className="font-semibold text-gray-500 dark:text-gray-400">How grades work:</span>
-                {' '}each metric is graded A–D against fixed thresholds (tap a row for the meaning). Card grades map the pillar score to A+–E — a card grade is that pillar&apos;s own score, not an average of the rows shown.
+                {' '}each metric is graded A–D against fixed thresholds (tap a row for its formula, source, and basis). Card grades map the pillar score to A+–E — a card grade is that pillar&apos;s own score, not an average of the rows shown. Analytical model only, not investment advice.{' '}
+                <Link href="/about#methodology" className="text-blue-600 dark:text-blue-400 hover:underline font-medium">
+                    Full methodology →
+                </Link>
             </p>
 
             {/* Shared as-of: statements period + ratio snapshot freshness */}
             {(data.statements?.[0]?.endDate || data.finnhub?.fetchedAt) && (
                 <p className="mt-2 px-2.5 text-[10px] text-gray-400 dark:text-gray-500">
                     {[
-                        data.statements?.[0]?.endDate && `Financials as of ${new Date(data.statements[0].endDate).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`,
-                        data.finnhub?.fetchedAt && `Ratio snapshot ${new Date(data.finnhub.fetchedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`,
+                        latestPeriodBadge && `SEC XBRL filings thru ${latestPeriodBadge}`,
+                        data.finnhub?.fetchedAt && `Finnhub ratio snapshot ${new Date(data.finnhub.fetchedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`,
+                        'All amounts in USD',
                     ].filter(Boolean).join(' · ')}
                 </p>
             )}

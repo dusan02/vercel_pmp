@@ -171,3 +171,40 @@ export function formatOrdinal(n: number): string {
   const mod100 = Math.abs(v) % 100;
   return `${v}${s[(mod100 - 20) % 10] ?? s[mod100] ?? s[0] ?? 'th'}`;
 }
+
+/**
+ * Formats a SEC fiscal period clearly so non-calendar fiscal years (e.g. NVDA
+ * Q3 FY2027 ended Oct 2026, MSFT Q1 FY2027 ended Sep 2026) are never mistaken
+ * for future calendar dates.
+ *
+ * Examples:
+ * - ('Q3', 2027, '2026-10-24') -> "Q3 FY27 (ended Oct 2026)"
+ * - ('FY', 2026, '2026-09-25') -> "FY26 (ended Sep 2026)"
+ * - compact ('Q3', 2027, '2026-10-24') -> "Q3 FY27"
+ */
+export function formatFiscalPeriodLabel(
+  fiscalPeriod: string | null | undefined,
+  fiscalYear: number | null | undefined,
+  endDate?: Date | string | null,
+  options: { compact?: boolean } = {},
+): string {
+  const period = (fiscalPeriod ?? '').trim().toUpperCase();
+  const shortYr = fiscalYear != null ? String(fiscalYear).slice(-2) : '';
+  const base =
+    period === 'FY' || period === 'ANNUAL'
+      ? (shortYr ? `FY${shortYr}` : 'FY')
+      : period
+        ? (shortYr ? `${period} FY${shortYr}` : period)
+        : (shortYr ? `FY${shortYr}` : '');
+
+  if (options.compact || !endDate) return base;
+
+  const parsed = endDate instanceof Date ? endDate : new Date(endDate);
+  if (Number.isNaN(parsed.getTime())) return base;
+  const endMonthYear = parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  return base ? `${base} (ended ${endMonthYear})` : `ended ${endMonthYear}`;
+}

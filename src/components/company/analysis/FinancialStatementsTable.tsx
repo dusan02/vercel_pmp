@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import type { FinancialStatement } from './types';
+import { filterStatementsByViewMode } from '@/lib/utils/chartUtils';
+import { formatFiscalPeriodLabel } from '@/lib/utils/format';
 
 type StatementKind = 'income' | 'balance' | 'cashflow';
 type PeriodMode = 'annual' | 'quarterly';
@@ -135,8 +137,14 @@ function fmtShares(v: number): string {
 }
 
 function colLabel(s: FinancialStatement): string {
-  if (s.period === 'annual' || s.fiscalPeriod === 'FY') return `FY${String(s.fiscalYear).slice(-2)}`;
-  return `${s.fiscalPeriod} '${String(s.fiscalYear).slice(-2)}`;
+  return formatFiscalPeriodLabel(s.fiscalPeriod || s.period, s.fiscalYear, s.endDate, { compact: true });
+}
+
+function colEndDateShort(s: FinancialStatement): string | null {
+  if (!s.endDate) return null;
+  const d = new Date(s.endDate);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString('en-US', { month: 'short', year: '2-digit', timeZone: 'UTC' });
 }
 
 export function FinancialStatementsTable({
@@ -151,14 +159,22 @@ export function FinancialStatementsTable({
   const [valueMode, setValueMode] = useState<ValueMode>('usd');
 
   const columns = useMemo(() => {
-    const filtered = statements.filter((s) =>
+    // Balance sheet items are point-in-time snapshots (never de-cumulate),
+    // while Income Statement and Cash Flow quarterly rows in the DB store
+    // cumulative YTD flows (Q2=6M, Q3=9M) and must be de-cumulated into
+    // standalone discrete quarters (including Q4 = FY − Q3_YTD).
+    const source =
       periodMode === 'annual'
-        ? s.period === 'annual' || s.fiscalPeriod === 'FY'
-        : s.period === 'quarterly' || (s.fiscalPeriod && s.fiscalPeriod.startsWith('Q')),
-    );
+        ? statements.filter((s) => s.period === 'annual' || s.fiscalPeriod === 'FY')
+        : kind === 'balance'
+          ? statements.filter(
+              (s) => s.period === 'quarterly' || (s.fiscalPeriod && s.fiscalPeriod.startsWith('Q')),
+            )
+          : filterStatementsByViewMode(statements, 'quarterly');
+
     // Deduplicate by fiscalYear+fiscalPeriod, sort newest -> oldest, cap at 10Y / 12Q
     const byKey = new Map<string, FinancialStatement>();
-    for (const s of filtered) {
+    for (const s of source) {
       const k = `${s.fiscalYear}-${s.fiscalPeriod}`;
       if (!byKey.has(k)) byKey.set(k, s);
     }
@@ -166,7 +182,7 @@ export function FinancialStatementsTable({
       (a, b) => new Date(b.endDate).getTime() - new Date(a.endDate).getTime(),
     );
     return sorted.slice(0, periodMode === 'annual' ? 10 : 12);
-  }, [statements, periodMode]);
+  }, [statements, periodMode, kind]);
 
   const rows = ROWS_BY_KIND[kind];
   const canPctRev = kind !== 'balance';
@@ -327,11 +343,19 @@ export function FinancialStatementsTable({
                 <th scope="col" className="sticky left-0 z-10 bg-gray-50 dark:bg-gray-800 px-2 sm:px-3 py-2 text-left font-semibold min-w-[116px] max-w-[126px] sm:min-w-[180px] sm:max-w-none shadow-[1px_0_0_rgba(0,0,0,0.06)] dark:shadow-[1px_0_0_rgba(255,255,255,0.06)]">
                   Line Item ({periodMode === 'annual' ? `${columns.length}Y` : `${columns.length}Q`})
                 </th>
-                {columns.map((c) => (
-                  <th key={`${c.fiscalYear}-${c.fiscalPeriod}`} scope="col" className="px-2 sm:px-2.5 py-2 text-right font-semibold whitespace-nowrap">
-                    {colLabel(c)}
-                  </th>
-                ))}
+                {columns.map((c) => {
+                  const endSub = colEndDateShort(c);
+                  return (
+                    <th key={`${c.fiscalYear}-${c.fiscalPeriod}`} scope="col" className="px-2 sm:px-2.5 py-2 text-right font-semibold whitespace-nowrap">
+                      <div>{colLabel(c)}</div>
+                      {endSub && (
+                        <div className="text-[9px] font-normal normal-case tracking-normal text-gray-400 dark:text-gray-500">
+                          {endSub}
+                        </div>
+                      )}
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-gray-800/80">
@@ -383,7 +407,12 @@ export function FinancialStatementsTable({
         />
       </div>
       <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-gray-400 dark:text-gray-500">
-        <p>Source: SEC EDGAR XBRL filings. Values in USD; newest period on the left. Free CSV export included.</p>
+        <p>
+          Source: SEC EDGAR XBRL filings (10-K / 10-Q). Values in USD; fiscal period with calendar period-end date shown.{' '}
+          {periodMode === 'quarterly' && kind !== 'balance'
+            ? 'Quarterly income & cash-flow figures are de-cumulated to standalone 3-month quarters.'
+            : 'Newest period on the left.'}
+        </p>
         <span className="sm:hidden shrink-0 font-medium text-blue-600/80 dark:text-blue-400/80">Swipe →</span>
       </div>
     </div>

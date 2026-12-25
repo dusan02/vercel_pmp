@@ -49,7 +49,10 @@ function latestShares(stmts: FinancialStatement[], before?: number): number | nu
     return null;
 }
 
-export function buildSnapshotCells(statements: FinancialStatement[] | undefined): Cell[] | null {
+export function buildSnapshotCells(
+    statements: FinancialStatement[] | undefined,
+    canonicalTtmEps?: number | null,
+): Cell[] | null {
     if (!statements?.length) return null;
 
     const sorted = [...statements].sort(
@@ -73,8 +76,13 @@ export function buildSnapshotCells(statements: FinancialStatement[] | undefined)
         ? ttm.operatingCashFlow - Math.abs(ttm.capex) : null;
     const prevFcf = prevTtm && prevTtm.operatingCashFlow != null && prevTtm.capex != null
         ? prevTtm.operatingCashFlow - Math.abs(prevTtm.capex) : null;
-    const eps = ttm.netIncome != null && shares ? ttm.netIncome / shares : null;
-    const prevEps = prevTtm?.netIncome != null && prevShares ? prevTtm.netIncome / prevShares : null;
+    // Prefer canonical TTM EPS (metrics.currentEps: common NI / Ticker shares)
+    // so TTM Snapshot EPS and Key Metrics EPS (TTM) never disagree on the same card.
+    const eps = canonicalTtmEps != null && Number.isFinite(canonicalTtmEps)
+        ? canonicalTtmEps
+        : (ttm.netIncome != null && shares ? ttm.netIncome / shares : null);
+    const prevNi = prevTtm?.netIncomeCommon ?? prevTtm?.netIncome ?? null;
+    const prevEps = prevNi != null && prevShares ? prevNi / prevShares : null;
 
     const money = (v: number | null, prev: number | null): Cell | null => {
         if (v == null) return null;

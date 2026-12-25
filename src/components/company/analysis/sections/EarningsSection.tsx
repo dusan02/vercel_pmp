@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { EarningsSSRRow } from '@/lib/seo/earningsSSR';
 import type { FinancialStatement } from '../types';
 import type { PriceTargetData, RecommendationData } from './AnalystConsensusSection';
+import { filterStatementsByViewMode } from '@/lib/utils/chartUtils';
 
 /** A recent row is only worth rendering if it carries at least one real number. */
 function hasUsefulData(e: EarningsSSRRow): boolean {
@@ -66,17 +67,15 @@ export function EarningsSection({
 }: EarningsSectionProps) {
   const calendarRecent = recent.filter(hasUsefulData);
 
-  // Augment sparse EarningsCalendar history with quarterly SEC filing actuals
-  // so every stock displays a full 6-8 quarter earnings track record.
+  // Augment sparse EarningsCalendar history with de-cumulated standalone
+  // quarterly SEC filing actuals (never raw 6M/9M YTD cumulative rows) so
+  // every stock displays an accurate 6-8 quarter earnings track record.
   const usefulRecent: EarningsSSRRow[] = [...calendarRecent];
   if (usefulRecent.length < 6 && quarterlyStatements && quarterlyStatements.length > 0) {
     const existingDates = new Set(usefulRecent.map((r) => r.date.slice(0, 7))); // YYYY-MM dedupe
-    const qRows = quarterlyStatements
-      .filter(
-        (s) =>
-          (s.period === 'quarterly' || (s.fiscalPeriod && s.fiscalPeriod.startsWith('Q'))) &&
-          (s.revenue != null || s.netIncome != null),
-      )
+    const discreteQuarters = filterStatementsByViewMode(quarterlyStatements, 'quarterly');
+    const qRows = discreteQuarters
+      .filter((s) => s.revenue != null || s.netIncome != null)
       .sort((a, b) => new Date(b.endDate).getTime() - new Date(a.endDate).getTime());
 
     for (const q of qRows) {

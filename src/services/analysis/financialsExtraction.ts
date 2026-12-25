@@ -224,18 +224,17 @@ export function extractFinancialsFromReport(report: any, options: ExtractionOpti
         };
     }
 
-    // ── 1. Revenue: Commercial Sales vs. Bank Net/Gross Protection ──
-    let revenue = extract(report, 'ic', [
+    // ── 1. Revenue: Commercial Sales vs. Consolidated Total vs. Bank Protection ──
+    // Multi-stream companies (e.g. UNH: insurance premiums + Optum contracts; WMT:
+    // retail sales + membership income) report a narrower ASC 606 contract-revenue
+    // tag alongside consolidated `us-gaap_Revenues`. When both are present on the
+    // income statement and consolidated Revenues materially exceeds contract revenue
+    // (>2%), consolidated Revenues is the true top line.
+    const contractRevenue = extract(report, 'ic', [
         'us-gaap_RevenueFromContractWithCustomerExcludingAssessedTax',
         'RevenueFromContractWithCustomerExcludingAssessedTax',
         'us-gaap_SalesRevenueNet',
         'SalesRevenueNet',
-        'us-gaap_Revenues',
-        'Revenues',
-        'us-gaap_TotalRevenuesAndOtherIncome',
-        'TotalRevenuesAndOtherIncome',
-        'us-gaap_RevenuesNetOfInterestExpense',
-        'RevenuesNetOfInterestExpense',
         'us-gaap_HealthCareOrganizationRevenue',
         'HealthCareOrganizationRevenue',
         'us-gaap_RevenueFromContractWithCustomerIncludingAssessedTax',
@@ -250,6 +249,25 @@ export function extractFinancialsFromReport(report: any, options: ExtractionOpti
         'us-gaap_RegulatedOperatingRevenue',
         'RegulatedOperatingRevenue',
     ]);
+    const consolidatedRevenue = extract(report, 'ic', [
+        'us-gaap_Revenues',
+        'Revenues',
+        'us-gaap_TotalRevenuesAndOtherIncome',
+        'TotalRevenuesAndOtherIncome',
+        'us-gaap_RevenuesNetOfInterestExpense',
+        'RevenuesNetOfInterestExpense',
+    ]);
+
+    let revenue: number | null;
+    if (
+        consolidatedRevenue !== null &&
+        contractRevenue !== null &&
+        consolidatedRevenue > contractRevenue * 1.02
+    ) {
+        revenue = consolidatedRevenue;
+    } else {
+        revenue = contractRevenue ?? consolidatedRevenue;
+    }
 
     let revenueModel: RevenueModel = revenue !== null ? 'COMMERCIAL' : 'UNKNOWN';
 
@@ -333,6 +351,9 @@ export function extractFinancialsFromReport(report: any, options: ExtractionOpti
     }
 
     // ── 3. Gross Profit ──
+    // NOTE: Never fall back to `revenue - CostsAndExpenses` — `CostsAndExpenses`
+    // includes R&D, SG&A, and D&A, so subtracting it yields EBIT, not Gross Profit
+    // (previously caused Visa GP === EBIT and mixed MCD FY vs quarterly GM).
     let grossProfit = extract(report, 'ic', [
         'us-gaap_GrossProfit',
         'GrossProfit',
@@ -347,14 +368,9 @@ export function extractFinancialsFromReport(report: any, options: ExtractionOpti
             grossProfit = revenue - cogs;
         }
     }
-    if (grossProfit === null && revenue !== null) {
-        const costsAndExpenses = extract(report, 'ic', [
-            'us-gaap_CostsAndExpenses',
-            'CostsAndExpenses',
-        ]);
-        if (costsAndExpenses !== null) {
-            grossProfit = revenue - costsAndExpenses;
-        }
+    // Accounting invariant: Gross Profit cannot exceed Revenue (allowing 0.1% rounding).
+    if (grossProfit !== null && revenue !== null && revenue > 0 && grossProfit > revenue * 1.001) {
+        grossProfit = null;
     }
 
     // ── 4. EBIT ──
@@ -365,25 +381,38 @@ export function extractFinancialsFromReport(report: any, options: ExtractionOpti
     ]);
     const ebitIsReported = ebit !== null;
     if (ebit === null && grossProfit !== null) {
-        const rnde = extract(report, 'ic', [
-            'us-gaap_ResearchAndDevelopmentExpense',
-            'ResearchAndDevelopmentExpense',
-        ]) || 0;
-        const sgae = extract(report, 'ic', [
-            'us-gaap_SellingGeneralAndAdministrativeExpense',
-            'SellingGeneralAndAdministrativeExpense',
-        ]) || 0;
-        ebit = grossProfit - rnde - sgae;
+        // Prefer total reported OperatingExpenses before individual R&D/SG&A lines.
+        const operatingExpenses = extract(report, 'ic', [
+            'us-gaap_OperatingExpenses',
+            'OperatingExpenses',
+        ]);
+        if (operatingExpenses !== null) {
+            ebit = grossProfit - operatingExpenses;
+        }
     }
     if (ebit === null && revenue !== null) {
+        // Total CostsAndExpenses (includes COGS + OpEx) directly derives operating income.
         const costsAndExpenses = extract(report, 'ic', [
-            'us-gaap_CostsAndExpenses', 'us-gaap_CostOfRevenue',
-            'us-gaap_CostOfGoodsAndServicesSold', 'us-gaap_CostOfGoodsSold',
-            'CostsAndExpenses', 'CostOfRevenue',
-            'CostOfGoodsAndServicesSold', 'CostOfGoodsSold',
+            'us-gaap_CostsAndExpenses',
+            'CostsAndExpenses',
         ]);
         if (costsAndExpenses !== null) {
             ebit = revenue - costsAndExpenses;
+        }
+    }
+    if (ebit === null && grossProfit !== null) {
+        const rnde = extract(report, 'ic', [
+            'us-gaap_ResearchAndDevelopmentExpense',
+            'ResearchAndDevelopmentExpense',
+        ]);
+        const sgae = extract(report, 'ic', [
+            'us-gaap_SellingGeneralAndAdministrativeExpense',
+            'SellingGeneralAndAdministrativeExpense',
+        ]);
+        // Require SG&A to be present before subtracting — silently treating missing
+        // SG&A as $0 fabricated massively inflated EBIT (e.g. LLY Q3 FY26 +105%).
+        if (sgae !== null) {
+            ebit = grossProfit - (rnde ?? 0) - sgae;
         }
     }
 
@@ -586,13 +615,15 @@ export function extractFinancialsFromReport(report: any, options: ExtractionOpti
         totalDebt = (longTermDebt || 0) + (shortTermDebt || 0);
     }
     if (totalDebt === null) {
+        // NOTE: `LiabilitiesNoncurrent` is intentionally excluded — it bundles
+        // deferred taxes, operating leases, unearned revenue, and pensions.
         totalDebt = extract(report, 'bs', [
             'us-gaap_DebtLongtermAndShorttermCombined', 'us-gaap_DebtAndCapitalLeaseObligations',
             'us-gaap_LongTermDebtAndShortTermDebt', 'us-gaap_DebtInstrumentCarryingAmount',
-            'us-gaap_NotesPayable', 'us-gaap_LiabilitiesNoncurrent',
+            'us-gaap_NotesPayable',
             'DebtLongtermAndShorttermCombined', 'DebtAndCapitalLeaseObligations',
             'LongTermDebtAndShortTermDebt', 'DebtInstrumentCarryingAmount',
-            'NotesPayable', 'LiabilitiesNoncurrent',
+            'NotesPayable',
         ]);
     }
 

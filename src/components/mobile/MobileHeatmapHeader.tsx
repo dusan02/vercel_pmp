@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { Search } from 'lucide-react';
 import type { HeatmapMetric } from '@/lib/heatmap/types';
 import { HEATMAP_METRICS, HEATMAP_METRIC_GROUPS } from '@/lib/heatmap/metricValue';
-import { BrandLogo } from '../BrandLogo';
 import { LoginButton } from '../LoginButton';
 import { ThemeToggle } from '../ThemeToggle';
 
@@ -38,14 +37,15 @@ export const MobileHeatmapHeader: React.FC<MobileHeatmapHeaderProps> = ({
       flexShrink: 0,
     }}
   >
-    {/* Brand */}
+    {/* Brand — always render light mark because header background is dark glass in both themes */}
     <Link
       href="/"
       prefetch={false}
       aria-label="PreMarket Price home"
       className="flex items-center gap-2 flex-shrink-0 hover:opacity-80 transition-opacity"
     >
-      <BrandLogo size={22} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand-mark-light.png" alt="PreMarket Price" style={{ height: 22, width: 'auto' }} />
       <span style={{ color: '#fff', fontWeight: 700, fontSize: '13px', letterSpacing: '-0.01em' }}>
         PreMarketPrice
       </span>
@@ -115,9 +115,9 @@ export const MobileHeatmapHeader: React.FC<MobileHeatmapHeaderProps> = ({
       <Search size={14} />
     </Link>
 
-    {/* Theme Toggle */}
+    {/* Theme Toggle — white icon on dark glass background for WCAG contrast */}
     <div className="flex-shrink-0">
-      <ThemeToggle />
+      <ThemeToggle className="text-white/90 hover:bg-white/10" />
     </div>
 
     {/* Login */}

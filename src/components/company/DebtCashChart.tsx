@@ -87,8 +87,11 @@ export default function DebtCashChart({ statements }: DebtCashChartProps) {
                 <div className="flex items-center gap-2">
                     <ChartViewToggle viewMode={viewMode} onChange={setViewMode} />
                     {isNetCash && (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                            Net Cash Position
+                        <span
+                            className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
+                            title={`Cash exceeded financial debt in ${latestData.name}. Switch to Quarterly for the most recent interim balance sheet.`}
+                        >
+                            Net Cash ({latestData.name})
                         </span>
                     )}
                 </div>
