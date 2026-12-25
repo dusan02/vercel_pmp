@@ -35,8 +35,12 @@ export const isAnnualPeriod = (p: string | null): boolean => p === 'FY' || p ===
  * @returns TTMResult with all TTM fields, or null values if TTM can't be computed
  */
 export function computeTTM(stmts: FinancialStatement[]): TTMResult {
-    const quarterlyStmts = stmts.filter(s => !isAnnualPeriod(s.fiscalPeriod));
-    const annualStmts = stmts.filter(s => isAnnualPeriod(s.fiscalPeriod));
+    // Defensively sort descending by endDate so unsorted callers never pick a stale row
+    const sorted = [...stmts].sort(
+        (a, b) => new Date(b.endDate).getTime() - new Date(a.endDate).getTime(),
+    );
+    const quarterlyStmts = sorted.filter(s => !isAnnualPeriod(s.fiscalPeriod));
+    const annualStmts = sorted.filter(s => isAnnualPeriod(s.fiscalPeriod));
 
     const latestQ = quarterlyStmts[0] ?? null;
     const newestAnnual = annualStmts[0] ?? null;
@@ -63,12 +67,23 @@ export function computeTTM(stmts: FinancialStatement[]): TTMResult {
         : null;
 
     const canTtm = !latestAnnualIsNewer && !!(latestQ && matchingFY && prevYearSameQ);
+    const revTtmActive = !!(
+        canTtm
+        && latestQ?.revenue != null
+        && latestFY?.revenue != null
+        && prevYearSameQ?.revenue != null
+    );
     const niTtmActive = !!(
         canTtm
         && latestQ?.netIncome != null
         && latestFY?.netIncome != null
         && prevYearSameQ?.netIncome != null
     );
+    // When core TTM (revenue or net income) is active on the newer quarterly period,
+    // all TTM flow fields must stay period-aligned — never mix current-quarter TTM
+    // revenue with a stale prior-FY EBIT/OCF/CapEx when a quarterly field is null
+    // (e.g. JPM Q3 FY26 revenue vs Dec 2025 FY EBIT).
+    const ttmActive = revTtmActive || niTtmActive;
 
     function ttmVal(field: keyof FinancialStatement, absFields = false): number | null {
         if (canTtm && latestQ && latestFY && prevYearSameQ) {
@@ -82,10 +97,7 @@ export function computeTTM(stmts: FinancialStatement[]): TTMResult {
                 return qVal + fyVal - prevQVal;
             }
         }
-        // Keep netIncomeCommon period-aligned with netIncome: when netIncome
-        // succeeded on the 3-row TTM triad, do not fall back to an older
-        // single-FY netIncomeCommon.
-        if (field === 'netIncomeCommon' && niTtmActive) return null;
+        if (ttmActive) return null;
         const fb = (latestFY as any)?.[field] as number | null;
         return fb != null && absFields ? Math.abs(fb) : fb ?? null;
     }
@@ -127,8 +139,10 @@ export function computeTTMAtDate(stmts: FinancialStatement[], date: Date): {
     capex: number | null;
 } {
     // Sort descending by endDate to ensure latest-first ordering
-    const sorted = [...stmts].sort((a, b) => b.endDate.getTime() - a.endDate.getTime());
-    const stmtsBeforeDate = sorted.filter(s => s.endDate.getTime() <= date.getTime());
+    const sorted = [...stmts].sort(
+        (a, b) => new Date(b.endDate).getTime() - new Date(a.endDate).getTime(),
+    );
+    const stmtsBeforeDate = sorted.filter(s => new Date(s.endDate).getTime() <= date.getTime());
     const quarterlyBeforeDate = stmtsBeforeDate.filter(s => !isAnnualPeriod(s.fiscalPeriod));
     const annualBeforeDate = stmtsBeforeDate.filter(s => isAnnualPeriod(s.fiscalPeriod));
     const latestQ = quarterlyBeforeDate[0] ?? null;
@@ -158,6 +172,14 @@ export function computeTTMAtDate(stmts: FinancialStatement[], date: Date): {
     // Fallback: latest available FY value when the primary formula can't run
     // (missing matching FY or prevYearSameQ, or FY is already the newest row).
     const fallbackFY = newestAnnualBeforeDate ?? null;
+    const revTtmActive = !!(
+        latestQ
+        && matchingFY
+        && prevYearSameQ
+        && latestQ.revenue != null
+        && matchingFY.revenue != null
+        && prevYearSameQ.revenue != null
+    );
     const niTtmActive = !!(
         latestQ
         && matchingFY
@@ -166,6 +188,7 @@ export function computeTTMAtDate(stmts: FinancialStatement[], date: Date): {
         && matchingFY.netIncome != null
         && prevYearSameQ.netIncome != null
     );
+    const ttmActive = revTtmActive || niTtmActive;
 
     function field(name: 'netIncome' | 'netIncomeCommon' | 'revenue' | 'ebit' | 'operatingCashFlow' | 'capex', absField = false): number | null {
         if (latestQ && matchingFY && prevYearSameQ) {
@@ -177,7 +200,7 @@ export function computeTTMAtDate(stmts: FinancialStatement[], date: Date): {
                 return q + fy - pq;
             }
         }
-        if (name === 'netIncomeCommon' && niTtmActive) return null;
+        if (ttmActive) return null;
         const fb = fallbackFY?.[name];
         return fb != null && absField ? Math.abs(fb) : fb ?? null;
     }

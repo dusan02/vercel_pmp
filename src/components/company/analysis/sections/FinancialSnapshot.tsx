@@ -102,8 +102,7 @@ export function buildSnapshotCells(
     const cells: Cell[] = defs.flatMap(([label, cur, prev, isPerShare]) => {
         if (cur == null) return [];
         if (isPerShare) {
-            const cents = Math.abs(cur) < 10 ? 2 : 1;
-            return [{ label, main: cur.toFixed(cents), suffix: '', yoy: yoyPct(cur, prev) }];
+            return [{ label, main: cur.toFixed(2), suffix: '', yoy: yoyPct(cur, prev) }];
         }
         const cell = money(cur, prev);
         return cell ? [{ ...cell, label }] : [];

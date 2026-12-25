@@ -33,39 +33,68 @@ export function filterStatementsByViewMode(
         s.period !== 'annual'
     );
 
-    // Group by fiscal year, sort each year's quarters ascending
-    const byYear = new Map<number, FinancialStatement[]>();
+    // Group by fiscal year and deduplicate per quarter number (keep newest endDate)
+    const byYear = new Map<number, Map<number, FinancialStatement>>();
     for (const s of quarterly) {
+        const qNum = parseQuarterNum(s.fiscalPeriod);
+        if (qNum === 0) continue;
         const year = s.fiscalYear;
-        if (!byYear.has(year)) byYear.set(year, []);
-        byYear.get(year)!.push(s);
+        if (!byYear.has(year)) byYear.set(year, new Map());
+        const yearMap = byYear.get(year)!;
+        const existing = yearMap.get(qNum);
+        if (!existing || new Date(s.endDate).getTime() > new Date(existing.endDate).getTime()) {
+            yearMap.set(qNum, s);
+        }
+    }
+
+    // Index annual FY rows per fiscal year (newest endDate wins if duplicated)
+    const fyByYear = new Map<number, FinancialStatement>();
+    for (const s of statements) {
+        if (s.fiscalPeriod === 'FY') {
+            const existing = fyByYear.get(s.fiscalYear);
+            if (!existing || new Date(s.endDate).getTime() > new Date(existing.endDate).getTime()) {
+                fyByYear.set(s.fiscalYear, s);
+            }
+        }
     }
 
     const result: FinancialStatement[] = [];
 
-    for (const [year, quarters] of byYear) {
-        // Sort by quarter number ascending (Q1, Q2, Q3, Q4)
-        quarters.sort((a, b) => {
-            const qa = parseInt(a.fiscalPeriod?.replace('Q', '') || '0');
-            const qb = parseInt(b.fiscalPeriod?.replace('Q', '') || '0');
-            return qa - qb;
-        });
+    for (const [year, qMap] of byYear) {
+        // Sort quarter numbers ascending (1, 2, 3, 4)
+        const qNums = Array.from(qMap.keys()).sort((a, b) => a - b);
+        const fyStmt = fyByYear.get(year);
 
-        // Find the FY statement for this year (to derive Q4 = FY - Q3_YTD)
-        const fyStmt = statements.find(s => s.fiscalPeriod === 'FY' && s.fiscalYear === year);
-
-        for (let i = 0; i < quarters.length; i++) {
-            const q = quarters[i]!;
-            const qNum = parseInt(q.fiscalPeriod?.replace('Q', '') || '0');
+        for (const qNum of qNums) {
+            const q = qMap.get(qNum)!;
 
             if (qNum === 1) {
-                // Q1 is already standalone (3 months)
-                result.push(q);
+                // Q1 is already standalone (3 months); normalize capex/sbc magnitudes
+                result.push({
+                    ...q,
+                    capex: q.capex != null ? Math.abs(q.capex) : null,
+                    sbc: q.sbc != null ? Math.abs(q.sbc) : null,
+                });
             } else {
-                // Q2 = Q2_YTD - Q1, Q3 = Q3_YTD - Q2_YTD
-                const prevQ = quarters[i - 1];
+                // Require the EXACT immediately preceding quarter (qNum - 1).
+                // Never subtract a non-contiguous quarter (e.g. Q3_YTD - Q1 = 6M)
+                // and NEVER emit raw cumulative 6M/9M YTD values as a standalone quarter.
+                // Point-in-time balance-sheet fields remain intact; all flow fields become null.
+                const prevQ = qMap.get(qNum - 1);
                 if (!prevQ) {
-                    result.push(q);
+                    result.push({
+                        ...q,
+                        id: q.id,
+                        revenue: null,
+                        netIncome: null,
+                        ...(q.netIncomeCommon !== undefined ? { netIncomeCommon: null } : {}),
+                        ebit: null,
+                        grossProfit: null,
+                        operatingCashFlow: null,
+                        capex: null,
+                        sbc: null,
+                        ...(q.interestExpense !== undefined ? { interestExpense: null } : {}),
+                    });
                     continue;
                 }
                 const deCumulated: FinancialStatement = {
@@ -73,19 +102,25 @@ export function filterStatementsByViewMode(
                     id: q.id,
                     revenue: deCumulate(q.revenue, prevQ.revenue),
                     netIncome: deCumulate(q.netIncome, prevQ.netIncome),
+                    ...(q.netIncomeCommon !== undefined
+                        ? { netIncomeCommon: deCumulate(q.netIncomeCommon, prevQ.netIncomeCommon) }
+                        : {}),
                     ebit: deCumulate(q.ebit, prevQ.ebit),
                     grossProfit: deCumulate(q.grossProfit, prevQ.grossProfit),
                     operatingCashFlow: deCumulate(q.operatingCashFlow, prevQ.operatingCashFlow),
-                    capex: deCumulate(q.capex, prevQ.capex),
-                    sbc: deCumulate(q.sbc, prevQ.sbc),
+                    capex: deCumulateAbs(q.capex, prevQ.capex),
+                    sbc: deCumulateAbs(q.sbc, prevQ.sbc),
+                    ...(q.interestExpense !== undefined
+                        ? { interestExpense: deCumulate(q.interestExpense, prevQ.interestExpense) }
+                        : {}),
                 };
                 result.push(deCumulated);
             }
         }
 
-        // If we have FY but no Q4, derive Q4 = FY - Q3_YTD
-        if (fyStmt && !quarters.some(q => q!.fiscalPeriod === 'Q4')) {
-            const q3 = quarters.find(q => q!.fiscalPeriod === 'Q3');
+        // If we have FY but no explicit Q4, derive Q4 = FY - Q3_YTD (only when Q3 exists)
+        if (fyStmt && !qMap.has(4)) {
+            const q3 = qMap.get(3);
             if (q3) {
                 const q4: FinancialStatement = {
                     ...fyStmt,
@@ -94,11 +129,17 @@ export function filterStatementsByViewMode(
                     period: 'Q4',
                     revenue: deCumulate(fyStmt.revenue, q3.revenue),
                     netIncome: deCumulate(fyStmt.netIncome, q3.netIncome),
+                    ...(fyStmt.netIncomeCommon !== undefined
+                        ? { netIncomeCommon: deCumulate(fyStmt.netIncomeCommon, q3.netIncomeCommon) }
+                        : {}),
                     ebit: deCumulate(fyStmt.ebit, q3.ebit),
                     grossProfit: deCumulate(fyStmt.grossProfit, q3.grossProfit),
                     operatingCashFlow: deCumulate(fyStmt.operatingCashFlow, q3.operatingCashFlow),
-                    capex: deCumulate(fyStmt.capex, q3.capex),
-                    sbc: deCumulate(fyStmt.sbc, q3.sbc),
+                    capex: deCumulateAbs(fyStmt.capex, q3.capex),
+                    sbc: deCumulateAbs(fyStmt.sbc, q3.sbc),
+                    ...(fyStmt.interestExpense !== undefined
+                        ? { interestExpense: deCumulate(fyStmt.interestExpense, q3.interestExpense) }
+                        : {}),
                 };
                 result.push(q4);
             }
@@ -108,10 +149,23 @@ export function filterStatementsByViewMode(
     return result;
 }
 
-function deCumulate(current: number | null, prev: number | null): number | null {
-    if (current == null) return null;
-    if (prev == null) return current;
+function parseQuarterNum(fiscalPeriod: string | undefined | null): number {
+    if (!fiscalPeriod) return 0;
+    const match = fiscalPeriod.match(/Q([1-4])/i);
+    return match ? parseInt(match[1]!, 10) : 0;
+}
+
+function deCumulate(current: number | null | undefined, prev: number | null | undefined): number | null {
+    // Both periods must be present — never fall back to raw cumulative YTD `current`
+    if (current == null || prev == null) return null;
     return current - prev;
+}
+
+function deCumulateAbs(current: number | null | undefined, prev: number | null | undefined): number | null {
+    // CapEx & SBC sign conventions vary across providers (Finnhub positive vs SimFin negative);
+    // de-cumulate using magnitudes just like computeDiscreteQuarter in ttm.ts.
+    if (current == null || prev == null) return null;
+    return Math.abs(current) - Math.abs(prev);
 }
 
 export function formatChartYAxis(value: number): string {

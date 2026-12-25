@@ -58,13 +58,15 @@ const ROWS_BY_KIND: Record<StatementKind, MetricRowDef[]> = {
     },
     {
       key: 'eps',
-      label: 'Diluted EPS',
+      label: 'EPS (Derived)',
       bold: true,
       unit: 'perShare',
-      getValue: (s) =>
-        s.netIncome != null && s.sharesOutstanding != null && s.sharesOutstanding > 0
-          ? s.netIncome / s.sharesOutstanding
-          : null,
+      getValue: (s) => {
+        const ni = s.netIncomeCommon ?? s.netIncome;
+        return ni != null && s.sharesOutstanding != null && s.sharesOutstanding > 0
+          ? ni / s.sharesOutstanding
+          : null;
+      },
     },
     { key: 'shares', label: 'Shares Outstanding', unit: 'shares', getValue: (s) => s.sharesOutstanding },
   ],
@@ -147,6 +149,18 @@ function colEndDateShort(s: FinancialStatement): string | null {
   return d.toLocaleDateString('en-US', { month: 'short', year: '2-digit', timeZone: 'UTC' });
 }
 
+/**
+ * Match the true prior-year statement by (fiscalYear - 1, fiscalPeriod)
+ * rather than positional index arithmetic (which breaks whenever any
+ * intermediate quarter or year is missing from history).
+ */
+export function findPriorYearStatement(
+  stmt: FinancialStatement,
+  byPeriodKey: ReadonlyMap<string, FinancialStatement>,
+): FinancialStatement | undefined {
+  return byPeriodKey.get(`${stmt.fiscalYear - 1}-${stmt.fiscalPeriod}`);
+}
+
 export function FinancialStatementsTable({
   ticker,
   statements,
@@ -158,7 +172,7 @@ export function FinancialStatementsTable({
   const [periodMode, setPeriodMode] = useState<PeriodMode>('annual');
   const [valueMode, setValueMode] = useState<ValueMode>('usd');
 
-  const columns = useMemo(() => {
+  const { columns, stmtByPeriodKey } = useMemo(() => {
     // Balance sheet items are point-in-time snapshots (never de-cumulate),
     // while Income Statement and Cash Flow quarterly rows in the DB store
     // cumulative YTD flows (Q2=6M, Q3=9M) and must be de-cumulated into
@@ -172,16 +186,22 @@ export function FinancialStatementsTable({
             )
           : filterStatementsByViewMode(statements, 'quarterly');
 
-    // Deduplicate by fiscalYear+fiscalPeriod, sort newest -> oldest, cap at 10Y / 12Q
+    // Deduplicate by fiscalYear+fiscalPeriod (newest endDate wins), sort newest -> oldest
     const byKey = new Map<string, FinancialStatement>();
     for (const s of source) {
       const k = `${s.fiscalYear}-${s.fiscalPeriod}`;
-      if (!byKey.has(k)) byKey.set(k, s);
+      const existing = byKey.get(k);
+      if (!existing || new Date(s.endDate).getTime() > new Date(existing.endDate).getTime()) {
+        byKey.set(k, s);
+      }
     }
     const sorted = Array.from(byKey.values()).sort(
       (a, b) => new Date(b.endDate).getTime() - new Date(a.endDate).getTime(),
     );
-    return sorted.slice(0, periodMode === 'annual' ? 10 : 12);
+    return {
+      columns: sorted.slice(0, periodMode === 'annual' ? 10 : 12),
+      stmtByPeriodKey: byKey,
+    };
   }, [statements, periodMode, kind]);
 
   const rows = ROWS_BY_KIND[kind];
@@ -193,9 +213,8 @@ export function FinancialStatementsTable({
     if (val == null || !Number.isFinite(val)) return { text: '—' };
 
     if (valueMode === 'yoy') {
-      // Compare against prior year (colIdx + 1 for annual, colIdx + 4 for quarterly)
-      const prevIdx = periodMode === 'annual' ? colIdx + 1 : colIdx + 4;
-      const prevStmt = columns[prevIdx];
+      // Compare strictly against the same fiscal period in the prior fiscal year
+      const prevStmt = findPriorYearStatement(stmt, stmtByPeriodKey);
       if (!prevStmt) return { text: '—' };
       const prevVal = row.getValue(prevStmt);
       if (prevVal == null || !Number.isFinite(prevVal) || prevVal === 0) return { text: '—' };
@@ -409,6 +428,7 @@ export function FinancialStatementsTable({
       <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-gray-400 dark:text-gray-500">
         <p>
           Source: SEC EDGAR XBRL filings (10-K / 10-Q). Values in USD; fiscal period with calendar period-end date shown.{' '}
+          {kind === 'income' ? 'EPS (Derived) = Net Income / Period Shares. ' : ''}
           {periodMode === 'quarterly' && kind !== 'balance'
             ? 'Quarterly income & cash-flow figures are de-cumulated to standalone 3-month quarters.'
             : 'Newest period on the left.'}

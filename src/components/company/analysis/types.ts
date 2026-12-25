@@ -22,6 +22,7 @@ export interface FinancialStatement {
     fiscalPeriod: string;
     revenue: number | null;
     netIncome: number | null;
+    netIncomeCommon?: number | null;
     ebit: number | null;
     grossProfit: number | null;
     operatingCashFlow: number | null;

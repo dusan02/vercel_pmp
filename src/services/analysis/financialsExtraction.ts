@@ -250,12 +250,14 @@ export function extractFinancialsFromReport(report: any, options: ExtractionOpti
         'RegulatedOperatingRevenue',
     ]);
     const consolidatedRevenue = extract(report, 'ic', [
+        // Bank net revenue (NII + noninterest income, net of interest expense) MUST take
+        // precedence over gross `Revenues` so banks reporting both never double-count interest.
+        'us-gaap_RevenuesNetOfInterestExpense',
+        'RevenuesNetOfInterestExpense',
         'us-gaap_Revenues',
         'Revenues',
         'us-gaap_TotalRevenuesAndOtherIncome',
         'TotalRevenuesAndOtherIncome',
-        'us-gaap_RevenuesNetOfInterestExpense',
-        'RevenuesNetOfInterestExpense',
     ]);
 
     let revenue: number | null;
@@ -400,21 +402,12 @@ export function extractFinancialsFromReport(report: any, options: ExtractionOpti
             ebit = revenue - costsAndExpenses;
         }
     }
-    if (ebit === null && grossProfit !== null) {
-        const rnde = extract(report, 'ic', [
-            'us-gaap_ResearchAndDevelopmentExpense',
-            'ResearchAndDevelopmentExpense',
-        ]);
-        const sgae = extract(report, 'ic', [
-            'us-gaap_SellingGeneralAndAdministrativeExpense',
-            'SellingGeneralAndAdministrativeExpense',
-        ]);
-        // Require SG&A to be present before subtracting — silently treating missing
-        // SG&A as $0 fabricated massively inflated EBIT (e.g. LLY Q3 FY26 +105%).
-        if (sgae !== null) {
-            ebit = grossProfit - (rnde ?? 0) - sgae;
-        }
-    }
+    // NOTE: Partial OpEx subtraction (`grossProfit - R&D - SG&A`) is intentionally
+    // disallowed. Filers such as LLY and JNJ report R&D under alternate XBRL tags
+    // (e.g. `ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost`) or have
+    // separate amortization/restructuring lines; subtracting only SG&A + standard R&D
+    // overstated EBIT by +67% (LLY) to +149% (JNJ). Prefer `null` (N/A) over a
+    // fabricated EBIT when no complete operating-income or total-OpEx tag is present.
 
     // ── 5. Operating Cash Flow ──
     const operatingCashFlow = extract(report, 'cf', [
