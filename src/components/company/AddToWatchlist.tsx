@@ -7,6 +7,7 @@ import { MoveAlertButton } from '@/components/notifications/MoveAlertButton';
 
 interface AddToFavoritesProps {
   ticker: string;
+  compact?: boolean;
 }
 
 /**
@@ -15,7 +16,7 @@ interface AddToFavoritesProps {
  * useUserPreferences + DB sync) — previously wrote a separate
  * 'pmp-favorites' key, which diverged and silently un-favorited tickers.
  */
-export function AddToWatchlist({ ticker }: AddToFavoritesProps) {
+export function AddToWatchlist({ ticker, compact = false }: AddToFavoritesProps) {
   const { isFavorite, toggleFavorite } = useFavorites();
   const [mounted, setMounted] = useState(false);
   const [showAlertTip, setShowAlertTip] = useState(false);
@@ -30,11 +31,13 @@ export function AddToWatchlist({ ticker }: AddToFavoritesProps) {
   if (!mounted) {
     return (
       <button
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700"
+        className={`inline-flex items-center gap-1 rounded-lg font-medium text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700 ${
+          compact ? 'px-2 py-1 text-xs' : 'gap-1.5 px-3 py-1.5 text-sm'
+        }`}
         aria-label="Add to favorites"
       >
-        <Star className="w-4 h-4" />
-        <span className="hidden sm:inline">Favorites</span>
+        <Star className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
+        <span className="hidden sm:inline">{compact ? 'Save' : 'Favorites'}</span>
       </button>
     );
   }
@@ -53,16 +56,20 @@ export function AddToWatchlist({ ticker }: AddToFavoritesProps) {
     <div className="relative inline-flex">
       <button
         onClick={handleToggle}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border ${
+        className={`inline-flex items-center rounded-lg font-medium transition-colors border whitespace-nowrap ${
+          compact ? 'gap-1 px-2 py-1 text-xs' : 'gap-1.5 px-3 py-1.5 text-sm'
+        } ${
           fav
             ? 'text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800'
             : 'text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:text-yellow-600 dark:hover:text-yellow-400 hover:border-yellow-200 dark:hover:border-yellow-800'
         }`}
         aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
-        title={fav ? 'Remove from favorites' : 'Add to favorites — no sign-up needed'}
+        title={fav ? 'In Favorites — click to remove' : 'Add to favorites — no sign-up needed'}
       >
-        <Star className={`w-4 h-4 ${fav ? 'fill-current' : ''}`} />
-        <span className="hidden sm:inline">{fav ? 'In Favorites' : 'Add to Favorites'}</span>
+        <Star className={`${compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} ${fav ? 'fill-current' : ''}`} />
+        <span className="hidden sm:inline">
+          {compact ? (fav ? 'Saved' : 'Save') : (fav ? 'In Favorites' : 'Add to Favorites')}
+        </span>
       </button>
 
       {showAlertTip && fav && (

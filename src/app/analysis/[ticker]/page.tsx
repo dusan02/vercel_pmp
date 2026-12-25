@@ -434,8 +434,8 @@ export default async function AnalysisPage({ params }: PageProps) {
             />
           )}
 
-          {/* ROW 1: Compact Hero Card (left) + Compact 6-Axis Profile Radar (right) */}
-          <div className={`mb-2.5 grid grid-cols-1 gap-3.5 ${hasPillars ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : ''} lg:items-stretch`}>
+          {/* ROW 1: Executive Hero + Integrated PMP Verdict Cockpit (left) + 6-Axis Profile Radar (right) */}
+          <div className={`mb-2.5 grid grid-cols-1 gap-3.5 ${hasPillars ? 'lg:grid-cols-[minmax(0,1fr)_20.5rem]' : ''} lg:items-stretch`}>
             <AnalysisHero
               ticker={tickerUpper}
               companyName={companyName}
@@ -468,6 +468,39 @@ export default async function AnalysisPage({ params }: PageProps) {
               websiteUrl={data?.websiteUrl ?? null}
               comparePeers={comparePeers}
               showStockCv={showStockCv}
+              verdictPanel={(isEtf || (hasPillars && pillarVals)) ? (
+                <PmpVerdict
+                  embedded
+                  hideRadarDuplicates={Boolean(hasPillars && pillarVals)}
+                  pillars={pillarVals}
+                  insufficientData={effectiveInsufficientData}
+                  pePercentile={analysisData?.valuationHistoryStats?.pe?.percentile ?? cachedAc?.pePercentile ?? null}
+                  peCurrent={displayPeRatio}
+                  peMedian={analysisData?.valuationHistoryStats?.pe?.median ?? null}
+                  peYears={analysisData?.valuationHistoryStats?.pe?.years ?? null}
+                  psPercentile={analysisData?.valuationHistoryStats?.ps?.percentile ?? null}
+                  forwardPe={analysisData?.finnhubMetrics?.forwardPe ?? data?.finnhubMetrics?.forwardPe ?? null}
+                  revenueGrowthYoY={analysisData?.finnhubMetrics?.revenueGrowth ?? data?.finnhubMetrics?.revenueGrowth ?? null}
+                  revenueCagr={analysisData?.revenueCagr ?? cachedAc?.revenueCagr ?? null}
+                  changePct={displayChangePct}
+                  moversReason={data?.moversReason ?? null}
+                  moversCategory={data?.moversCategory ?? null}
+                  moversZScore={data?.latestMoversZScore ?? null}
+                  moversRvol={data?.latestMoversRVOL ?? null}
+                  analysisData={analysisData}
+                  cache={
+                    data?.analysisCache
+                      ? {
+                          ...data.analysisCache,
+                          altmanZ: analysisData?.metrics?.altmanZ ?? data.analysisCache.altmanZ,
+                        }
+                      : null
+                  }
+                  roe={roeStat}
+                  assetType={data?.assetType ?? null}
+                  dipItem={dipData}
+                />
+              ) : undefined}
               screenBadges={matchedScreens.length > 0 ? (
                 <div className="flex flex-nowrap sm:flex-wrap items-center gap-1 overflow-x-auto scrollbar-none max-w-full" data-testid="screen-badges">
                   <span className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mr-0.5 shrink-0">Screens:</span>
@@ -505,7 +538,7 @@ export default async function AnalysisPage({ params }: PageProps) {
             formattedPrice={displayPrice != null ? formatPrice(displayPrice) : null}
             items={[
               { id: 'price-chart', label: 'Price & Valuation' },
-              { id: 'verdict-news', label: 'Verdict & News' },
+              { id: 'verdict-news', label: 'News & Catalysts' },
               ...(!isEtf ? [{ id: 'earnings-outlook', label: 'Earnings' }] : []),
               ...(!isEtf ? [{ id: 'financial-charts', label: 'Financials & Sankey' }] : []),
               ...(!isEtf ? [{ id: 'key-metrics', label: 'Key Metrics' }] : []),
@@ -529,39 +562,8 @@ export default async function AnalysisPage({ params }: PageProps) {
             />
           </div>
 
-          {/* ROW 3: 3-Column Balanced Grid — Verdict | Intraday + Catalyst | Latest News */}
-          <div id="verdict-news" className="scroll-mt-16 mb-6 grid gap-4 grid-cols-1 lg:grid-cols-3 lg:items-stretch">
-            <div className="min-w-0 h-full">
-              <PmpVerdict
-                pillars={pillarVals}
-                insufficientData={effectiveInsufficientData}
-                pePercentile={analysisData?.valuationHistoryStats?.pe?.percentile ?? cachedAc?.pePercentile ?? null}
-                peCurrent={displayPeRatio}
-                peMedian={analysisData?.valuationHistoryStats?.pe?.median ?? null}
-                peYears={analysisData?.valuationHistoryStats?.pe?.years ?? null}
-                psPercentile={analysisData?.valuationHistoryStats?.ps?.percentile ?? null}
-                forwardPe={analysisData?.finnhubMetrics?.forwardPe ?? data?.finnhubMetrics?.forwardPe ?? null}
-                revenueGrowthYoY={analysisData?.finnhubMetrics?.revenueGrowth ?? data?.finnhubMetrics?.revenueGrowth ?? null}
-                revenueCagr={analysisData?.revenueCagr ?? cachedAc?.revenueCagr ?? null}
-                changePct={displayChangePct}
-                moversReason={data?.moversReason ?? null}
-                moversCategory={data?.moversCategory ?? null}
-                moversZScore={data?.latestMoversZScore ?? null}
-                moversRvol={data?.latestMoversRVOL ?? null}
-                analysisData={analysisData}
-                cache={
-                  data?.analysisCache
-                    ? {
-                        ...data.analysisCache,
-                        altmanZ: analysisData?.metrics?.altmanZ ?? data.analysisCache.altmanZ,
-                      }
-                    : null
-                }
-                roe={roeStat}
-                assetType={data?.assetType ?? null}
-                dipItem={dipData}
-              />
-            </div>
+          {/* ROW 3: Intraday + Catalyst (Trader) | Latest News (2-col grid in Investor mode) */}
+          <div id="verdict-news" className="scroll-mt-16 mb-6 grid gap-4 grid-cols-1 lg:grid-cols-2 lg:items-stretch">
             <div data-section-role="trader" className="flex min-w-0 flex-col gap-4 h-full">
               <IntradayChart ticker={tickerUpper} />
               <MoverInsightSection

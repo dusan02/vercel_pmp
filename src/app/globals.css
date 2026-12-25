@@ -840,7 +840,15 @@ html[data-analysis-view="investor"] [data-section-role="trader"] {
 }
 @media (min-width: 1024px) {
   html[data-analysis-view="investor"] #verdict-news {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  html[data-analysis-view="investor"] #verdict-news ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 1.5rem;
+  }
+  html[data-analysis-view="investor"] #verdict-news ul > li {
+    margin-top: 0 !important;
   }
 }
 html[data-analysis-view="trader"] [data-section-role="investor"] {

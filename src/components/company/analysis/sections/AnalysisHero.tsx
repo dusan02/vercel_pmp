@@ -73,6 +73,8 @@ interface AnalysisHeroProps {
   comparePeers?: Array<{ ticker: string; href: string }>;
   /** Whether to show StockCV company-résumé links (false for ETFs and 0-statement tickers). */
   showStockCv?: boolean;
+  /** Optional embedded PMP Verdict & Thesis panel rendered in the right half of the Hero cockpit on xl+ */
+  verdictPanel?: React.ReactNode;
 }
 
 
@@ -126,6 +128,7 @@ export function AnalysisHero({
   screenBadges,
   comparePeers,
   showStockCv = true,
+  verdictPanel,
 }: AnalysisHeroProps) {
   const isClosed = marketSession === 'closed';
   const isPre = marketSession === 'pre';
@@ -162,46 +165,54 @@ export function AnalysisHero({
     !isPeDistorted(peHistory.current, peHistory.median);
 
   const displayName = formatHeroCompanyName(companyName);
+  const hasVerdict = Boolean(verdictPanel);
 
   return (
-    <div className="h-full flex flex-col gap-3 min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] px-4 py-3 sm:px-5 sm:py-3.5">
+    <div
+      className={`h-full min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] px-4 py-3 sm:px-4 sm:py-3.5 ${
+        hasVerdict
+          ? 'grid grid-cols-1 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-3.5 xl:gap-0'
+          : 'flex flex-col gap-3'
+      }`}
+    >
+      <div className={`min-w-0 flex flex-col gap-2.5 ${hasVerdict ? 'xl:pr-4' : ''}`}>
       {/* Tier 1: Logo (left) + 2-row Grid (Title & CTAs on Row 1; Full-width Price & Sector on Row 2) */}
-      <div className="flex items-start gap-3.5 min-w-0">
-        <div className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-xl border border-gray-200/90 dark:border-gray-700/80 bg-white dark:bg-gray-800/90 p-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-center">
+      <div className="flex items-start gap-3 min-w-0">
+        <div className="w-12 h-12 sm:w-[52px] sm:h-[52px] shrink-0 rounded-xl border border-gray-200/90 dark:border-gray-700/80 bg-white dark:bg-gray-800/90 p-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-center">
           <img
             src={`/api/logo/${encodeURIComponent(ticker)}?s=64&prefer=icon`}
             alt={`${displayName} (${ticker}) logo`}
-            width={56}
-            height={56}
+            width={52}
+            height={52}
             className="w-full h-full object-contain rounded-md"
             loading="eager"
           />
         </div>
 
-        <div className="min-w-0 flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5">
+        <div className="min-w-0 flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1">
           {/* Row 1 Left: Clean company name + ticker badge */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0 lg:col-start-1 lg:row-start-1">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0 lg:col-start-1 lg:row-start-1">
             <h1
               title={companyName !== displayName ? companyName : undefined}
-              className="text-lg sm:text-2xl font-bold text-gray-900 dark:text-white tracking-tight leading-tight"
+              className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white tracking-tight leading-tight"
             >
               {displayName}
             </h1>
-            <span className="inline-flex items-center rounded-md border border-gray-200/80 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 text-xs font-bold tracking-wide text-gray-700 dark:text-gray-200 shrink-0">
+            <span className="inline-flex items-center rounded-md border border-gray-200/80 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-gray-700 dark:text-gray-200 shrink-0">
               {ticker}
             </span>
           </div>
 
           {/* Row 2 Full Width (spans under CTAs on lg+ so price & sector stay on one clean line) */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 lg:col-start-1 lg:row-start-2 lg:col-span-2">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 lg:col-start-1 lg:row-start-2 lg:col-span-2">
             {price != null && (
               <div className="inline-flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                <span className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white tabular-nums leading-none">
+                <span className="text-xl font-bold text-gray-900 dark:text-white tabular-nums leading-none">
                   ${formatPrice(price)}
                 </span>
                 {displayPct != null && (
                   <span
-                    className={`text-sm sm:text-base font-bold tabular-nums leading-none ${
+                    className={`text-sm font-bold tabular-nums leading-none ${
                       displayPct > 0
                         ? 'text-green-600 dark:text-green-400'
                         : displayPct < 0
@@ -268,16 +279,18 @@ export function AnalysisHero({
           </div>
 
           {/* Row 1 Right on Desktop / Row 3 on Mobile: Action CTAs */}
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 max-w-full pt-0.5 lg:pt-0 lg:col-start-2 lg:row-start-1 lg:justify-self-end">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0 max-w-full pt-0.5 lg:pt-0 lg:col-start-2 lg:row-start-1 lg:justify-self-end">
             {showStockCv && (
               <a
                 href={`https://stockcv.com/${ticker}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 title={`Check full company CV & fundamentals of ${companyName} (${ticker}) on StockCV`}
-                className="group inline-flex items-center gap-1.5 px-2.5 py-1 sm:py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800/80 bg-gradient-to-r from-indigo-50/90 to-blue-50/70 dark:from-indigo-950/40 dark:to-blue-950/30 text-indigo-900 dark:text-indigo-200 hover:border-indigo-300 dark:hover:border-indigo-700 hover:shadow-sm transition-all"
+                className={`group inline-flex items-center gap-1 rounded-lg border border-indigo-200 dark:border-indigo-800/80 bg-gradient-to-r from-indigo-50/90 to-blue-50/70 dark:from-indigo-950/40 dark:to-blue-950/30 text-indigo-900 dark:text-indigo-200 hover:border-indigo-300 dark:hover:border-indigo-700 hover:shadow-sm transition-all ${
+                  hasVerdict ? 'px-2 py-1' : 'px-2.5 py-1 sm:py-1.5'
+                }`}
               >
-                <div className="w-5 h-5 rounded bg-indigo-100 dark:bg-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0 group-hover:scale-110 transition-transform">
+                <div className="w-4 h-4 rounded bg-indigo-100 dark:bg-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0 group-hover:scale-110 transition-transform">
                   <FileText className="w-3 h-3" />
                 </div>
                 <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300 whitespace-nowrap">
@@ -285,16 +298,16 @@ export function AnalysisHero({
                 </span>
               </a>
             )}
-            <AddToWatchlist ticker={ticker} />
-            <MoveAlertButton symbol={ticker} />
+            <AddToWatchlist ticker={ticker} compact={hasVerdict} />
+            <MoveAlertButton symbol={ticker} compact={hasVerdict} />
           </div>
         </div>
       </div>
 
       {/* Tier 2: Key stats strip + Analyst consensus on one horizontal band */}
       {(hasStats || priceTarget || recommendation) && (
-        <div className="rounded-lg border border-gray-200/80 dark:border-gray-700/70 bg-gray-50/80 dark:bg-gray-800/60 px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-5 gap-y-1 text-xs sm:text-sm">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="rounded-lg border border-gray-200/80 dark:border-gray-700/70 bg-gray-50/80 dark:bg-gray-800/60 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {overallScore != null && (
               <span
                 className="text-gray-600 dark:text-gray-400"
@@ -361,9 +374,9 @@ export function AnalysisHero({
         </div>
       )}
 
-      {/* Tier 3: Valuation & Balance-Sheet bars — two-up compact */}
+      {/* Tier 3: Valuation & Balance-Sheet bars — stacked in narrow left zone when Verdict is beside it */}
       {((week52Low != null && week52High != null && price != null && price > 0) || cashVsDebt != null) && (
-        <div className="grid w-full gap-x-6 gap-y-2 sm:grid-cols-2">
+        <div className={`grid w-full gap-x-5 gap-y-2 ${hasVerdict ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-1' : 'sm:grid-cols-2'}`}>
             {peHistory != null && peHistory.current != null && peHistory.min != null && peHistory.max != null && peHistory.max > peHistory.min && !isPeDistorted(peHistory.current, peHistory.median) ? (
               (() => {
                 const min = peHistory.min!, max = peHistory.max!;
@@ -477,11 +490,12 @@ export function AnalysisHero({
         const websiteHref = websiteUrl
           ? (websiteUrl.startsWith('http://') || websiteUrl.startsWith('https://') ? websiteUrl : `https://${websiteUrl}`)
           : null;
-        // Show up to 2 concise sentences in the summary so the card stays informative with no empty whitespace gap
+        // Show 1 concise sentence when Verdict sits alongside (compact height), 2 sentences otherwise
         const sentenceMatches = description?.match(/[^.!?]+[.!?]+/g) ?? [];
+        const maxSentences = hasVerdict ? 1 : 2;
         const previewText =
           sentenceMatches.length > 0
-            ? sentenceMatches.slice(0, 2).join(' ').trim()
+            ? sentenceMatches.slice(0, maxSentences).join(' ').trim()
             : (description?.trim() ?? null);
         const rest =
           previewText && description && description.trim().length > previewText.length
@@ -559,8 +573,8 @@ export function AnalysisHero({
                   Capex Tracker
                 </Link>
                 {comparePeers && comparePeers.length > 0 && (
-                  <>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 ml-1.5 mr-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5 w-full">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mr-0.5">
                       Compare:
                     </span>
                     {comparePeers.map((cp) => (
@@ -573,7 +587,7 @@ export function AnalysisHero({
                         vs {cp.ticker}
                       </Link>
                     ))}
-                  </>
+                  </div>
                 )}
               </div>
               {screenBadges}
@@ -581,6 +595,14 @@ export function AnalysisHero({
           </div>
         );
       })()}
+      </div>
+
+      {/* Right Zone (xl+): Integrated PMP Verdict & Thesis panel */}
+      {verdictPanel && (
+        <div className="min-w-0 pt-3 border-t border-gray-100 dark:border-gray-800 xl:pt-0 xl:border-t-0 xl:border-l xl:border-gray-100 xl:dark:border-gray-800 xl:pl-4">
+          {verdictPanel}
+        </div>
+      )}
     </div>
   );
 }

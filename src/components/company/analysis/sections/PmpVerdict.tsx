@@ -33,6 +33,10 @@ interface PmpVerdictProps {
     roe?: number | null;
     assetType?: string | null;
     dipItem?: DipIdeaItem | null;
+    /** Render borderless inside the Hero executive cockpit */
+    embedded?: boolean;
+    /** Omit the 3 summary score boxes & top pillar highlights already visible in the adjacent PillarsRadar */
+    hideRadarDuplicates?: boolean;
 }
 
 const TONE_DOT: Record<VerdictTone, string> = {
@@ -78,7 +82,11 @@ export function PmpVerdict(props: PmpVerdictProps) {
         return (
             <section
                 aria-label="PMP ETF technical verdict"
-                className="h-full flex flex-col justify-between rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4"
+                className={
+                    props.embedded
+                        ? 'h-full flex flex-col justify-between'
+                        : 'h-full flex flex-col justify-between rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4'
+                }
             >
                 <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2 flex-wrap">
@@ -175,29 +183,36 @@ export function PmpVerdict(props: PmpVerdictProps) {
                 ? 'text-amber-700 dark:text-amber-400'
                 : 'text-rose-700 dark:text-rose-400';
 
+    const embedded = Boolean(props.embedded);
+    const hideRadarDuplicates = Boolean(props.hideRadarDuplicates);
+
     return (
         <section
             aria-label="PMP verdict and investment thesis"
-            className="h-full flex flex-col justify-between rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4"
+            className={
+                embedded
+                    ? 'h-full flex flex-col justify-between'
+                    : 'h-full flex flex-col justify-between rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4'
+            }
         >
-            <div className="space-y-3">
+            <div className={embedded ? 'space-y-2.5' : 'space-y-3'}>
                 <div className="flex items-start justify-between gap-2 flex-wrap">
-                    <h2 className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mt-0.5">
+                    <h2 className="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mt-0.5">
                         PMP Verdict &amp; Thesis
                     </h2>
-                    <p className={`flex items-center gap-1.5 text-sm sm:text-base font-bold leading-snug ${TONE_TEXT[verdict.tone]}`}>
-                        <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${TONE_DOT[verdict.tone]}`} aria-hidden="true" />
+                    <p className={`flex items-center gap-1.5 text-xs sm:text-sm font-bold leading-snug ${TONE_TEXT[verdict.tone]}`}>
+                        <span className={`h-2 w-2 rounded-full shrink-0 ${TONE_DOT[verdict.tone]}`} aria-hidden="true" />
                         {verdict.headline}
                     </p>
                 </div>
 
                 {verdict.bottomLine && (
-                    <p className="text-xs sm:text-sm font-medium text-gray-800 dark:text-gray-100 border-l-2 border-emerald-500/70 dark:border-emerald-400/70 pl-2.5 leading-snug">
+                    <p className="text-xs font-medium text-gray-800 dark:text-gray-100 border-l-2 border-emerald-500/70 dark:border-emerald-400/70 pl-2.5 leading-snug">
                         {verdict.bottomLine}
                     </p>
                 )}
 
-                {dims && (
+                {dims && !hideRadarDuplicates && (
                     <div className="grid grid-cols-3 gap-1.5 text-center" aria-label="Business Quality, Financial Health, and Valuation summary">
                         <div className="rounded-lg border border-gray-200/80 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 px-2 py-1.5">
                             <div className="text-[9px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Business Quality</div>
@@ -214,8 +229,8 @@ export function PmpVerdict(props: PmpVerdictProps) {
                     </div>
                 )}
 
-                {/* Full-width 2-col grid of top pillar highlights — never leaves a blank right column */}
-                {allPillarHighlights.length > 0 && (
+                {/* Full-width 2-col grid of top pillar highlights — omitted when radar sits directly adjacent */}
+                {allPillarHighlights.length > 0 && !hideRadarDuplicates && (
                     <div className="grid grid-cols-2 gap-2">
                         {allPillarHighlights.map((it, i) => (
                             <div

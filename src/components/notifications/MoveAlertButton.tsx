@@ -12,7 +12,7 @@ import { event } from '@/lib/ga';
  *
  * Renders nothing where push can't work (unsupported browsers, dev hosts).
  */
-export function MoveAlertButton({ symbol, label }: { symbol: string; label?: string }) {
+export function MoveAlertButton({ symbol, label, compact = false }: { symbol: string; label?: string; compact?: boolean }) {
     const [state, setState] = useState<'loading' | 'off' | 'on' | 'unsupported'>('loading');
     const [busy, setBusy] = useState(false);
 
@@ -120,15 +120,17 @@ export function MoveAlertButton({ symbol, label }: { symbol: string; label?: str
         <button
             onClick={toggle}
             disabled={busy || state === 'loading'}
-            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors border whitespace-nowrap ${on
+            className={`inline-flex items-center rounded-lg font-medium transition-colors border whitespace-nowrap ${
+                compact ? 'gap-1 px-2 py-1 text-xs' : 'gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm'
+            } ${on
                 ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800'
                 : 'text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-200 dark:hover:border-blue-800'
                 }`}
             aria-label={on ? `Disable ${symbol} move alerts` : `Get ${symbol} move alerts`}
             title={on ? `${symbol} move alerts on` : `Alert me when ${symbol} makes an unusual move`}
         >
-            {on ? <BellRing className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
-            <span>{on ? 'Alerts on' : (label ?? 'Get move alerts')}</span>
+            {on ? <BellRing className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} /> : <Bell className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} />}
+            <span>{on ? (compact ? 'On' : 'Alerts on') : (label ?? (compact ? 'Alert' : 'Get move alerts'))}</span>
         </button>
     );
 }
