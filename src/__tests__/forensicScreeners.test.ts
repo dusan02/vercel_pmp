@@ -69,11 +69,12 @@ describe('Forensic SEC XBRL Screeners (Quiet Cannibals, Hidden FCF, Red Flags)',
   });
 
   describe('Quiet Share Cannibals', () => {
-    it('passes genuine net share-count reducers with low explicit SBC and rejects NULL SBC or reverse splits', () => {
+    it('passes genuine net share-count reducers with low explicit SBC and rejects NULL SBC, reverse splits, or paused latest-year ASR carry-over', () => {
       const tickers = [
         makeTicker({ symbol: 'GOOD', name: 'Clean Cannibal Inc.', marketCapB: 15, healthScore: 88 }),
         makeTicker({ symbol: 'NULLSBC', name: 'Null SBC Corp.', marketCapB: 15, healthScore: 88 }),
         makeTicker({ symbol: 'SPLIT', name: 'Reverse Split Co.', marketCapB: 15, healthScore: 88 }),
+        makeTicker({ symbol: 'PAUSED', name: 'Paused ASR Carryover Co.', marketCapB: 15, healthScore: 88 }),
       ];
       const map = new Map<string, AnnualFilingInput[]>([
         [
@@ -101,6 +102,15 @@ describe('Forensic SEC XBRL Screeners (Quiet Cannibals, Hidden FCF, Red Flags)',
             makeFiling({ symbol: 'SPLIT', fiscalYear: 2023, sharesOutstanding: 90e6 }), // -55% reverse split artifact
             makeFiling({ symbol: 'SPLIT', fiscalYear: 2024, sharesOutstanding: 88e6 }),
             makeFiling({ symbol: 'SPLIT', fiscalYear: 2025, sharesOutstanding: 85e6 }),
+          ],
+        ],
+        [
+          'PAUSED',
+          [
+            makeFiling({ symbol: 'PAUSED', fiscalYear: 2022, sharesOutstanding: 563e6 }),
+            makeFiling({ symbol: 'PAUSED', fiscalYear: 2023, sharesOutstanding: 542e6 }),
+            makeFiling({ symbol: 'PAUSED', fiscalYear: 2024, sharesOutstanding: 493e6 }),
+            makeFiling({ symbol: 'PAUSED', fiscalYear: 2025, sharesOutstanding: 484e6 }), // -1.8% carry-over (< 2.5% active floor)
           ],
         ],
       ]);

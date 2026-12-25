@@ -127,8 +127,9 @@ export function evaluateQuietCannibals(
     const sArr = shares as number[];
 
     const yoy = [1, 2, 3].map((i) => (sArr[i]! - sArr[i - 1]!) / sArr[i - 1]!);
-    // Reject split artifacts (>22% single-year drop) and require organic reduction EVERY year (<= -0.8%/yr)
-    if (yoy.some((y) => y < -0.22 || y > -0.008)) continue;
+    // Reject split artifacts (>22% single-year drop), require organic reduction EVERY year (<= -0.8%/yr),
+    // and require active latest-year reduction <= -2.5% (eliminates paused programs coasting on prior-year ASR carry-over, e.g. ADM FY25)
+    if (yoy.some((y) => y < -0.22 || y > -0.008) || yoy[2]! > -0.025) continue;
 
     const net3yPct = ((sArr[3]! - sArr[0]!) / sArr[0]!) * 100;
     if (net3yPct > -8.0) continue;
@@ -386,7 +387,7 @@ export const FORENSIC_SCREENERS: ReadonlyArray<ForensicScreenerDef> = [
     ],
     methodologyBullets: [
       'Universe: Clean US GAAP operating stocks ($2.5B+ market cap; excludes financials, REITs, utilities, ADRs, and split artifacts).',
-      'Consistency: Net diluted shares must decline ≥ 0.8% in EVERY single fiscal year across a contiguous 3-year span (≥ 8% cumulative).',
+      'Consistency: Net diluted shares must decline ≥ 0.8% in EVERY single fiscal year across a contiguous 3-year span, ≥ 2.5% in the latest fiscal year (active program), and ≥ 8% cumulative.',
       'SBC Integrity: Requires explicit non-null SEC XBRL SBC tags (3-year SBC ≤ 22% of 3-year FCF).',
       'Valuation & Solvency: Positive GAAP Net Income and FCF in all 3 years, Health Score ≥ 60, P/FCF ≤ 24×, GAAP P/E ≤ 30×.',
     ],
