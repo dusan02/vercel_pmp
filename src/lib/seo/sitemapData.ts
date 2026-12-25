@@ -2,6 +2,10 @@ import { getDateET } from '@/lib/utils/dateET';
 import { prisma } from '@/lib/db/prisma';
 import { getEligibleAnalysisTickers } from '@/lib/seo/eligibleTickers';
 import { LEADERBOARDS } from '@/lib/seo/leaderboards';
+import {
+  areForensicScreenersPublic,
+  FORENSIC_SCREENERS,
+} from '@/lib/seo/forensicScreeners';
 import { METRIC_PAGES } from '@/lib/heatmap/metricPages';
 import { getSitemapComparePairs } from '@/lib/seo/comparePairs';
 import {
@@ -154,6 +158,14 @@ export function getCoreSitemapEntries(currentDate = new Date().toISOString().spl
       changeFrequency: 'daily' as const,
       priority: 0.7,
     })),
+    ...(areForensicScreenersPublic()
+      ? FORENSIC_SCREENERS.map((f) => ({
+          url: `${b}/screener/${f.slug}`,
+          lastModified: currentDate,
+          changeFrequency: 'daily' as const,
+          priority: 0.75,
+        }))
+      : []),
     ...METRIC_PAGES.map((p) => ({
       url: `${b}/heatmap/${p.slug}`,
       lastModified: currentDate,
