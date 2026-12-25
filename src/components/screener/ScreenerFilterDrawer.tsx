@@ -20,6 +20,8 @@ import {
   type AdvancedFilterKey,
   type ScoreRange,
   type VerdictFilterKey,
+  parseScreenerSearch,
+  removeTickerFromSearchQuery,
 } from '@/lib/utils/screener';
 import { FILTER_DRAWER_TABS, type FilterTabId, SLIDER_BY_KEY } from './screenerColumns';
 
@@ -271,7 +273,22 @@ export function ScreenerActiveChips({
   }
   if (selectedSector) chips.push({ id: 'sector', label: `Sector: ${selectedSector}`, clear: () => setSelectedSector('') });
   if (selectedIndustry) chips.push({ id: 'industry', label: `Industry: ${selectedIndustry}`, clear: () => setSelectedIndustry('') });
-  if (searchQuery) chips.push({ id: 'q', label: `“${searchQuery}”`, clear: () => setSearchQuery('') });
+  if (searchQuery.trim()) {
+    const parsed = parseScreenerSearch(searchQuery);
+    if ((parsed.mode === 'tickers' || parsed.mode === 'tickers_or_phrase') && parsed.symbols.length > 1) {
+      for (const sym of parsed.symbols) {
+        chips.push({
+          id: `q:${sym}`,
+          label: `Ticker: ${sym}`,
+          clear: () => setSearchQuery(removeTickerFromSearchQuery(searchQuery, sym)),
+        });
+      }
+    } else if (parsed.mode === 'tickers' && parsed.symbols.length === 1) {
+      chips.push({ id: 'q', label: `Ticker: ${parsed.symbols[0]}`, clear: () => setSearchQuery('') });
+    } else {
+      chips.push({ id: 'q', label: `“${searchQuery.trim()}”`, clear: () => setSearchQuery('') });
+    }
+  }
   if (marketCapPreset !== 'all') {
     const p = MARKET_CAP_PRESETS.find((x) => x.id === marketCapPreset);
     if (p) chips.push({ id: 'mcap', label: `Cap: ${p.label}`, clear: () => setMarketCapPreset('all') });

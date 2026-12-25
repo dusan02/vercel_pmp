@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/db/prisma';
 import { getCachedData, setCachedData } from '@/lib/redis/operations';
 import { readScreenerIndustriesSqlite } from '@/lib/db/readonlySqlite';
-import { downsampleSeries, RANGE_FILTERS, SCORE_FILTERS, ADVANCED_FILTERS, ANALYSIS_SORT_FIELDS, VERDICT_FILTERS, VERDICT_PARAM_VALUES, MARKET_CAP_PRESETS } from '@/lib/utils/screener';
+import { downsampleSeries, RANGE_FILTERS, SCORE_FILTERS, ADVANCED_FILTERS, ANALYSIS_SORT_FIELDS, VERDICT_FILTERS, VERDICT_PARAM_VALUES, MARKET_CAP_PRESETS, parseScreenerSearch } from '@/lib/utils/screener';
 import { computeTrendSignal, type TrendSignal } from '@/lib/analysis/trendSignal';
 import { getTrendQualifiedSymbols } from '@/lib/analysis/trendUniverse';
 
@@ -154,7 +154,7 @@ export async function runScreener(searchParams: URLSearchParams): Promise<Record
     const scoresKey = scoreRanges
         .map((r) => `ac.${r.field}=${r.min ?? ''}-${r.max ?? ''}`)
         .join('|');
-    const cacheKey = `screener:${scoresKey}:${sector || ''}:${industry || ''}:${q || ''}:${minMarketCap ?? ''}:${maxMarketCap ?? ''}:${metricsKey}:${enumKey}:${trendConfirmed ? 'tc1' : ''}:${page}:${limit}:${sortParams}`;
+    const cacheKey = `screener:v2:${scoresKey}:${sector || ''}:${industry || ''}:${q || ''}:${minMarketCap ?? ''}:${maxMarketCap ?? ''}:${metricsKey}:${enumKey}:${trendConfirmed ? 'tc1' : ''}:${page}:${limit}:${sortParams}`;
     const l1Hit = screenerL1.get(cacheKey);
     if (l1Hit && Date.now() - l1Hit.fetchedAt < L1_SCREENER_TTL_MS) {
         return l1Hit.body;
@@ -174,18 +174,51 @@ export async function runScreener(searchParams: URLSearchParams): Promise<Record
     try {
         // ── Base query: Ticker (ALL active stocks with a price and market cap) ──
         const tickerWhere: any = { lastPrice: { gt: 0 }, lastMarketCap: { gt: 0 } };
+        const andClauses: any[] = [];
         if (sector) tickerWhere.sector = sector;
         if (industry) tickerWhere.industry = industry;
         if (q) {
             // SQLite has no `mode: 'insensitive'` — match raw, lower, upper
             // and Title Case variants (company names are stored Title Case:
             // "apple" must find "Apple Inc.").
-            const title = q.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
-            const variants = [...new Set([q, q.toLowerCase(), q.toUpperCase(), title])];
-            tickerWhere.OR = [
-                ...variants.map((v) => ({ symbol: { contains: v } })),
-                ...variants.map((v) => ({ name: { contains: v } })),
-            ];
+            const nameContainsVariants = (text: string) => {
+                const title = text.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+                const smartTitle = text
+                    .toLowerCase()
+                    .split(/\s+/)
+                    .map((w, i) => (i > 0 && ['of', 'and', 'the', 'for', 'in', 'on'].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+                    .join(' ');
+                const variants = [...new Set([text, text.toLowerCase(), text.toUpperCase(), title, smartTitle])];
+                return variants.map((v) => ({ name: { contains: v } }));
+            };
+
+            const parsed = parseScreenerSearch(q);
+            if (parsed.mode === 'tickers') {
+                andClauses.push({ symbol: { in: parsed.symbols } });
+            } else if (parsed.mode === 'tickers_or_phrase') {
+                andClauses.push({
+                    OR: [
+                        { symbol: { in: parsed.symbols } },
+                        ...nameContainsVariants(parsed.phrase),
+                    ],
+                });
+            } else if (parsed.mode === 'multi_terms') {
+                const orTerms: any[] = [];
+                for (const t of parsed.terms) {
+                    if (t.ticker) {
+                        orTerms.push({ symbol: t.ticker });
+                    } else if (t.raw) {
+                        orTerms.push(...nameContainsVariants(t.raw));
+                    }
+                }
+                if (orTerms.length > 0) andClauses.push({ OR: orTerms });
+            } else if (parsed.mode === 'single') {
+                const orTerms: any[] = [{ symbol: { startsWith: parsed.tickerPrefix } }];
+                if (parsed.allowNameContains) {
+                    orTerms.push(...nameContainsVariants(parsed.token));
+                }
+                andClauses.push({ OR: orTerms });
+            }
         }
         // Market Cap filter (stored in billions on Ticker)
         if (minMarketCap !== undefined || maxMarketCap !== undefined) {
@@ -248,10 +281,15 @@ export async function runScreener(searchParams: URLSearchParams): Promise<Record
         }
 
         // Trend-confirmed preset — restrict to symbols passing the backtested
-        // combo signal (universe computed once/hour for all users).
+        // combo signal (universe computed once/hour for all users). Uses AND
+        // so it composes mutually with ticker search (`q`).
         if (trendConfirmed) {
             const qualified = await getTrendQualifiedSymbols();
-            tickerWhere.symbol = { in: [...qualified] };
+            andClauses.push({ symbol: { in: [...qualified] } });
+        }
+
+        if (andClauses.length > 0) {
+            tickerWhere.AND = andClauses;
         }
 
         const where: any = tickerWhere;

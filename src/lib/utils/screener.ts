@@ -827,3 +827,119 @@ export function debtRepayLabel(years: number | null): { color: string; label: st
     if (years <= 5) return { color: 'text-yellow-500', label: 'OK' };
     return { color: 'text-red-500', label: 'Slow' };
 }
+
+/**
+ * Valid US/ADR ticker token shape (after stripping an optional leading `$`).
+ * Covers standard symbols (V, MU, NVDA, GOOGL) and share classes (BRK.B, BF-B).
+ */
+const TICKER_TOKEN_RE = /^[A-Z][A-Z0-9.-]{0,5}$/;
+
+export type ParsedScreenerSearch =
+    | { mode: 'empty' }
+    /** Explicit ticker list (comma/semicolon/newline separated, or `$TICKER` prefixed). */
+    | { mode: 'tickers'; symbols: string[] }
+    /** Comma/semicolon separated mix of tickers and company names (e.g. "NVDA, Microsoft"). */
+    | { mode: 'multi_terms'; terms: { raw: string; ticker: string | null }[] }
+    /** Space-separated tokens that may be either tickers ("MU SNDK") or a company name ("Bank of America"). */
+    | { mode: 'tickers_or_phrase'; symbols: string[]; phrase: string }
+    /** Single-token search (ticker prefix or company name substring). */
+    | { mode: 'single'; token: string; tickerPrefix: string; allowNameContains: boolean };
+
+/**
+ * Parse a screener search box query into structured match semantics:
+ *  - Delimited ticker lists ("MU, SNDK", "NVDA; AVGO\nTSM", "$V, $MA") → exact symbol `IN`
+ *  - Cash-tagged single/multi tickers ("$NVDA", "$MU $SNDK") → exact symbol `IN`
+ *  - Space-separated short tokens ("MU SNDK", "NVDA AVGO") → exact symbol `IN` OR company name phrase
+ *  - Single short ticker (1–2 letters like "MU", "V") → symbol `startsWith` only (avoids noisy
+ *    name substrings like "Communications" matching "MU")
+ *  - Single 3+ char token ("NVDA", "Apple") or digit-prefixed ("3M") → symbol `startsWith` OR name `contains`
+ */
+export function parseScreenerSearch(raw: string | undefined | null): ParsedScreenerSearch {
+    const trimmed = (raw ?? '').trim();
+    if (!trimmed) return { mode: 'empty' };
+
+    const hasExplicitDelimiter = /[,;\n\r\t]/.test(trimmed);
+    if (hasExplicitDelimiter) {
+        const parts = trimmed
+            .split(/[,;\n\r\t]+/)
+            .map((p) => p.trim())
+            .filter(Boolean);
+        if (parts.length === 0) return { mode: 'empty' };
+
+        const cleaned = parts.map((p) => ({
+            raw: p,
+            stripped: p.replace(/^\$+/, '').trim(),
+            hadDollar: p.startsWith('$'),
+        }));
+
+        const allTickers = cleaned.every(
+            (c) => !/\s/.test(c.stripped) && TICKER_TOKEN_RE.test(c.stripped.toUpperCase())
+        );
+        if (allTickers) {
+            const symbols = [...new Set(cleaned.map((c) => c.stripped.toUpperCase()))];
+            return { mode: 'tickers', symbols };
+        }
+
+        const terms = cleaned.map((c) => {
+            const up = c.stripped.toUpperCase();
+            const isTicker = !/\s/.test(c.stripped) && TICKER_TOKEN_RE.test(up);
+            return { raw: c.stripped, ticker: isTicker ? up : null };
+        });
+        return { mode: 'multi_terms', terms };
+    }
+
+    // No comma/semicolon/newline — check whitespace-separated tokens
+    const spaceTokens = trimmed.split(/\s+/).filter(Boolean);
+    if (spaceTokens.length >= 2) {
+        const allDollarTickers = spaceTokens.every(
+            (t) => t.startsWith('$') && TICKER_TOKEN_RE.test(t.replace(/^\$+/, '').toUpperCase())
+        );
+        if (allDollarTickers) {
+            const symbols = [...new Set(spaceTokens.map((t) => t.replace(/^\$+/, '').toUpperCase()))];
+            return { mode: 'tickers', symbols };
+        }
+
+        const allTickerShaped = spaceTokens.every((t) =>
+            TICKER_TOKEN_RE.test(t.replace(/^\$+/, '').toUpperCase())
+        );
+        if (allTickerShaped) {
+            const symbols = [...new Set(spaceTokens.map((t) => t.replace(/^\$+/, '').toUpperCase()))];
+            return { mode: 'tickers_or_phrase', symbols, phrase: trimmed };
+        }
+
+        return { mode: 'single', token: trimmed, tickerPrefix: trimmed.toUpperCase(), allowNameContains: true };
+    }
+
+    // Single token
+    const single = spaceTokens[0]!;
+    if (single.startsWith('$')) {
+        const sym = single.replace(/^\$+/, '').toUpperCase();
+        if (TICKER_TOKEN_RE.test(sym)) {
+            return { mode: 'tickers', symbols: [sym] };
+        }
+        return sym
+            ? { mode: 'single', token: sym, tickerPrefix: sym, allowNameContains: true }
+            : { mode: 'empty' };
+    }
+
+    const upper = single.toUpperCase();
+    // 1–2 letter purely alphabetic queries (e.g. "V", "MA", "MU", "AI") should match
+    // symbol prefixes without pulling in dozens of unrelated company-name substrings
+    // (like "Communications" for "MU"). Digit-led queries like "3M" still match names.
+    const allowNameContains = single.length >= 3 || /^\d/.test(single);
+    return { mode: 'single', token: single, tickerPrefix: upper, allowNameContains };
+}
+
+/**
+ * Remove one ticker symbol from an active multi-ticker search query so active
+ * filter chips can remove individual tickers cleanly.
+ */
+export function removeTickerFromSearchQuery(raw: string, symbolToRemove: string): string {
+    const parsed = parseScreenerSearch(raw);
+    const target = symbolToRemove.toUpperCase();
+    if (parsed.mode === 'tickers' || parsed.mode === 'tickers_or_phrase') {
+        const remaining = parsed.symbols.filter((s) => s !== target);
+        return remaining.join(', ');
+    }
+    return '';
+}

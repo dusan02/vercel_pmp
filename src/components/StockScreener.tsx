@@ -51,7 +51,7 @@ export default function StockScreener({ initialData }: { initialData?: ScreenerR
     verdictFilters, setVerdictFilter,
     metricRanges, setMetricRange,
     sortField, sortOrder, handleSort, setSort,
-    resetFilters, hasActiveFilters, applyPreset,
+    resetFilters, clearConditions, hasActiveFilters, applyPreset,
     buildParamsString, restoreFromParams, isPresetActive,
   } = screener;
   const savedScreens = useSavedScreens();
@@ -278,7 +278,7 @@ export default function StockScreener({ initialData }: { initialData?: ScreenerR
                   name="preset"
                   value={activePresetIdx >= 0 ? String(activePresetIdx) : ''}
                   onChange={(e) => {
-                    if (e.target.value === '') { resetFilters(); return; }
+                    if (e.target.value === '') { clearConditions(); return; }
                     const s = PRESET_OPTIONS[Number(e.target.value)];
                     if (s) applyPreset(s.preset);
                   }}
@@ -294,7 +294,7 @@ export default function StockScreener({ initialData }: { initialData?: ScreenerR
               </div>
 
               <div className="flex flex-col gap-1">
-                <label htmlFor="screener-search" className="text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Search</label>
+                <label htmlFor="screener-search" className="text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Tickers / Search</label>
                 <div className="relative">
                   <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>
                   <input
@@ -303,7 +303,8 @@ export default function StockScreener({ initialData }: { initialData?: ScreenerR
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Ticker / name…"
+                    placeholder="NVDA, AVGO, MU or name…"
+                    title="Filter by one or more tickers (comma or space separated, e.g. NVDA, AVGO, MU) or company name. Combines mutually with all active filters."
                     className="w-full h-8 pl-8 pr-7 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md text-xs text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 outline-none transition-all"
                   />
                   {searchQuery && (
@@ -592,7 +593,11 @@ export default function StockScreener({ initialData }: { initialData?: ScreenerR
           columns={columns}
           keyExtractor={(r) => r.symbol}
           isLoading={loading}
-          emptyMessage="No companies match the selected filters."
+          emptyMessage={
+            searchQuery.trim() && (scoreActiveCount > 0 || metricsActiveCount > 0 || advancedActiveCount > 0 || !!selectedSector || !!selectedIndustry || marketCapPreset !== 'all' || trendConfirmed || Object.keys(verdictFilters).length > 0)
+              ? 'None of the entered tickers match the active filter conditions.'
+              : 'No companies match the selected filters.'
+          }
           sortKey={sortField}
           ascending={sortOrder === 'asc'}
           onSort={(key) => handleSort(key as string)}

@@ -423,7 +423,9 @@ export function useScreener({
         for (const def of ADVANCED_FILTERS) {
             if (advanced[def.key] !== expectedAdv[def.key]) return false;
         }
-        if (selectedSector !== '' || selectedIndustry !== '' || searchQuery !== '') return false;
+        // Search query narrows any preset mutually (tickers AND preset conditions),
+        // so typing tickers keeps the selected preset visibly active.
+        if (selectedSector !== '' || selectedIndustry !== '') return false;
         if (marketCapPreset !== (p.marketCapPreset ?? 'all')) return false;
         if ((p.trendConfirmed ?? false) !== trendConfirmed) return false;
         // Verdict enum axes — absent preset key = no constraint expected.
@@ -473,18 +475,23 @@ export function useScreener({
         setSortOrder(order);
     };
 
-    const resetFilters = () => {
+    /** Clear all screening conditions while preserving the ticker search query. */
+    const clearConditions = () => {
         setScoreRanges({});
         setAdvanced({ ...ADVANCED_DEFAULTS });
         setSelectedSector('');
         setSelectedIndustry('');
-        setSearchQuery('');
         setMarketCapPreset('all');
         setTrendConfirmed(false);
         setVerdictFilters({});
         setMetricRanges({});
         setSortField('ticker.lastMarketCap');
         setSortOrder('desc');
+    };
+
+    const resetFilters = () => {
+        clearConditions();
+        setSearchQuery('');
     };
 
     const hasActiveFilters =
@@ -495,9 +502,12 @@ export function useScreener({
         Object.keys(verdictFilters).length > 0 ||
         Object.keys(metricRanges).length > 0;
 
-    /** Apply a named quick-screen preset (sets multiple filters atomically). */
+    /**
+     * Apply a named quick-screen preset (sets multiple condition filters atomically).
+     * Preserves `searchQuery` so users can filter a ticker list by a preset in either order.
+     */
     const applyPreset = (preset: ScreenerPreset) => {
-        resetFilters();
+        clearConditions();
         for (const [presetField, key] of Object.entries(PRESET_SCORE_KEYS)) {
             const v = preset[presetField as keyof ScreenerPreset] as number | undefined;
             if (v !== undefined) setScoreRange(key, { min: v });
@@ -538,7 +548,7 @@ export function useScreener({
         // sort
         sortField, sortOrder, handleSort, setSort,
         // utils
-        resetFilters, hasActiveFilters, applyPreset,
+        resetFilters, clearConditions, hasActiveFilters, applyPreset,
         // saved screens / share links
         buildParamsString, restoreFromParams, isPresetActive,
     };
