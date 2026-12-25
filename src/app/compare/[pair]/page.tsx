@@ -20,6 +20,13 @@ import { AnalysisStockSearch } from '@/components/AnalysisStockSearch';
 import { ComparePairPicker } from '@/components/ComparePairPicker';
 import { StandaloneHeader } from '@/components/StandaloneHeader';
 import { TrackPageEvent } from '@/components/analytics/TrackPageEvent';
+import { ComparePerformanceChart } from '@/components/compare/ComparePerformanceChart';
+import { CompareRadarChart, type ComparePillarSet } from '@/components/compare/CompareRadarChart';
+import {
+  CompareFundamentalsCharts,
+  type CompareAnnualPoint,
+  type CompareMarginBar,
+} from '@/components/compare/CompareFundamentalsCharts';
 
 export const revalidate = 300;
 
@@ -449,6 +456,12 @@ export default async function CompareStocksPage({ params }: PageProps) {
           winner: pickMetricWinner(mA?.pillars?.quality?.score ?? mA?.qualityScore, mB?.pillars?.quality?.score ?? mB?.qualityScore),
         },
         {
+          label: 'Moat',
+          valA: fmtScore(mA?.pillars?.moat?.score ?? mA?.moatScore),
+          valB: fmtScore(mB?.pillars?.moat?.score ?? mB?.moatScore),
+          winner: pickMetricWinner(mA?.pillars?.moat?.score ?? mA?.moatScore, mB?.pillars?.moat?.score ?? mB?.moatScore),
+        },
+        {
           label: '1Y Stock Performance',
           valA: fmtSignedPct(mA?.perf1y),
           valB: fmtSignedPct(mB?.perf1y),
@@ -510,6 +523,60 @@ export default async function CompareStocksPage({ params }: PageProps) {
     { name: `${sideA.symbol} vs ${sideB.symbol}`, url: `${baseUrl}/compare/${parsed.canonicalSlug}` },
   ]);
 
+  // Build 6-pillar sets for the overlaid radar chart
+  const extractPillars = (m: SideData['metrics']): ComparePillarSet | null => {
+    if (!m || m.insufficientData) return null;
+    const p = m.pillars;
+    return {
+      valuation: p?.valuation?.score ?? m.valuationScore ?? null,
+      growth: p?.growth?.score ?? m.growthScore ?? null,
+      profitability: p?.profitability?.score ?? m.profitabilityScore ?? null,
+      health: p?.health?.score ?? m.healthScore ?? null,
+      quality: p?.quality?.score ?? m.qualityScore ?? null,
+      moat: p?.moat?.score ?? m.moatScore ?? null,
+    };
+  };
+  const pillarsA = extractPillars(mA);
+  const pillarsB = extractPillars(mB);
+
+  // Build last 5 annual fiscal years for Revenue / FCF / Net Income comparison bars
+  const fyMapA = new Map<number, { rev: number | null; fcf: number | null; ni: number | null }>();
+  const fyMapB = new Map<number, { rev: number | null; fcf: number | null; ni: number | null }>();
+  for (const s of mA?.statements ?? []) {
+    if (s.fiscalPeriod === 'FY' && !fyMapA.has(s.fiscalYear)) {
+      const fcf = s.operatingCashFlow != null && s.capex != null ? s.operatingCashFlow - Math.abs(s.capex) : null;
+      fyMapA.set(s.fiscalYear, { rev: s.revenue ?? null, fcf, ni: s.netIncome ?? null });
+    }
+  }
+  for (const s of mB?.statements ?? []) {
+    if (s.fiscalPeriod === 'FY' && !fyMapB.has(s.fiscalYear)) {
+      const fcf = s.operatingCashFlow != null && s.capex != null ? s.operatingCashFlow - Math.abs(s.capex) : null;
+      fyMapB.set(s.fiscalYear, { rev: s.revenue ?? null, fcf, ni: s.netIncome ?? null });
+    }
+  }
+  const allYears = Array.from(new Set([...fyMapA.keys(), ...fyMapB.keys()])).sort((x, y) => x - y);
+  const recentYears = allYears.slice(-5);
+  const annualSeries: CompareAnnualPoint[] = recentYears.map((year) => ({
+    year,
+    revA: fyMapA.get(year)?.rev ?? null,
+    revB: fyMapB.get(year)?.rev ?? null,
+    fcfA: fyMapA.get(year)?.fcf ?? null,
+    fcfB: fyMapB.get(year)?.fcf ?? null,
+    niA: fyMapA.get(year)?.ni ?? null,
+    niB: fyMapB.get(year)?.ni ?? null,
+  }));
+
+  const marginBars: CompareMarginBar[] = [
+    { label: 'Gross Margin', valA: grossMarginA != null ? grossMarginA * 100 : null, valB: grossMarginB != null ? grossMarginB * 100 : null },
+    { label: 'Operating Margin', valA: opMarginA != null ? opMarginA * 100 : null, valB: opMarginB != null ? opMarginB * 100 : null },
+    { label: 'Net Margin', valA: netMarginA != null ? netMarginA * 100 : null, valB: netMarginB != null ? netMarginB * 100 : null },
+    { label: 'FCF Margin', valA: mA?.metrics?.fcfMargin != null ? mA.metrics.fcfMargin * 100 : null, valB: mB?.metrics?.fcfMargin != null ? mB.metrics.fcfMargin * 100 : null },
+    { label: 'ROIC', valA: roicA, valB: roicB },
+    { label: 'ROE', valA: roeA != null ? roeA * 100 : null, valB: roeB != null ? roeB * 100 : null },
+  ];
+
+  const hasRadar = Boolean(pillarsA || pillarsB);
+
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(breadcrumbSchema) }} />
@@ -564,7 +631,11 @@ export default async function CompareStocksPage({ params }: PageProps) {
               return (
                 <div
                   key={side.symbol}
-                  className={`rounded-xl border p-4 sm:p-5 bg-white dark:bg-gray-800/90 ${
+                  className={`rounded-xl border border-t-[3px] p-4 sm:p-5 bg-white dark:bg-gray-800/90 ${
+                    idx === 0
+                      ? 'border-t-blue-600 dark:border-t-blue-500'
+                      : 'border-t-purple-600 dark:border-t-purple-500'
+                  } ${
                     isLeader
                       ? 'border-emerald-300 dark:border-emerald-700/70'
                       : 'border-gray-200 dark:border-gray-700'
@@ -642,6 +713,36 @@ export default async function CompareStocksPage({ params }: PageProps) {
               );
             })}
           </section>
+
+          {/* Visual Comparison Row 1: Dual Performance / Valuation Chart + Overlaid 6-Pillar Radar */}
+          <div className={`grid grid-cols-1 gap-4 ${hasRadar ? 'lg:grid-cols-[minmax(0,1.5fr)_22rem]' : ''} lg:items-stretch`}>
+            <ComparePerformanceChart
+              symbolA={sideA.symbol}
+              symbolB={sideB.symbol}
+              nameA={sideA.short}
+              nameB={sideB.short}
+            />
+            {hasRadar && (
+              <CompareRadarChart
+                symbolA={sideA.symbol}
+                symbolB={sideB.symbol}
+                nameA={sideA.short}
+                nameB={sideB.short}
+                pillarsA={pillarsA}
+                pillarsB={pillarsB}
+              />
+            )}
+          </div>
+
+          {/* Visual Comparison Row 2: 5-Year Annual Revenue/FCF Bars + Margins & ROIC Bars */}
+          <CompareFundamentalsCharts
+            symbolA={sideA.symbol}
+            symbolB={sideB.symbol}
+            annualSeries={annualSeries}
+            marginBars={marginBars}
+            revCagrA={mA?.revenueCagr ?? null}
+            revCagrB={mB?.revenueCagr ?? null}
+          />
 
           {/* Executive Scorecard Summary */}
           <section className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/90 p-4 sm:p-5">

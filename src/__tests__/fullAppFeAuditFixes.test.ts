@@ -21,6 +21,10 @@ const { TrancheCalculatorWidget } = require('@/components/tradingIdeas/TrancheCa
 const { FinancialStatementsTable } = require('@/components/company/analysis/FinancialStatementsTable');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { formatHeroCompanyName } = require('@/components/company/analysis/sections/AnalysisHero');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { CompareRadarChart } = require('@/components/compare/CompareRadarChart');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { CompareFundamentalsCharts } = require('@/components/compare/CompareFundamentalsCharts');
 
 function setInputValue(input: HTMLInputElement, value: string) {
   const nativeSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
@@ -264,6 +268,65 @@ describe('Full-app FE audit regression tests', () => {
       expect(formatHeroCompanyName('Apple Inc. Common Stock')).toBe('Apple Inc.');
       expect(formatHeroCompanyName('NVIDIA Corporation')).toBe('NVIDIA Corporation');
       expect(formatHeroCompanyName('British American Tobacco p.l.c. American Depositary Shares (each representing one Ordinary Share)')).toBe('British American Tobacco p.l.c.');
+    });
+  });
+
+  describe('CompareRadarChart & CompareFundamentalsCharts', () => {
+    it('renders two overlaid 6-pillar radar polygons and all 6 axes including Moat', () => {
+      act(() => {
+        root.render(
+          React.createElement(CompareRadarChart, {
+            symbolA: 'GOOGL',
+            symbolB: 'MSFT',
+            nameA: 'Alphabet',
+            nameB: 'Microsoft',
+            pillarsA: { valuation: 59, growth: 77, profitability: 94, health: 99, quality: 71, moat: 94 },
+            pillarsB: { valuation: 41, growth: 72, profitability: 96, health: 91, quality: 88, moat: 98 },
+          })
+        );
+      });
+
+      const paths = container.querySelectorAll('svg path');
+      expect(paths.length).toBe(2);
+      expect(container.textContent).toContain('6-Pillar Radar Overlay');
+      expect(container.textContent).toContain('Moat');
+      expect(container.textContent).toContain('GOOGL +18');
+      expect(container.textContent).toContain('MSFT +17');
+    });
+
+    it('renders 5-year revenue/FCF bars and switches series cleanly', () => {
+      act(() => {
+        root.render(
+          React.createElement(CompareFundamentalsCharts, {
+            symbolA: 'GOOGL',
+            symbolB: 'MSFT',
+            annualSeries: [
+              { year: 2023, revA: 307e9, revB: 212e9, fcfA: 69e9, fcfB: 59e9, niA: 74e9, niB: 72e9 },
+              { year: 2024, revA: 350e9, revB: 245e9, fcfA: 73e9, fcfB: 74e9, niA: 100e9, niB: 88e9 },
+            ],
+            marginBars: [
+              { label: 'Gross Margin', valA: 58.2, valB: 69.8 },
+              { label: 'ROIC', valA: 29.4, valB: 24.1 },
+            ],
+            revCagrA: 11.8,
+            revCagrB: 14.2,
+          })
+        );
+      });
+
+      expect(container.textContent).toContain('$350B');
+      expect(container.textContent).toContain('$245B');
+      expect(container.textContent).toContain('Gross Margin');
+
+      const fcfBtn = Array.from(container.querySelectorAll('button')).find(
+        (b) => b.textContent?.trim() === 'FCF'
+      );
+      expect(fcfBtn).toBeDefined();
+      act(() => {
+        fcfBtn!.click();
+      });
+      expect(container.textContent).toContain('5-Year Free Cash Flow');
+      expect(container.textContent).toContain('$73.0B');
     });
   });
 });
