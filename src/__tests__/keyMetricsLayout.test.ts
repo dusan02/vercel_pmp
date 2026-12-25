@@ -176,17 +176,14 @@ describe('Key Metrics — pillar layout', () => {
         expect(html).not.toContain('/100');
     });
 
-    it('uses a full-width valuation snapshot followed by four equally sized pillar cards', () => {
+    it('uses five equally sized vertical pillar columns side by side on xl+', () => {
         const doc = new DOMParser().parseFromString(render(fixture()), 'text/html');
         const headings = Array.from(doc.querySelectorAll('h3'));
         const valuation = headings.find(h => h.textContent?.trim() === 'Valuation')!.parentElement!.parentElement!;
-        expect(valuation.classList.contains('col-span-full')).toBe(true);
-        expect(valuation.querySelector('.xl\\:grid-cols-4')).not.toBeNull();
-        const profitability = headings.find(h => h.textContent?.trim() === 'Profitability')!.parentElement!.parentElement!;
-        const group = profitability.parentElement!;
-        expect(group.classList.contains('xl:grid-cols-4')).toBe(true);
+        const group = valuation.parentElement!;
+        expect(group.classList.contains('xl:grid-cols-5')).toBe(true);
         expect(Array.from(group.querySelectorAll('h3')).map(h => h.textContent?.trim()))
-            .toEqual(['Profitability', 'Growth', 'Financial Health', 'Quality']);
+            .toEqual(['Valuation', 'Profitability', 'Growth', 'Financial Health', 'Quality']);
     });
 
     it('keeps every metric and its tap explanation, including the additional context', () => {

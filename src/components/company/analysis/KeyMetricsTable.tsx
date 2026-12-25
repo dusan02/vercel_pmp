@@ -395,20 +395,20 @@ function GradeChip({ grade, cls, title }: { grade: string; cls: string; title?: 
 // on P/E, ROIC, Revenue CAGR, Altman Z, Piotroski F and Net Debt first. ────
 function Cell({ m }: { m: MetricCardDef }) {
     const missing = m.value === 'N/A';
-    const cellCls = `px-3 py-1.5 min-w-0 ${m.primary ? 'bg-blue-50/60 dark:bg-blue-900/10' : ''}`;
+    const cellCls = `px-2.5 py-1.5 min-w-0 ${m.primary ? 'bg-blue-50/60 dark:bg-blue-900/10' : ''}`;
     const row = (
         <>
-            <span className={`flex items-center gap-1 min-w-0 text-xs leading-4 ${m.primary ? 'font-semibold text-gray-700 dark:text-gray-200' : 'font-medium text-gray-600 dark:text-gray-400'}`}>
-                <span>{m.label}</span>
+            <span className={`flex items-center gap-1 min-w-0 text-[11.5px] leading-4 ${m.primary ? 'font-semibold text-gray-700 dark:text-gray-200' : 'font-medium text-gray-600 dark:text-gray-400'}`}>
+                <span className="truncate">{m.label}</span>
                 {m.hint && (
                     <svg className="w-3 h-3 shrink-0 text-gray-300 dark:text-gray-600" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                         <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
                     </svg>
                 )}
             </span>
-            <span aria-hidden="true" className="hidden sm:block flex-1 min-w-2 mx-1 border-b border-dotted border-gray-300 dark:border-gray-600 -translate-y-[3px]" />
-            <span className="flex items-center justify-end gap-1.5 shrink-0">
-                <span className={`text-sm font-semibold tabular-nums text-right ${missing ? 'text-gray-400 dark:text-gray-500' : VALUE_COLORS[m.statusType]}`}>
+            <span aria-hidden="true" className="hidden sm:block flex-1 min-w-1 mx-0.5 border-b border-dotted border-gray-300 dark:border-gray-600 -translate-y-[3px]" />
+            <span className="flex items-center justify-end gap-1 shrink-0">
+                <span className={`text-[13px] font-semibold tabular-nums text-right whitespace-nowrap ${missing ? 'text-gray-400 dark:text-gray-500' : VALUE_COLORS[m.statusType]}`}>
                     {missing ? '—' : m.value}
                 </span>
                 {/* Fixed-width grade chip = uniform right edge; word status
@@ -424,11 +424,11 @@ function Cell({ m }: { m: MetricCardDef }) {
     // Native title tooltips are unreachable on touch — <details> gives a
     // disclosure toggle for free (tap, keyboard, SR) without JS state.
     if (!m.hint) {
-        return <div className={`${cellCls} flex items-baseline justify-between gap-2`}>{row}</div>;
+        return <div className={`${cellCls} flex items-baseline justify-between gap-1.5`}>{row}</div>;
     }
     return (
         <details className={`${cellCls} group`} title={m.hint}>
-            <summary className="flex items-center justify-between gap-2 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+            <summary className="flex items-center justify-between gap-1.5 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                 {row}
             </summary>
             <p className="mt-1.5 text-[10px] leading-snug text-gray-500 dark:text-gray-400 normal-case tracking-normal">
@@ -452,71 +452,19 @@ function scoreColor(score: number): string {
     return 'text-rose-600 dark:text-rose-400';
 }
 
-// ── Valuation tile — uses the same label, value and grade sizes as rows.
-// Mobile stacks the label over its value; wider screens align them inline. ──
-function Tile({ m, className = '' }: { m: MetricCardDef; className?: string }) {
-    const missing = m.value === 'N/A';
-    const isConsensusPeg = m.label === 'PEG Ratio';
-    const inner = (
-        <>
-            <span className="flex items-center gap-1 text-xs leading-4 font-medium text-gray-600 dark:text-gray-400 min-w-0 flex-wrap">
-                <span>{m.label}</span>
-                {isConsensusPeg && (
-                    <span className="text-[9px] font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                        Consensus
-                    </span>
-                )}
-                {m.hint && (
-                    <svg className="w-3 h-3 shrink-0 text-gray-300 dark:text-gray-600" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                        <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
-                    </svg>
-                )}
-            </span>
-            <span className="flex items-center justify-end gap-1.5 shrink-0">
-                <span className={`text-sm font-semibold tabular-nums ${missing ? 'text-gray-400 dark:text-gray-500' : VALUE_COLORS[m.statusType]}`}>
-                    {missing ? '—' : m.value}
-                </span>
-                {m.statusLabel !== '-' ? (
-                    <GradeChip grade={statusGrade(m.statusType)} cls={GRADE_STYLES[statusGrade(m.statusType)]} title={m.statusLabel} />
-                ) : (
-                    <span className="w-5 h-5 shrink-0" aria-hidden="true" />
-                )}
-            </span>
-        </>
-    );
-    const cls = `px-3 py-1.5 min-w-0 bg-white dark:bg-gray-800 ${className}`.trim();
-    const rowCls = 'flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2';
-    if (!m.hint) return <div className={`${cls} ${rowCls}`}>{inner}</div>;
-    return (
-        <details className={`${cls} group`} title={m.hint}>
-            <summary className={`${rowCls} cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden w-full rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}>
-                {inner}
-            </summary>
-            <p className="mt-1 text-[10px] leading-snug text-gray-500 dark:text-gray-400 normal-case tracking-normal">
-                {m.statusLabel !== '-' && (
-                    <span className="block mb-0.5 font-semibold text-gray-600 dark:text-gray-300">
-                        Grade {statusGrade(m.statusType)}: {m.statusLabel}
-                    </span>
-                )}
-                {m.hint}
-            </p>
-        </details>
-    );
-}
-
 // ── P/E vs own history — thin percentile bar inside the Valuation card ─────
 function HistBar({ stat }: { stat: ValuationHistoryStat | undefined }) {
     if (!stat || stat.percentile == null || stat.min == null || stat.max == null) return null;
     if (isPeDistorted(stat.current ?? null, stat.median ?? null)) return null;
     const p = stat.percentile;
-    const label = p >= 67 ? 'Above average' : p <= 33 ? 'Below average' : 'In range';
+    const label = p >= 67 ? 'Above avg' : p <= 33 ? 'Below avg' : 'In range';
     const barColor = p >= 67 ? 'bg-rose-400 dark:bg-rose-500' : p <= 33 ? 'bg-emerald-400 dark:bg-emerald-500' : 'bg-amber-400 dark:bg-amber-500';
     const yrs = stat.years != null && stat.years >= 1 ? `${Math.round(stat.years)}Y` : 'hist.';
-    const pctText = p >= 99 ? 'highest in history' : p <= 1 ? 'lowest in history' : `${formatOrdinal(p)} pct`;
+    const pctText = p >= 99 ? 'hist. high' : p <= 1 ? 'hist. low' : `${formatOrdinal(p)} pct`;
     return (
-        <div className="mt-2 px-3 pb-2">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-[11px] font-medium text-gray-500 dark:text-gray-400">
-                <span>P/E vs own {yrs} history</span>
+        <div>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[10.5px] font-medium text-gray-500 dark:text-gray-400">
+                <span>P/E vs {yrs} hist.</span>
                 <span className="text-gray-600 dark:text-gray-300">{label} · {pctText}</span>
             </div>
             <div className="mt-1 h-1.5 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
@@ -546,8 +494,8 @@ function PillarCard({
     const hiddenOnMobile = mobileLimit != null && !mobileExpanded ? Math.max(0, metrics.length - mobileLimit) : 0;
     return (
         <div className="min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-700 overflow-hidden">
-            <div className="flex items-center justify-between gap-2 px-3 py-2 bg-gray-50/90 dark:bg-gray-800/50 border-b border-gray-100 dark:border-gray-800/60">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300">
+            <div className="flex items-center justify-between gap-2 px-2.5 py-2 bg-gray-50/90 dark:bg-gray-800/50 border-b border-gray-100 dark:border-gray-800/60">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300 truncate">
                     {title}
                 </h3>
                 <span className="flex items-center gap-1.5 shrink-0">
@@ -574,7 +522,7 @@ function PillarCard({
                     </div>
                 ))}
             </div>
-            {children && <div className="px-3 py-2 border-t border-gray-100 dark:border-gray-700">{children}</div>}
+            {children && <div className="px-2.5 py-2 border-t border-gray-100 dark:border-gray-700">{children}</div>}
         </div>
     );
 }
@@ -638,50 +586,40 @@ export function KeyMetricsTable({ data, ticker, insiderTransactions, insiderActi
             aria-label="Key financial metrics"
             className="min-w-0 bg-white dark:bg-gray-900 rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-200/80 dark:border-gray-800 p-4 sm:p-5"
         >
-            <div className="flex items-center gap-2.5 mb-3">
-                <div className="p-1.5 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 rounded-lg flex-shrink-0">
-                    <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                    </svg>
+            {/* Header Row: Key Metrics title (left) + Inline 6-cell TTM Snapshot strip (right) */}
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3.5">
+                <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="p-1.5 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 rounded-lg flex-shrink-0">
+                        <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 className="text-base font-bold text-gray-900 dark:text-white tracking-tight leading-tight">Key Metrics</h2>
+                        <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                            {latestPeriodBadge ? `TTM thru ${latestPeriodBadge} · ` : 'Financial snapshot · '}Tap any metric for formula
+                        </p>
+                    </div>
                 </div>
-                <div>
-                    <h2 className="text-base font-bold text-gray-900 dark:text-white tracking-tight">Key Metrics</h2>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Financial snapshot · Tap any metric for its definition and grade</p>
-                </div>
-            </div>
 
-            {/* Financial-snapshot dashboard — compact, consistent groups:
-                Valuation spans the first row with metric tiles and a P/E
-                history bar. Four equal pillar cards follow below, keeping
-                comparable rows aligned; per-share / balance-sheet / market
-                context stays available in the additional-metrics disclosure. */}
-            <div className="grid grid-cols-1 gap-3 items-start">
-                {/* ── TTM snapshot — headline absolute amounts with YoY chips;
-                    the strip that used to sit alone above the chart grid now
-                    opens this table so ratios below share one as-of period ── */}
                 {snapshotCells && (
-                    <div className="col-span-full min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-800/80 overflow-hidden">
-                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 bg-gray-50/90 dark:bg-gray-800/50 border-b border-gray-100 dark:border-gray-800/60">
-                            <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300">
-                                TTM Snapshot
-                            </h3>
-                            <span className="text-[10px] text-gray-400 dark:text-gray-500">
-                                trailing twelve months · YoY{latestPeriodBadge ? ` · thru ${latestPeriodBadge}` : ''}
-                            </span>
-                        </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px bg-gray-100 dark:bg-gray-800/60">
+                    <div
+                        className="min-w-0 flex-1 rounded-xl border border-gray-200/80 dark:border-gray-800/80 overflow-hidden bg-gray-100 dark:bg-gray-800/60"
+                        aria-label={`TTM Snapshot${latestPeriodBadge ? ` thru ${latestPeriodBadge}` : ''}`}
+                    >
+                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-px">
                             {snapshotCells.map((c) => (
-                                <div key={c.label} className="px-3 py-2 bg-white dark:bg-gray-800 min-w-0">
-                                    <div className="text-[10px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400 truncate">
+                                <div key={c.label} className="px-2.5 py-1.5 bg-gray-50/70 dark:bg-gray-800/90 min-w-0">
+                                    <div className="text-[9px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 truncate">
                                         {c.label}
                                     </div>
                                     <div className="mt-0.5 flex items-baseline justify-between gap-1">
-                                        <span className="text-sm font-bold tabular-nums text-gray-900 dark:text-white leading-tight">
+                                        <span className="text-xs sm:text-sm font-bold tabular-nums text-gray-900 dark:text-white leading-tight whitespace-nowrap">
                                             {c.main}
-                                            {c.suffix && <span className="text-[11px] font-semibold text-blue-500 dark:text-blue-400">{c.suffix}</span>}
+                                            {c.suffix && <span className="text-[10px] font-semibold text-blue-500 dark:text-blue-400">{c.suffix}</span>}
                                         </span>
                                         {c.yoy != null && (
-                                            <span className={`text-[10px] font-semibold tabular-nums ${c.yoy > 0 ? 'text-emerald-600 dark:text-emerald-400' : c.yoy < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-gray-400 dark:text-gray-500'}`}>
+                                            <span className={`text-[10px] font-semibold tabular-nums whitespace-nowrap ${c.yoy > 0 ? 'text-emerald-600 dark:text-emerald-400' : c.yoy < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-gray-400 dark:text-gray-500'}`}>
                                                 {c.yoy > 0 ? '+' : ''}{c.yoy.toFixed(0)}%
                                             </span>
                                         )}
@@ -691,42 +629,16 @@ export function KeyMetricsTable({ data, ticker, insiderTransactions, insiderActi
                         </div>
                     </div>
                 )}
+            </div>
 
-                {/* ── Full-width valuation snapshot ─────────────────────── */}
-                <div className="col-span-full min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-800/80 overflow-hidden">
-                    <div className="flex items-center justify-between gap-2 px-3 py-2 bg-gray-50/90 dark:bg-gray-800/50 border-b border-gray-100 dark:border-gray-800/60">
-                        <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300">
-                            Valuation
-                        </h3>
-                        {data.pillars?.valuation.score != null && (
-                            <span className="flex items-center gap-1" aria-label={`Valuation score ${data.pillars.valuation.score} out of 100, grade ${scoreToGrade(data.pillars.valuation.score)}`}>
-                                <span className={`text-[11px] font-semibold tabular-nums ${scoreColor(data.pillars.valuation.score)}`}>{data.pillars.valuation.score}</span>
-                                <GradeChip grade={scoreToGrade(data.pillars.valuation.score)} cls={scoreGradeStyle(data.pillars.valuation.score)} />
-                            </span>
-                        )}
-                    </div>
-                    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-px bg-gray-100 dark:bg-gray-800/60">
-                        {valuation.map((m, idx) => (
-                            <Tile
-                                key={m.label}
-                                m={m}
-                                className={!mobileExpanded && idx >= MOBILE_VAL_LIMIT ? 'hidden md:block' : ''}
-                            />
-                        ))}
-                    </div>
-                    <HistBar stat={peStat} />
-                    {capexCtx && (
-                        <p className="px-3 py-1.5 border-t border-gray-100 dark:border-gray-800/60 text-[11px] leading-snug text-amber-700 dark:text-amber-400">
-                            <span className="font-semibold">{capexCtx.label}:</span> {capexCtx.text}{' '}
-                            <Link href="/capex-tracker" className="font-semibold underline hover:text-amber-800 dark:hover:text-amber-300">
-                                Capex Tracker →
-                            </Link>
-                        </p>
-                    )}
-                </div>
-
-                {/* ── Medium: remaining pillar cards ───────────────────── */}
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 items-start">
+            {/* 5 equal vertical pillar columns (Valuation · Profitability · Growth · Financial Health · Quality) */}
+            <div className="grid grid-cols-1 gap-3 items-start">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 items-start">
+                    <PillarCard title="Valuation" score={data.pillars?.valuation.score ?? null} metrics={valuation} mobileLimit={MOBILE_VAL_LIMIT} mobileExpanded={mobileExpanded}>
+                        {peStat && peStat.percentile != null && peStat.min != null && peStat.max != null && !isPeDistorted(peStat.current ?? null, peStat.median ?? null) ? (
+                            <HistBar stat={peStat} />
+                        ) : undefined}
+                    </PillarCard>
                     <PillarCard title="Profitability" score={data.pillars?.profitability.score ?? null} metrics={profitability} mobileLimit={MOBILE_CARD_LIMIT} mobileExpanded={mobileExpanded} />
                     <PillarCard title="Growth" score={data.pillars?.growth.score ?? null} metrics={growth} mobileLimit={MOBILE_CARD_LIMIT} mobileExpanded={mobileExpanded} />
                     <PillarCard title="Financial Health" score={data.pillars?.health.score ?? null} metrics={solvency} mobileLimit={MOBILE_CARD_LIMIT} mobileExpanded={mobileExpanded} />
@@ -738,6 +650,15 @@ export function KeyMetricsTable({ data, ticker, insiderTransactions, insiderActi
                         )}
                     </PillarCard>
                 </div>
+
+                {capexCtx && (
+                    <p className="col-span-full rounded-lg border border-amber-200/70 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20 px-3 py-1.5 text-[11px] leading-snug text-amber-800 dark:text-amber-300">
+                        <span className="font-semibold">{capexCtx.label}:</span> {capexCtx.text}{' '}
+                        <Link href="/capex-tracker" className="font-semibold underline hover:text-amber-900 dark:hover:text-amber-200">
+                            Capex Tracker →
+                        </Link>
+                    </p>
+                )}
 
                 {mobileHiddenCount > 0 && (
                     <button
