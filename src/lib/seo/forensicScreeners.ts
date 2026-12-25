@@ -68,11 +68,12 @@ export function areForensicScreenersPublic(
 }
 
 const ADR_BDC_UTILITY_NAME_RE =
-  /(American Depositary|Depositary Shares|\bADR\b|\bp\.l\.c\.|\bplc\b|\bASA\b|\bN\.V\.|\bS\.A\.|\bSE\b|Lending Fund|Finance Corp|Capital Corp|Investment Corp|Royalty|Trust\b|\bLP\b|\bL\.P\.|Utilities\b|Emera\b|Fortis\b|Spire\b|Resources Corp)/i;
+  /(American Depositary|Depositary Shares|\bADR\b|\bp\.l\.c\.|\bplc\b|\bASA\b|\bA\.G\.|\bAG\b|\bN\.V\.|\bS\.A\.|\bSE\b|Lending Fund|Finance Corp|Capital Corp|Investment Corp|Royalty|Trust\b|\bLP\b|\bL\.P\.|Utilities\b|Emera\b|Fortis\b|Spire\b|Resources Corp)/i;
 
 const NON_USD_REPORTERS = new Set([
   'IMO', 'CNQ', 'SU', 'CVE', 'NTR', 'GFL', 'EQX', 'SHOP', 'TRI',
   'RY', 'TD', 'BMO', 'BNS', 'CM', 'ENB', 'TRP', 'CP', 'CNI', 'FTS', 'EMA',
+  'GIB', 'NVS',
 ]);
 
 const EXCLUDED_SECTORS = new Set(['Financial Services', 'Real Estate', 'Utilities']);
@@ -382,14 +383,16 @@ export const FORENSIC_SCREENERS: ReadonlyArray<ForensicScreenerDef> = [
       'uber cannibals stocks',
     ],
     intro: [
-      'Many companies headline billion-dollar repurchase authorizations while quietly issuing just as many shares to insiders through Stock-Based Compensation (SBC). This forensic SEC XBRL screen ignores press-release authorizations and measures actual net diluted share-count reduction across 3 consecutive fiscal years.',
-      'To pass, a US operating company ($2.5B+ market cap) must reduce net shares every single year for 3 straight years (≥ 8% cumulative reduction), explicitly report SBC consuming ≤ 22% of Free Cash Flow, generate positive GAAP earnings and FCF in every year, and trade at ≤ 24× P/FCF.',
+      'Many companies headline billion-dollar repurchase authorizations while issuing new equity through Stock-Based Compensation (SBC) and option exercises. This forensic SEC XBRL screen ignores press-release authorizations and tracks actual 3-year share-count reduction (weighted-average diluted shares, or combined Class A+B cover-page shares for dual-class issuers).',
+      'To pass all 6 rules, a USD-reporting operating company ($2.5B+ market cap) must reduce its share count every single year for 3 straight years (≥ 2.5% in the latest year and ≥ 8% cumulative), report explicit ASC 718 SBC expense ≤ 22% of Free Cash Flow, maintain positive GAAP earnings and FCF in every year, and trade at ≤ 24× P/FCF.',
     ],
     methodologyBullets: [
-      'Universe: Clean US GAAP operating stocks ($2.5B+ market cap; excludes financials, REITs, utilities, ADRs, and split artifacts).',
-      'Consistency: Net diluted shares must decline ≥ 0.8% in EVERY single fiscal year across a contiguous 3-year span, ≥ 2.5% in the latest fiscal year (active program), and ≥ 8% cumulative.',
-      'SBC Integrity: Requires explicit non-null SEC XBRL SBC tags (3-year SBC ≤ 22% of 3-year FCF).',
-      'Valuation & Solvency: Positive GAAP Net Income and FCF in all 3 years, Health Score ≥ 60, P/FCF ≤ 24×, GAAP P/E ≤ 30×.',
+      '1. Clean USD Universe: Operating stocks ≥ $2.5B market cap (excludes financials, BDCs, REITs, utilities, ADRs, and non-USD 40-F/20-F reporters).',
+      '2. Unbroken & Active Reduction: Share count must decline ≥ 0.8% in EVERY fiscal year across a 3-year span, ≥ 2.5% in the latest fiscal year (filters out paused programs coasting on prior-year ASR averaging), and ≥ 8% cumulative.',
+      '3. Anti-Split & Dual-Class Guard: Excludes single-year drops > 22% or spikes > 40% (unadjusted split artifacts) and deduplicates dual-class listings (e.g., combined Class A+B Fox Corp equity kept under FOXA).',
+      '4. Explicit ASC 718 SBC Guardrail: Requires non-null SEC XBRL SBC tags with 3-year SBC expense ≤ 22% of 3-year FCF. (Note: GAAP SBC expense is amortized grant-date fair value — not dollar-equivalent to market-price cash buybacks — and serves as an economic compensation-intensity ceiling.)',
+      '5. Real Cash & Solvency Backing: Positive GAAP Net Income and positive Free Cash Flow (OCF − Capex) in all 3 years, plus composite Health Score ≥ 60/100.',
+      '6. Valuation Discipline: Trailing P/FCF ≤ 24× (and ≥ 4×) alongside GAAP P/E ≤ 30×.',
     ],
     columns: [
       { key: 'netShares3y', label: '3Y Net Shares', align: 'right' },
@@ -401,8 +404,12 @@ export const FORENSIC_SCREENERS: ReadonlyArray<ForensicScreenerDef> = [
     ],
     faq: [
       {
-        q: 'Why measure actual share count instead of buyback yield?',
-        a: 'Buyback yield measures gross cash spent on repurchases. If a company spends 4% of its market cap buying back shares while issuing 4.5% in employee stock compensation, existing shareholders still get diluted.',
+        q: 'What is the difference between weighted-average diluted shares and period-end shares outstanding?',
+        a: 'Weighted-average diluted shares (from the Income Statement) measure the time-weighted share count across the full fiscal year including dilutive unvested RSUs and in-the-money options under the treasury-stock method. Period-end shares (from the Balance Sheet or 10-K cover page) reflect exact common shares outstanding on the final day of the fiscal year. Requiring ≥ 2.5% reduction in the latest year prevents mid-year prior-period ASR averaging from masquerading as an active buyback.',
+      },
+      {
+        q: 'Can you subtract GAAP SBC expense directly from cash spent on buybacks?',
+        a: 'No. Cash repurchases reflect actual dollars spent at current market prices, whereas GAAP SBC expense (ASC 718) is grant-date fair value amortized over a multi-year vesting schedule. We therefore never use (Buyback $ − SBC $) as a net-buyback formula; instead, actual share-count change measures net dilution while SBC / FCF ≤ 22% bounds compensation intensity.',
       },
       {
         q: 'How are stock splits prevented from distorting the screen?',

@@ -127,6 +127,22 @@ describe('Forensic SEC XBRL Screeners (Quiet Cannibals, Hidden FCF, Red Flags)',
       ]);
       expect(deduped.map((r) => r.symbol)).toEqual(['FOXA']);
     });
+
+    it('excludes foreign-currency 40-F/20-F reporters (e.g. GIB CAD and Novartis AG CHF)', () => {
+      const tickers = [
+        makeTicker({ symbol: 'GIB', name: 'CGI Inc.', sector: 'Technology', marketCapB: 25, healthScore: 85 }),
+        makeTicker({ symbol: 'NVS', name: 'Novartis AG', sector: 'Healthcare', marketCapB: 200, healthScore: 85 }),
+      ];
+      const filings = [2022, 2023, 2024, 2025].map((fy, idx) => ({
+        fiscalYear: fy,
+        sharesOutstanding: (200 - idx * 12) * 1e6,
+      }));
+      const map = new Map<string, AnnualFilingInput[]>([
+        ['GIB', filings.map((f) => makeFiling({ symbol: 'GIB', ...f }))],
+        ['NVS', filings.map((f) => makeFiling({ symbol: 'NVS', ...f }))],
+      ]);
+      expect(evaluateQuietCannibals(tickers, map)).toHaveLength(0);
+    });
   });
 
   describe('Hidden FCF Monsters', () => {
