@@ -31,7 +31,6 @@ PreMarketPrice tracks 1,000+ US stocks during the pre-market session (4:00 AM â€
 - [Market Heatmap](https://premarketprice.com/heatmap): Color-coded heatmap of the whole US market by sector and market cap
 - [Premarket Brief](https://premarketprice.com/brief): Daily pre-market briefing with market breadth, notable gaps, and key session movers
 - [Premarket Movers](https://premarketprice.com/premarket-movers): Stocks moving the most in pre-market trading today, with z-scores and relative volume
-- [Weekly Premarket Movers](https://premarketprice.com/premarket-movers/weekly): Weekly recap of the largest US pre-market movers and trends
 - [Unusual Volume Scanner](https://premarketprice.com/unusual-volume): US stocks trading on abnormal relative volume (RVOL) in pre-market and regular sessions
 - [Premarket Gainers](https://premarketprice.com/gainers): Top pre-market gainers today with prices and market-cap changes
 - [Premarket Losers](https://premarketprice.com/losers): Top pre-market losers today with prices and market-cap changes

@@ -133,7 +133,6 @@ export function getCoreSitemapEntries(currentDate = new Date().toISOString().spl
         'x-default': `${b}/premarket-movers`,
       },
     },
-    { url: `${b}/premarket-movers/weekly`, lastModified: currentDate, changeFrequency: 'daily', priority: 0.8 },
     { url: `${b}/unusual-volume`, lastModified: currentDate, changeFrequency: 'hourly', priority: 0.85 },
     { url: `${b}/earnings`, lastModified: currentDate, changeFrequency: 'daily', priority: 0.9 },
     { url: `${b}/gainers`, lastModified: currentDate, changeFrequency: 'hourly', priority: 0.8 },

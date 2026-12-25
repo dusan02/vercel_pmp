@@ -43,7 +43,6 @@ const FOOTER_LINK_COLUMNS: Array<{ heading: string; zhHeading: string; links: Fo
     zhHeading: '市场行情',
     links: [
       { href: '/premarket-movers', label: 'Premarket Movers', zhLabel: '盘前异动股' },
-      { href: '/premarket-movers/weekly', label: 'Weekly Movers', zhLabel: '每周异动榜' },
       { href: '/unusual-volume', label: 'Unusual Volume', zhLabel: '异常成交量' },
       { href: '/gainers', label: 'Top Gainers', zhLabel: '盘前涨幅榜' },
       { href: '/losers', label: 'Top Losers', zhLabel: '盘前跌幅榜' },

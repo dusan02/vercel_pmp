@@ -275,9 +275,6 @@ export default async function PremarketMoversPage() {
             <Link href="/unusual-volume" className="inline-flex items-center px-3 py-1.5 rounded-lg font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
               Unusual Volume
             </Link>
-            <Link href="/premarket-movers/weekly" className="inline-flex items-center px-3 py-1.5 rounded-lg font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-              Weekly Movers
-            </Link>
             <Link href="/gainers" className="inline-flex items-center px-3 py-1.5 rounded-lg font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
               Top Gainers
             </Link>

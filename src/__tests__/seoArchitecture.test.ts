@@ -21,13 +21,12 @@ describe('Technical SEO Architecture (Sitemap Index, Compare Crawl Trap, Robots,
       }
     });
 
-    it('includes /brief, /unusual-volume, /premarket-movers/weekly and excludes redirected/noindex pages', () => {
+    it('includes /brief, /unusual-volume, /premarket-movers and excludes redirected/noindex pages', () => {
       const entries = getCoreSitemapEntries('2026-12-25');
       const urls = new Set(entries.map((e) => e.url));
 
       expect(urls.has('https://premarketprice.com/brief')).toBe(true);
       expect(urls.has('https://premarketprice.com/unusual-volume')).toBe(true);
-      expect(urls.has('https://premarketprice.com/premarket-movers/weekly')).toBe(true);
       expect(urls.has('https://premarketprice.com/premarket-movers')).toBe(true);
       expect(urls.has('https://premarketprice.com/heatmap')).toBe(true);
       expect(urls.has('https://premarketprice.com/earnings')).toBe(true);
@@ -38,6 +37,7 @@ describe('Technical SEO Architecture (Sitemap Index, Compare Crawl Trap, Robots,
         expect(u).not.toContain('/financials/');
         expect(u).not.toContain('/stock/');
         expect(u).not.toContain('/biggest-movers');
+        expect(u).not.toContain('/premarket-movers/weekly');
         expect(u).not.toContain('/trading-ideas');
         expect(u).not.toContain('?tab=');
       }
