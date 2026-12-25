@@ -1,4 +1,6 @@
-import { parseScreenerSearch, removeTickerFromSearchQuery } from '@/lib/utils/screener';
+import { parseScreenerSearch, removeTickerFromSearchQuery, formatOrdinal, formatStockPrice, isValidScreenParams } from '@/lib/utils/screener';
+import { buildScreenerCsv } from '@/lib/utils/screenerCsv';
+import type { ScreenerResult } from '@/lib/utils/screener';
 
 describe('parseScreenerSearch (single & multi-ticker screener search)', () => {
     it('returns empty for blank or delimiter-only input', () => {
@@ -114,5 +116,55 @@ describe('parseScreenerSearch (single & multi-ticker screener search)', () => {
         expect(removeTickerFromSearchQuery('NVDA, AVGO, MU', 'AVGO')).toBe('NVDA, MU');
         expect(removeTickerFromSearchQuery('MU SNDK', 'mu')).toBe('SNDK');
         expect(removeTickerFromSearchQuery('$NVDA', 'NVDA')).toBe('');
+    });
+});
+
+describe('screener formatting & CSV export helpers', () => {
+    it('formats ordinal percentiles correctly (no 2th/3th)', () => {
+        expect(formatOrdinal(1)).toBe('1st');
+        expect(formatOrdinal(2)).toBe('2nd');
+        expect(formatOrdinal(3)).toBe('3rd');
+        expect(formatOrdinal(4)).toBe('4th');
+        expect(formatOrdinal(11)).toBe('11th');
+        expect(formatOrdinal(12)).toBe('12th');
+        expect(formatOrdinal(13)).toBe('13th');
+        expect(formatOrdinal(21)).toBe('21st');
+        expect(formatOrdinal(22)).toBe('22nd');
+        expect(formatOrdinal(23)).toBe('23rd');
+        expect(formatOrdinal(2.4)).toBe('2nd');
+    });
+
+    it('formats stock prices with thousands separators', () => {
+        expect(formatStockPrice(882000)).toBe('$882,000.00');
+        expect(formatStockPrice(1349.81)).toBe('$1,349.81');
+        expect(formatStockPrice(279.62)).toBe('$279.62');
+    });
+
+    it('accepts excludeEtfs=1 in saved screen params validation', () => {
+        expect(isValidScreenParams('excludeEtfs=1&q=MU%2C+SNDK')).toBe(true);
+    });
+
+    it('builds RFC-4180 CSV omitting non-tabular visual columns', () => {
+        const mockRow = {
+            symbol: 'MU',
+            sparkline: [100, 110],
+            overallScore: 90.2,
+            fcfMargin: 0.245,
+            metrics: { peRatio: 18.45, grossMargin: 42.1 },
+            ticker: { name: 'Micron Technology, Inc.', lastPrice: 1234.5, lastMarketCap: 138.2 },
+        } as unknown as ScreenerResult;
+
+        const csv = buildScreenerCsv([mockRow], [
+            { key: 'ticker.name', label: 'Company' },
+            { key: 'sparkline', label: '1Y Chart' },
+            { key: 'ticker.lastPrice', label: 'Price' },
+            { key: 'metrics.peRatio', label: 'P/E' },
+            { key: 'fcfMargin', label: 'FCF Margin' },
+            { key: 'overallScore', label: 'Overall' },
+        ]);
+
+        const lines = csv.split('\n');
+        expect(lines[0]).toBe('Symbol,Company,Price,P/E,FCF Margin,Overall');
+        expect(lines[1]).toBe('MU,"Micron Technology, Inc.",1234.5,18.45,24.5,90.2');
     });
 });

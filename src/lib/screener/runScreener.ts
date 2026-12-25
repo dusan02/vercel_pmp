@@ -12,25 +12,41 @@ const MAX_L1_ENTRIES = 30;
 
 const screenerL1 = new Map<string, { fetchedAt: number; body: Record<string, any> }>();
 const screenerInflight = new Map<string, Promise<Record<string, any>>>();
-let industriesL1: { fetchedAt: number; list: string[] } | null = null;
+const industriesL1 = new Map<string, { fetchedAt: number; list: string[] }>();
 
-async function getScreenerIndustries(): Promise<string[]> {
-    if (industriesL1 && Date.now() - industriesL1.fetchedAt < L1_INDUSTRIES_TTL_MS) {
-        return industriesL1.list;
+function cleanIndustryList(raw: (string | null | undefined)[]): string[] {
+    return raw
+        .filter((i): i is string => !!i && i !== 'Unknown' && !/^SIC:\s*\d+/i.test(i))
+        .sort((a, b) => a.localeCompare(b));
+}
+
+async function getScreenerIndustries(sector?: string): Promise<string[]> {
+    const key = sector || '__ALL__';
+    const hit = industriesL1.get(key);
+    if (hit && Date.now() - hit.fetchedAt < L1_INDUSTRIES_TTL_MS) {
+        return hit.list;
     }
-    const sqliteRes = readScreenerIndustriesSqlite();
-    if (sqliteRes.ok) {
-        industriesL1 = { fetchedAt: Date.now(), list: sqliteRes.data };
-        return sqliteRes.data;
+    if (!sector) {
+        const sqliteRes = readScreenerIndustriesSqlite();
+        if (sqliteRes.ok) {
+            const list = cleanIndustryList(sqliteRes.data);
+            industriesL1.set(key, { fetchedAt: Date.now(), list });
+            return list;
+        }
     }
     const rows = await prisma.ticker.findMany({
-        where: { lastPrice: { gt: 0 }, industry: { not: null } },
+        where: {
+            lastPrice: { gt: 0 },
+            lastMarketCap: { gt: 0 },
+            industry: { not: null },
+            ...(sector ? { sector } : {}),
+        },
         distinct: ['industry'],
         select: { industry: true },
         orderBy: { industry: 'asc' },
     });
-    const list = rows.map((r) => r.industry).filter((i): i is string => !!i);
-    industriesL1 = { fetchedAt: Date.now(), list };
+    const list = cleanIndustryList(rows.map((r) => r.industry));
+    industriesL1.set(key, { fetchedAt: Date.now(), list });
     return list;
 }
 
@@ -96,6 +112,8 @@ export async function runScreener(searchParams: URLSearchParams): Promise<Record
     const enumKey = enumFilters.map((r) => `ac.${r.field}=${r.value}`).join('|');
     // Backtested "fundamentals confirm trend" combo — server-side symbol filter
     const trendConfirmed = searchParams.get('trendConfirmed') === '1';
+    // Optional ETF filter — exclude ETF / LEVERAGED_ETF rows when user wants pure equities
+    const excludeEtfs = searchParams.get('excludeEtfs') === '1';
     // Search: symbol or company name (case-insensitive contains)
     const q = searchParams.get('q')?.trim() || undefined;
     // Market Cap filter (in billions) — accept explicit minMarketCap/maxMarketCap
@@ -154,7 +172,7 @@ export async function runScreener(searchParams: URLSearchParams): Promise<Record
     const scoresKey = scoreRanges
         .map((r) => `ac.${r.field}=${r.min ?? ''}-${r.max ?? ''}`)
         .join('|');
-    const cacheKey = `screener:v2:${scoresKey}:${sector || ''}:${industry || ''}:${q || ''}:${minMarketCap ?? ''}:${maxMarketCap ?? ''}:${metricsKey}:${enumKey}:${trendConfirmed ? 'tc1' : ''}:${page}:${limit}:${sortParams}`;
+    const cacheKey = `screener:v3:${scoresKey}:${sector || ''}:${industry || ''}:${q || ''}:${minMarketCap ?? ''}:${maxMarketCap ?? ''}:${metricsKey}:${enumKey}:${trendConfirmed ? 'tc1' : ''}:${excludeEtfs ? 'noetf' : ''}:${page}:${limit}:${sortParams}`;
     const l1Hit = screenerL1.get(cacheKey);
     if (l1Hit && Date.now() - l1Hit.fetchedAt < L1_SCREENER_TTL_MS) {
         return l1Hit.body;
@@ -174,6 +192,7 @@ export async function runScreener(searchParams: URLSearchParams): Promise<Record
     try {
         // ── Base query: Ticker (ALL active stocks with a price and market cap) ──
         const tickerWhere: any = { lastPrice: { gt: 0 }, lastMarketCap: { gt: 0 } };
+        if (excludeEtfs) tickerWhere.assetType = 'STOCK';
         const andClauses: any[] = [];
         if (sector) tickerWhere.sector = sector;
         if (industry) tickerWhere.industry = industry;
@@ -474,7 +493,7 @@ export async function runScreener(searchParams: URLSearchParams): Promise<Record
         const [tickers, total, industries] = await Promise.all([
             fetchPage(),
             prisma.ticker.count({ where }),
-            getScreenerIndustries(),
+            getScreenerIndustries(sector),
         ]);
 
         // 1Y sparkline — daily closes from DailyValuationHistory (covers ~999

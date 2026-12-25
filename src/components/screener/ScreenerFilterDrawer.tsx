@@ -62,6 +62,7 @@ export function ScreenerFilterDrawer({
   const peMedSlider = SLIDER_BY_KEY.get(peMedDef.key);
   const showScoresBlock = 'includesScores' in tab && tab.includesScores;
   const showAdvancedBlock = 'includesAdvanced' in tab && tab.includesAdvanced;
+  const showInsidersBlock = 'includesInsiders' in tab && tab.includesInsiders;
 
   const rangeSliderProps = (def: { key: RangeFilterKey; min: number; max: number }) => {
     const r = metricRanges[def.key];
@@ -155,6 +156,118 @@ export function ScreenerFilterDrawer({
         </div>
       )}
 
+      {showInsidersBlock && (
+        <div>
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Insider Activity (90D Open-Market Form 4)</span>
+            <div className="flex-1 h-px bg-gray-100 dark:bg-gray-800" />
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
+            {([
+              { label: 'Any', range: undefined },
+              { label: 'Net Buying (>$0)', range: { min: 1 } },
+              { label: 'Buy > $1M', range: { min: 1_000_000 } },
+              { label: 'Buy > $10M', range: { min: 10_000_000 } },
+              { label: 'Net Selling (<$0)', range: { max: -1 } },
+            ] as const).map((preset) => {
+              const cur = metricRanges.netBuyValue90d;
+              const isActive =
+                preset.range === undefined
+                  ? cur === undefined
+                  : ('min' in preset.range ? cur?.min === preset.range.min && cur?.max === undefined : cur?.max === preset.range.max && cur?.min === undefined);
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => setMetricRange('netBuyValue90d', preset.range ? { ...preset.range } : undefined)}
+                  className={`text-[11px] px-2.5 py-1 rounded-md border transition-colors ${
+                    isActive
+                      ? 'bg-blue-600 text-white border-blue-600 font-semibold'
+                      : 'bg-gray-50 dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-blue-400'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-2">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="insider-min-usd" className="text-[11px] font-medium text-gray-600 dark:text-gray-400">Min Net Buy ($M)</label>
+              <input
+                id="insider-min-usd"
+                type="number"
+                step="any"
+                value={metricRanges.netBuyValue90d?.min !== undefined ? String(Math.round((metricRanges.netBuyValue90d.min / 1_000_000) * 100) / 100) : ''}
+                onChange={(e) => {
+                  const v = parseFloat(e.target.value);
+                  const next = { ...metricRanges.netBuyValue90d };
+                  if (!Number.isFinite(v)) delete next.min;
+                  else next.min = Math.round(v * 1_000_000);
+                  setMetricRange('netBuyValue90d', next.min === undefined && next.max === undefined ? undefined : next);
+                }}
+                placeholder="e.g. 1"
+                className="h-7 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md px-2 text-xs text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 outline-none"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="insider-max-usd" className="text-[11px] font-medium text-gray-600 dark:text-gray-400">Max Net Buy ($M)</label>
+              <input
+                id="insider-max-usd"
+                type="number"
+                step="any"
+                value={metricRanges.netBuyValue90d?.max !== undefined ? String(Math.round((metricRanges.netBuyValue90d.max / 1_000_000) * 100) / 100) : ''}
+                onChange={(e) => {
+                  const v = parseFloat(e.target.value);
+                  const next = { ...metricRanges.netBuyValue90d };
+                  if (!Number.isFinite(v)) delete next.max;
+                  else next.max = Math.round(v * 1_000_000);
+                  setMetricRange('netBuyValue90d', next.min === undefined && next.max === undefined ? undefined : next);
+                }}
+                placeholder="e.g. -1"
+                className="h-7 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md px-2 text-xs text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 outline-none"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="insider-min-pct" className="text-[11px] font-medium text-gray-600 dark:text-gray-400">Min Net Buy (% shares)</label>
+              <input
+                id="insider-min-pct"
+                type="number"
+                step="0.05"
+                value={metricRanges.netBuyPct90d?.min !== undefined ? String(Math.round(metricRanges.netBuyPct90d.min * 10000) / 100) : ''}
+                onChange={(e) => {
+                  const v = parseFloat(e.target.value);
+                  const next = { ...metricRanges.netBuyPct90d };
+                  if (!Number.isFinite(v)) delete next.min;
+                  else next.min = v / 100;
+                  setMetricRange('netBuyPct90d', next.min === undefined && next.max === undefined ? undefined : next);
+                }}
+                placeholder="e.g. 0.1"
+                className="h-7 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md px-2 text-xs text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 outline-none"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="insider-max-pct" className="text-[11px] font-medium text-gray-600 dark:text-gray-400">Max Net Buy (% shares)</label>
+              <input
+                id="insider-max-pct"
+                type="number"
+                step="0.05"
+                value={metricRanges.netBuyPct90d?.max !== undefined ? String(Math.round(metricRanges.netBuyPct90d.max * 10000) / 100) : ''}
+                onChange={(e) => {
+                  const v = parseFloat(e.target.value);
+                  const next = { ...metricRanges.netBuyPct90d };
+                  if (!Number.isFinite(v)) delete next.max;
+                  else next.max = v / 100;
+                  setMetricRange('netBuyPct90d', next.min === undefined && next.max === undefined ? undefined : next);
+                }}
+                placeholder="e.g. 5"
+                className="h-7 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md px-2 text-xs text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 outline-none"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       {showAdvancedBlock && (
         <div>
           <div className="flex items-center gap-2 mb-1.5">
@@ -223,9 +336,10 @@ interface ScreenerActiveChipsProps {
   setMarketCapPreset: (v: string) => void;
   trendConfirmed: boolean;
   setTrendConfirmed: (v: boolean) => void;
+  excludeEtfs: boolean;
+  setExcludeEtfs: (v: boolean) => void;
   verdictFilters: Partial<Record<VerdictFilterKey, string>>;
   setVerdictFilter: (key: VerdictFilterKey, value: string | undefined) => void;
-  resetFilters: () => void;
 }
 
 /** Active filter summary pills at the bottom of the screener filter card. */
@@ -246,9 +360,10 @@ export function ScreenerActiveChips({
   setMarketCapPreset,
   trendConfirmed,
   setTrendConfirmed,
+  excludeEtfs,
+  setExcludeEtfs,
   verdictFilters,
   setVerdictFilter,
-  resetFilters,
 }: ScreenerActiveChipsProps) {
   const chips: { id: string; label: string; clear: () => void }[] = [];
   const fmtBound = (r: { min?: number; max?: number } | undefined, lo: number, hi: number) => {
@@ -296,6 +411,9 @@ export function ScreenerActiveChips({
   if (trendConfirmed) {
     chips.push({ id: 'trend', label: 'Trend × Fundamentals', clear: () => setTrendConfirmed(false) });
   }
+  if (excludeEtfs) {
+    chips.push({ id: 'noetf', label: 'Stocks only (no ETFs)', clear: () => setExcludeEtfs(false) });
+  }
   for (const d of VERDICT_FILTERS) {
     const v = verdictFilters[d.key];
     if (v) {
@@ -312,10 +430,9 @@ export function ScreenerActiveChips({
       {chips.map((c) => (
         <span key={c.id} className="inline-flex items-center rounded-full border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-[10px] text-blue-700 dark:text-blue-300 overflow-hidden">
           <span className="pl-2 pr-1 py-0.5">{c.label}</span>
-          <button onClick={c.clear} className="px-1.5 py-0.5 hover:text-red-500" title="Clear filter">×</button>
+          <button type="button" onClick={c.clear} className="px-1.5 py-0.5 hover:text-red-500" title="Clear filter">×</button>
         </span>
       ))}
-      <button onClick={resetFilters} className="text-[10px] text-gray-400 hover:text-red-500 underline underline-offset-2 ml-1">Clear all</button>
     </div>
   );
 }

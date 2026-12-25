@@ -16,6 +16,8 @@ interface UseScreenerOptions {
     defaultMinProfit?: number;
     defaultMinValue?: number;
     initialData?: any[] | undefined;
+    initialTotal?: number | undefined;
+    initialIndustries?: string[] | undefined;
 }
 
 type AdvancedState = Record<AdvancedFilterKey, number>;
@@ -37,6 +39,8 @@ export function useScreener({
     defaultMinProfit = 50,
     defaultMinValue = 50,
     initialData,
+    initialTotal,
+    initialIndustries,
 }: UseScreenerOptions = {}) {
     const [results, setResults] = useState<ScreenerResult[]>(() => {
         if (!initialData || !Array.isArray(initialData)) return [];
@@ -105,9 +109,11 @@ export function useScreener({
             } : null,
         }));
     });
+    const [limit, setLimit] = useState<number>(initialLimit);
     const [pagination, setPagination] = useState<ScreenerPagination | null>(() => {
         if (!initialData || !Array.isArray(initialData)) return null;
-        return { total: initialData.length, page: 1, limit: initialLimit, totalPages: 1 };
+        const tot = initialTotal ?? initialData.length;
+        return { total: tot, page: 1, limit: initialLimit, totalPages: Math.max(1, Math.ceil(tot / initialLimit)) };
     });
     const [loading, setLoading] = useState(() => !initialData || initialData.length === 0);
     const [page, setPage] = useState(1);
@@ -136,12 +142,18 @@ export function useScreener({
         setAdvanced(prev => ({ ...prev, [key]: v }));
     }, []);
 
-    const [selectedSector, setSelectedSector] = useState<string>('');
+    const [selectedSector, setSelectedSectorState] = useState<string>('');
     const [selectedIndustry, setSelectedIndustry] = useState<string>('');
+    // Changing Sector automatically clears Industry so incompatible Sector+Industry combos cannot persist.
+    const setSelectedSector = useCallback((sector: string) => {
+        setSelectedSectorState(sector);
+        setSelectedIndustry('');
+    }, []);
     const [searchQuery, setSearchQuery] = useState<string>('');
-    const [industries, setIndustries] = useState<string[]>([]);
+    const [industries, setIndustries] = useState<string[]>(() => initialIndustries ?? []);
     const [marketCapPreset, setMarketCapPreset] = useState<string>('all');
     const [trendConfirmed, setTrendConfirmed] = useState<boolean>(false);
+    const [excludeEtfs, setExcludeEtfs] = useState<boolean>(false);
     // Verdict enum filters — absent key = no constraint. Values are the
     // persisted AnalysisCache levels (strong|mixed|weak, cheap|fair|…).
     const [verdictFilters, setVerdictFilters] = useState<Partial<Record<VerdictFilterKey, string>>>({});
@@ -175,34 +187,44 @@ export function useScreener({
         searchQuery: '',
         marketCapPreset: 'all',
         trendConfirmed: false,
+        excludeEtfs: false,
         verdictFilters: {} as typeof verdictFilters,
         sortField: 'ticker.lastMarketCap', sortOrder: 'desc' as 'asc' | 'desc',
         metricRanges: {} as typeof metricRanges,
     });
 
+    // Skip the mount debounce tick so SSR-hydrated pages don't trigger a redundant refetch 400ms later.
+    const isFirstDebounceRef = useRef(true);
     useEffect(() => {
+        if (isFirstDebounceRef.current) {
+            isFirstDebounceRef.current = false;
+            return;
+        }
         const timer = setTimeout(() => {
+            setPage(1);
             setDebouncedFilters({
                 scoreRanges, advanced,
                 selectedSector, selectedIndustry, searchQuery,
-                marketCapPreset, trendConfirmed, verdictFilters, sortField, sortOrder, metricRanges,
+                marketCapPreset, trendConfirmed, excludeEtfs, verdictFilters, sortField, sortOrder, metricRanges,
             });
-        }, 400);
+        }, 300);
         return () => clearTimeout(timer);
-    }, [scoreRanges, advanced, selectedSector, selectedIndustry, searchQuery, marketCapPreset, trendConfirmed, verdictFilters, sortField, sortOrder, metricRanges]);
+    }, [scoreRanges, advanced, selectedSector, selectedIndustry, searchQuery, marketCapPreset, trendConfirmed, excludeEtfs, verdictFilters, sortField, sortOrder, metricRanges]);
 
     // Stale-response guard — rapid typing/slider drags fire several fetches;
     // only the latest request may commit results, otherwise a slow earlier
     // response (e.g. the big unfiltered payload) lands last and visually
     // "cancels" a narrower search.
     const reqSeq = useRef(0);
+    // Track whether the initial SSR payload already satisfies the current mount state
+    const skipInitialFetchRef = useRef(Boolean(initialData && initialData.length > 0 && initialIndustries && initialIndustries.length > 0));
     const fetchResults = useCallback(async () => {
         const seq = ++reqSeq.current;
         setLoading(true);
         try {
             const params = new URLSearchParams({
                 sort: `${debouncedFilters.sortField}:${debouncedFilters.sortOrder}`,
-                limit: initialLimit.toString(),
+                limit: limit.toString(),
                 page: page.toString()
             });
             // Score ranges — only sent when actually constrained (min > 0 or
@@ -224,6 +246,7 @@ export function useScreener({
                 if (def.active(v)) params.append(def.param, v.toString());
             }
             if (debouncedFilters.trendConfirmed) params.append('trendConfirmed', '1');
+            if (debouncedFilters.excludeEtfs) params.append('excludeEtfs', '1');
             for (const d of VERDICT_FILTERS) {
                 const v = debouncedFilters.verdictFilters[d.key];
                 if (v) params.append(d.param, v);
@@ -252,7 +275,7 @@ export function useScreener({
             if (seq !== reqSeq.current) return;
             setResults(data.results || []);
             setPagination(data.pagination || null);
-            if (Array.isArray(data.industries) && data.industries.length > 0) {
+            if (Array.isArray(data.industries)) {
                 setIndustries(data.industries);
             }
         } catch (error) {
@@ -262,16 +285,15 @@ export function useScreener({
         } finally {
             if (seq === reqSeq.current) setLoading(false);
         }
-    }, [debouncedFilters, page, initialLimit]);
+    }, [debouncedFilters, page, limit]);
 
     useEffect(() => {
+        if (skipInitialFetchRef.current) {
+            skipInitialFetchRef.current = false;
+            return;
+        }
         fetchResults();
     }, [fetchResults]);
-
-    // Reset page on filter change (immediate, not debounced)
-    useEffect(() => {
-        setPage(1);
-    }, [scoreRanges, advanced, selectedSector, selectedIndustry, searchQuery, marketCapPreset, trendConfirmed, verdictFilters, sortField, sortOrder, metricRanges]);
 
     /**
      * Restore all filter state from a query param set — used for the initial
@@ -312,17 +334,19 @@ export function useScreener({
             nextSortOrder = o === 'asc' || o === 'desc' ? o : 'desc';
         }
         const tcVal = sp.get('trendConfirmed') === '1';
+        const etfVal = sp.get('excludeEtfs') === '1';
         const vf: Partial<Record<VerdictFilterKey, string>> = {};
         for (const d of VERDICT_FILTERS) {
             const v = sp.get(d.param);
             if (v && VERDICT_PARAM_VALUES[d.key].includes(v)) vf[d.key] = v;
         }
         setVerdictFilters(vf);
-        setSelectedSector(sectorVal);
+        setSelectedSectorState(sectorVal);
         setSelectedIndustry(industryVal);
         setSearchQuery(qVal);
         setMarketCapPreset(mcapVal);
         setTrendConfirmed(tcVal);
+        setExcludeEtfs(etfVal);
         setSortField(nextSortField);
         setSortOrder(nextSortOrder);
         // Range filters: minRoe/maxRoe/... (camelCase key names, registry-driven)
@@ -343,6 +367,8 @@ export function useScreener({
             if (range.min !== undefined || range.max !== undefined) restored[def.key] = range;
         }
         setMetricRanges(restored);
+        skipInitialFetchRef.current = false;
+        setPage(1);
         setDebouncedFilters({
             scoreRanges: scores,
             advanced: adv,
@@ -351,6 +377,7 @@ export function useScreener({
             searchQuery: qVal,
             marketCapPreset: mcapVal,
             trendConfirmed: tcVal,
+            excludeEtfs: etfVal,
             verdictFilters: vf,
             sortField: nextSortField,
             sortOrder: nextSortOrder,
@@ -391,6 +418,7 @@ export function useScreener({
         if (searchQuery) sp.set('q', searchQuery);
         if (marketCapPreset !== 'all') sp.set('mcap', marketCapPreset);
         if (trendConfirmed) sp.set('trendConfirmed', '1');
+        if (excludeEtfs) sp.set('excludeEtfs', '1');
         for (const d of VERDICT_FILTERS) {
             const v = verdictFilters[d.key];
             if (v) sp.set(d.param, v);
@@ -403,7 +431,7 @@ export function useScreener({
         }
         if (sortField !== 'ticker.lastMarketCap' || sortOrder !== 'desc') sp.set('sort', `${sortField}:${sortOrder}`);
         return sp.toString();
-    }, [scoreRanges, advanced, selectedSector, selectedIndustry, searchQuery, marketCapPreset, trendConfirmed, verdictFilters, sortField, sortOrder, metricRanges]);
+    }, [scoreRanges, advanced, selectedSector, selectedIndustry, searchQuery, marketCapPreset, trendConfirmed, excludeEtfs, verdictFilters, sortField, sortOrder, metricRanges]);
 
     /**
      * Is the current filter state exactly what this preset would produce?
@@ -479,10 +507,11 @@ export function useScreener({
     const clearConditions = () => {
         setScoreRanges({});
         setAdvanced({ ...ADVANCED_DEFAULTS });
-        setSelectedSector('');
+        setSelectedSectorState('');
         setSelectedIndustry('');
         setMarketCapPreset('all');
         setTrendConfirmed(false);
+        setExcludeEtfs(false);
         setVerdictFilters({});
         setMetricRanges({});
         setSortField('ticker.lastMarketCap');
@@ -498,7 +527,7 @@ export function useScreener({
         Object.keys(scoreRanges).length > 0 ||
         ADVANCED_FILTERS.some((d) => d.active(advanced[d.key])) ||
         selectedSector !== '' || selectedIndustry !== '' || searchQuery !== '' ||
-        marketCapPreset !== 'all' || trendConfirmed ||
+        marketCapPreset !== 'all' || trendConfirmed || excludeEtfs ||
         Object.keys(verdictFilters).length > 0 ||
         Object.keys(metricRanges).length > 0;
 
@@ -532,8 +561,13 @@ export function useScreener({
         }
     };
 
+    const setPageSize = useCallback((nextLimit: number) => {
+        setLimit(nextLimit);
+        setPage(1);
+    }, []);
+
     return {
-        results, pagination, loading, page, setPage,
+        results, pagination, loading, page, setPage, limit, setPageSize,
         // registry-driven filter state
         scoreRanges, setScoreRange,
         advanced, setAdvancedValue,
@@ -543,6 +577,7 @@ export function useScreener({
         industries,
         marketCapPreset, setMarketCapPreset,
         trendConfirmed, setTrendConfirmed,
+        excludeEtfs, setExcludeEtfs,
         verdictFilters, setVerdictFilter,
         metricRanges, setMetricRange,
         // sort

@@ -14,6 +14,10 @@ export interface ColumnDef<T> {
     width?: string;
     showInMobileSort?: boolean;
     mobileWidth?: string;
+    /** Optional compact label for the mobile sort header bar (e.g. "MCap"). */
+    mobileLabel?: React.ReactNode;
+    /** Plain-text accessible label for screen readers & mobile sort buttons. */
+    ariaLabel?: string;
     /** If true, clicking this cell won't trigger the row's onRowClick */
     disableRowClick?: boolean;
 }
@@ -65,18 +69,24 @@ export function UniversalTable<T>({
     // Whether more columns exist beyond the scrollport's right edge —
     // drives the right-edge fade that advertises horizontal scroll.
     const [canScrollRight, setCanScrollRight] = useState(false);
+    const [isScrolledLeft, setIsScrolledLeft] = useState(false);
     useEffect(() => {
         const el = scrollRef.current;
         if (!el) return;
-        const update = () => setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+        const update = () => {
+            setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+            setIsScrolledLeft(el.scrollLeft > 2);
+        };
         update();
         const ro = new ResizeObserver(update);
         ro.observe(el);
         window.addEventListener('resize', update);
         return () => { ro.disconnect(); window.removeEventListener('resize', update); };
-    }, [data]);
+    }, [data, columns.length]);
 
-    if (isLoading) {
+    // Only replace the table with a full spinner when there is no data yet.
+    // Keeping the scroll container mounted during reloads preserves horizontal scrollLeft on sort!
+    if (isLoading && data.length === 0) {
         return (
             <div className="flex items-center justify-center p-12">
                 <div className="animate-spin h-8 w-8 border-4 border-blue-600 border-t-transparent rounded-full"></div>
@@ -108,11 +118,11 @@ export function UniversalTable<T>({
                             <MobileSortHeader
                                 columns={mobileCols.map(col => ({
                                     key: col.key,
-                                    label: col.header,
+                                    label: col.mobileLabel ?? col.header,
                                     sortable: col.sortable !== false,
                                     align: col.align || 'left',
                                     width: col.mobileWidth || col.width,
-                                    ariaLabel: typeof col.header === 'string' ? col.header : col.key
+                                    ariaLabel: col.ariaLabel || (typeof col.header === 'string' ? col.header : col.key)
                                 }))}
                                 sortKey={sortKey as string}
                                 ascending={ascending ?? false}
@@ -147,9 +157,20 @@ export function UniversalTable<T>({
             {/* Desktop Table View — relative wrapper hosts the scroll fade;
                 the inner div is the actual horizontal scrollport */}
             <div className={`${showMobileCards ? 'hidden lg:block' : ''} relative`}>
+            {isLoading && data.length > 0 && (
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-40 bg-white/40 dark:bg-slate-900/40 transition-opacity"
+                />
+            )}
             <div
                 ref={scrollRef}
-                onScroll={() => setCanScrollRight(scrollRef.current != null && scrollRef.current.scrollLeft + scrollRef.current.clientWidth < scrollRef.current.scrollWidth - 2)}
+                onScroll={() => {
+                    const el = scrollRef.current;
+                    if (!el) return;
+                    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+                    setIsScrolledLeft(el.scrollLeft > 2);
+                }}
                 className="overflow-x-auto pmp-table-scroll"
             >
                 <table className="pmp-universal-table w-full border-collapse">
@@ -160,18 +181,18 @@ export function UniversalTable<T>({
                     </colgroup>
                     <thead>
                         <tr className="border-b border-gray-100 dark:border-gray-800">
-                            {columns.map((col) => (
+                            {columns.map((col, idx) => (
                                 <th
                                     key={col.key}
                                     className={`
-                                        ${compact ? 'py-2.5 px-2.5 first:pl-3.5 last:pr-3.5 text-xs' : 'py-3 px-3 first:pl-4 last:pr-4 text-xs md:text-sm'} font-semibold whitespace-nowrap
-                                        bg-slate-100/90 text-slate-700 border-b border-slate-200/80
-                                        dark:bg-slate-800/90 dark:text-slate-200 dark:border-slate-700
-                                        ${col.sortable ? 'cursor-pointer hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors select-none' : ''}
+                                        ${compact ? 'py-2 px-2 first:pl-3 last:pr-3 text-xs' : 'py-3 px-3 first:pl-4 last:pr-4 text-xs md:text-sm'} font-semibold whitespace-nowrap
+                                        bg-slate-100 text-slate-700 border-b border-slate-200/80
+                                        dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700
+                                        ${col.sortable ? 'cursor-pointer hover:bg-slate-200/80 dark:hover:bg-slate-700/80 transition-colors select-none' : ''}
                                         ${col.align === 'center' ? 'text-center' : col.align === 'right' ? 'text-right' : 'text-left'}
                                         ${col.className || ''}
-                                        ${stickyFirst ? 'first:sticky first:left-0 first:z-20' : ''}
-                                        ${col.sortable && sortKey === col.key ? 'active-sort text-blue-700 dark:text-blue-300 bg-blue-50/90 dark:bg-blue-950/60' : ''}
+                                        ${stickyFirst && idx === 0 ? `sticky left-0 z-20 border-r border-slate-200 dark:border-slate-700 ${isScrolledLeft ? 'shadow-[3px_0_6px_-3px_rgba(15,23,42,0.18)] dark:shadow-[3px_0_8px_-3px_rgba(0,0,0,0.45)]' : ''}` : ''}
+                                        ${col.sortable && sortKey === col.key ? 'active-sort text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950' : ''}
                                     `.trim()}
                                     onClick={() => col.sortable && handleSort(col.key)}
                                     style={{ width: col.width }}
@@ -203,13 +224,13 @@ export function UniversalTable<T>({
                                         className={`group hover:bg-gray-50 dark:hover:bg-white/5 transition-colors ${onRowClick ? 'cursor-pointer' : ''}`}
                                         onClick={() => onRowClick && onRowClick(item)}
                                     >
-                                        {columns.map((col) => (
+                                        {columns.map((col, idx) => (
                                             <td
                                                 key={`${keyExtractor(item)}-${col.key}`}
                                                 className={`
-                                                    ${compact ? 'py-2.5 px-2.5 first:pl-3.5 last:pr-3.5 text-xs sm:text-sm' : 'py-3 px-3 first:pl-4 last:pr-4 text-sm'} text-[var(--clr-text)]
+                                                    ${compact ? 'py-2 px-2 first:pl-3 last:pr-3 text-xs sm:text-sm' : 'py-3 px-3 first:pl-4 last:pr-4 text-sm'} text-[var(--clr-text)]
                                                     ${col.align === 'center' ? 'text-center' : col.align === 'right' ? 'text-right' : 'text-left'}
-                                                    ${stickyFirst ? 'first:sticky first:left-0 first:z-10 first:bg-white first:dark:bg-slate-800 first:border-r first:border-gray-100 first:dark:border-gray-700 first:group-hover:bg-gray-50 first:dark:group-hover:bg-white/5' : ''}
+                                                    ${stickyFirst && idx === 0 ? `sticky left-0 z-10 bg-white dark:bg-slate-800 border-r border-gray-100 dark:border-gray-700 group-hover:bg-gray-50 dark:group-hover:bg-slate-700/80 ${isScrolledLeft ? 'shadow-[3px_0_6px_-3px_rgba(15,23,42,0.12)] dark:shadow-[3px_0_8px_-3px_rgba(0,0,0,0.4)]' : ''}` : ''}
                                                     ${col.className || ''}
                                                 `.trim()}
                                                 onClick={(e) => {

@@ -39,6 +39,8 @@ export default async function ScreenerPage() {
   const DEFAULT_PARAMS = 'sort=ticker.lastMarketCap:desc&limit=25&page=1';
   const initial = await runScreener(new URLSearchParams(DEFAULT_PARAMS));
   const initialData = Array.isArray(initial?.results) ? initial.results : undefined;
+  const initialTotal = typeof initial?.pagination?.total === 'number' ? initial.pagination.total : undefined;
+  const initialIndustries = Array.isArray(initial?.industries) ? initial.industries : undefined;
 
   // CollectionPage + ItemList of the curated leaderboard screens (matches on-page links)
   const collectionSchema = {
@@ -63,35 +65,33 @@ export default async function ScreenerPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-slate-900">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(collectionSchema) }} />
-      <div className="container mx-auto py-8">
-        <div className="mb-6">
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Stock Screener — All US Stocks</h1>
-          <p className="mt-2 text-slate-600 dark:text-slate-300 max-w-3xl">
-            Browse the full list of 1,000+ US stocks or filter by financial health, profitability,
-            valuation, Altman Z-score, Piotroski F-Score, Beneish M-Score, FCF margin, debt and sector.
-            Click any company for a full analysis breakdown.
-          </p>
-          <div className="mt-3 text-sm text-slate-600 dark:text-slate-400">
-            Related:{' '}
-            <Link className="hover:underline" href="/heatmap">
-              Heatmap
-            </Link>
-            {' · '}
-            <Link className="hover:underline" href="/sectors">
-              Sectors
-            </Link>
-            {' · '}
-            <Link className="hover:underline" href="/heatmap/relative-volume">
-              Relative Volume
-            </Link>
-            {' · '}
-            <Link className="hover:underline" href="/earnings">
-              Earnings Calendar
-            </Link>
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-5">
+        <div className="mb-3 sm:mb-4 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-1.5">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white leading-tight">
+              Stock Screener — All US Stocks
+            </h1>
+            <p className="mt-0.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Filter 2,000+ US stocks by fundamentals, valuation, scores, technicals &amp; insider activity.
+            </p>
+          </div>
+          <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 shrink-0">
+            <span className="text-slate-400 dark:text-slate-500">Related:</span>
+            <Link className="hover:underline hover:text-blue-600 dark:hover:text-blue-400" href="/heatmap">Heatmap</Link>
+            <span>·</span>
+            <Link className="hover:underline hover:text-blue-600 dark:hover:text-blue-400" href="/sectors">Sectors</Link>
+            <span>·</span>
+            <Link className="hover:underline hover:text-blue-600 dark:hover:text-blue-400" href="/heatmap/relative-volume">Rel. Volume</Link>
+            <span>·</span>
+            <Link className="hover:underline hover:text-blue-600 dark:hover:text-blue-400" href="/earnings">Earnings</Link>
           </div>
         </div>
 
-<StockScreener {...(initialData ? { initialData } : {})} />
+<StockScreener
+  {...(initialData ? { initialData } : {})}
+  {...(initialTotal !== undefined ? { initialTotal } : {})}
+  {...(initialIndustries ? { initialIndustries } : {})}
+/>
 
         {/* Curated leaderboard screens — internal links for the SEO pages */}
         <div className="mt-8">

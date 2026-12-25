@@ -16,6 +16,8 @@ import {
   beneishLabel,
   fcfMarginLabel,
   debtRepayLabel,
+  formatOrdinal,
+  formatStockPrice,
   MARKET_RANGE_FILTERS,
   METRIC_FILTERS,
   ANALYSIS_RANGE_FILTERS,
@@ -32,7 +34,7 @@ import {
 export const COLUMN_VIEWS = [
   { id: 'overview', label: 'Overview', keys: ['ticker.name', 'sparkline', 'ticker.lastPrice', 'ticker.lastChangePct', 'ticker.lastMarketCap', 'overallScore', 'valuationScore', 'growthScore', 'profitabilityScore', 'healthScore', 'qualityScore', 'moatScore'] },
   { id: 'valuation', label: 'Valuation', keys: ['ticker.name', 'ticker.lastPrice', 'ticker.lastChangePct', 'ticker.lastMarketCap', 'metrics.peRatio', 'metrics.forwardPe', 'metrics.pegRatio', 'metrics.psRatio', 'metrics.pbRatio', 'metrics.priceFreeCashFlow', 'priceToCash', 'pePercentile', 'peVsMedian3yPct'] },
-  { id: 'metrics', label: 'Profit & Growth', keys: ['ticker.name', 'ticker.lastPrice', 'ticker.lastMarketCap', 'metrics.roe', 'roic', 'metrics.operatingMargin', 'metrics.netMargin', 'metrics.revenueGrowth', 'metrics.earningsGrowth', 'revenueCagr', 'epsCagr5y', 'fcfMargin'] },
+  { id: 'metrics', label: 'Profit & Growth', keys: ['ticker.name', 'ticker.lastPrice', 'ticker.lastMarketCap', 'metrics.grossMargin', 'metrics.operatingMargin', 'metrics.netMargin', 'fcfMargin', 'metrics.roe', 'roic', 'metrics.revenueGrowth', 'revenueCagr', 'epsCagr5y'] },
   { id: 'technical', label: 'Technical', keys: ['ticker.name', 'sparkline', 'ticker.lastPrice', 'ticker.lastChangePct', 'rsi14', 'sma20Pct', 'sma50Pct', 'sma200Pct', 'perf1m', 'perf3m', 'perfYtd', 'perf1y', 'metrics.week52Position', 'ticker.latestMoversRVOL'] },
   { id: 'risk', label: 'Risk & Balance', keys: ['ticker.name', 'ticker.lastPrice', 'ticker.lastMarketCap', 'altmanZ', 'piotroskiScore', 'beneishScore', 'metrics.currentRatio', 'metrics.debtEquityRatio', 'metrics.interestCoverage', 'debtRepaymentYears', 'marginStability', 'fcfConversion', 'metrics.beta'] },
   { id: 'market', label: 'Market & Div.', keys: ['ticker.name', 'ticker.sector', 'ticker.lastPrice', 'ticker.lastChangePct', 'ticker.lastMarketCap', 'ticker.lastMarketCapDiff', 'metrics.dividendYield', 'metrics.payoutRatio', 'ticker.employees', 'analyst.buy', 'trendSignal', 'screens'] },
@@ -142,11 +144,18 @@ export const FILTER_DRAWER_TABS = [
     keys: ['dividendYield', 'payoutRatio', 'currentRatio', 'quickRatio', 'debtEquityRatio', 'interestCoverage', 'employees'] as RangeFilterKey[],
   },
   {
+    id: 'insiders',
+    label: 'Insiders',
+    keys: ['netBuyValue90d', 'netBuyPct90d'] as RangeFilterKey[],
+    includesInsiders: true,
+  },
+  {
     id: 'all',
     label: 'All Filters',
-    keys: SLIDER_DEFS.map((d) => d.key),
+    keys: [...SLIDER_DEFS.map((d) => d.key), 'netBuyValue90d', 'netBuyPct90d'] as RangeFilterKey[],
     includesScores: true,
     includesAdvanced: true,
+    includesInsiders: true,
   },
 ] as const;
 
@@ -214,32 +223,59 @@ const TECH_PERF_COLUMNS = [
   ['perf1y', 'Perf 1Y', '1-year (252 trading days) price return'],
 ] as const;
 
-export function buildScreenerColumns(sortField: string, sortOrder: 'asc' | 'desc'): ColumnDef<ScreenerResult>[] {
+const MULTIPLE_METRIC_KEYS = new Set([
+  'peRatio', 'forwardPe', 'psRatio', 'pbRatio', 'evEbitda', 'evSales', 'priceFreeCashFlow', 'priceCashFlow',
+]);
+
+export function buildScreenerColumns(
+  sortField: string,
+  sortOrder: 'asc' | 'desc',
+  compareSelection?: { selected: Set<string>; onToggle: (symbol: string) => void },
+): ColumnDef<ScreenerResult>[] {
   const icon = (field: string) => <SortIcon field={field} sortField={sortField} sortOrder={sortOrder} />;
 
   return [
     {
       key: 'ticker.name',
       header: <>Company {icon('ticker.name')}</>,
+      mobileLabel: 'Stock',
+      ariaLabel: 'Company',
       align: 'left',
       sortable: true,
-      render: (r) => (
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 flex items-center justify-center shrink-0">
-            <CompanyLogo ticker={r.symbol} size={32} />
-          </div>
-          <div className="min-w-0">
-            <div className="font-medium text-gray-900 dark:text-white">{r.symbol}</div>
-            <div className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-32">
-              {r.ticker?.name || r.symbol}
+      render: (r) => {
+        const checked = compareSelection?.selected.has(r.symbol) ?? false;
+        const disabled = !checked && (compareSelection?.selected.size ?? 0) >= 2;
+        return (
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {compareSelection && (
+              <input
+                type="checkbox"
+                checked={checked}
+                disabled={disabled}
+                onChange={() => compareSelection.onToggle(r.symbol)}
+                onClick={(e) => e.stopPropagation()}
+                aria-label={`Select ${r.symbol} for comparison`}
+                title={checked ? `Remove ${r.symbol} from compare` : disabled ? 'Max 2 stocks for 1v1 compare' : `Compare ${r.symbol}`}
+                className="h-3.5 w-3.5 rounded border-gray-300 dark:border-slate-600 text-blue-600 focus:ring-blue-500/40 cursor-pointer disabled:opacity-30 shrink-0"
+              />
+            )}
+            <div className="w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center shrink-0">
+              <CompanyLogo ticker={r.symbol} size={28} />
+            </div>
+            <div className="min-w-0">
+              <div className="font-semibold text-gray-900 dark:text-white leading-tight">{r.symbol}</div>
+              <div className="text-[11px] text-gray-500 dark:text-gray-400 truncate max-w-[78px] sm:max-w-[120px]">
+                {r.ticker?.name || r.symbol}
+              </div>
             </div>
           </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       key: 'ticker.sector',
       header: <>Sector {icon('ticker.sector')}</>,
+      ariaLabel: 'Sector',
       align: 'left',
       sortable: true,
       render: (r) => <span className="text-xs text-gray-600 dark:text-gray-300">{r.ticker?.sector || '-'}</span>,
@@ -247,6 +283,7 @@ export function buildScreenerColumns(sortField: string, sortOrder: 'asc' | 'desc
     {
       key: 'ticker.employees',
       header: <>Employees {icon('ticker.employees')}</>,
+      ariaLabel: 'Employees',
       align: 'right',
       sortable: true,
       render: (r) => (
@@ -291,13 +328,17 @@ export function buildScreenerColumns(sortField: string, sortOrder: 'asc' | 'desc
     {
       key: 'ticker.lastPrice',
       header: <>Price {icon('ticker.lastPrice')}</>,
+      mobileLabel: 'Price',
+      ariaLabel: 'Price',
       align: 'right',
       sortable: true,
-      render: (r) => <LivePrice value={r.ticker?.lastPrice ?? null} format={(v) => `$${v.toFixed(2)}`} />,
+      render: (r) => <LivePrice value={r.ticker?.lastPrice ?? null} format={formatStockPrice} />,
     },
     {
       key: 'ticker.lastChangePct',
       header: <>Change % {icon('ticker.lastChangePct')}</>,
+      mobileLabel: 'Chg %',
+      ariaLabel: 'Change %',
       align: 'right',
       sortable: true,
       render: (r) => {
@@ -312,9 +353,11 @@ export function buildScreenerColumns(sortField: string, sortOrder: 'asc' | 'desc
     {
       key: 'ticker.lastMarketCap',
       header: <>Market Cap {icon('ticker.lastMarketCap')}</>,
+      mobileLabel: 'MCap',
+      ariaLabel: 'Market Cap',
       align: 'right',
       sortable: true,
-      render: (r) => <span className="text-gray-700 dark:text-gray-200">{r.ticker?.lastMarketCap ? formatBillions(r.ticker.lastMarketCap) : '-'}</span>,
+      render: (r) => <span className="text-gray-700 dark:text-gray-200 tabular-nums">{r.ticker?.lastMarketCap ? formatBillions(r.ticker.lastMarketCap) : '-'}</span>,
     },
     {
       key: 'ticker.lastMarketCapDiff',
@@ -446,21 +489,24 @@ export function buildScreenerColumns(sortField: string, sortOrder: 'asc' | 'desc
     },
     {
       key: 'revenueCagr',
-      header: <>Rev CAGR {icon('revenueCagr')}</>,
+      header: <>Rev 5Y {icon('revenueCagr')}</>,
+      ariaLabel: '5-Year Revenue CAGR',
       align: 'right',
       sortable: true,
       render: (r) => <span className="text-sm tabular-nums text-gray-700 dark:text-gray-200" title="5-year revenue CAGR">{r.revenueCagr !== null ? `${r.revenueCagr > 0 ? '+' : ''}${r.revenueCagr.toFixed(1)}%` : '-'}</span>,
     },
     {
       key: 'netIncomeCagr',
-      header: <>NI CAGR {icon('netIncomeCagr')}</>,
+      header: <>NI 5Y {icon('netIncomeCagr')}</>,
+      ariaLabel: '5-Year Net Income CAGR',
       align: 'right',
       sortable: true,
       render: (r) => <span className="text-sm tabular-nums text-gray-700 dark:text-gray-200" title="5-year net income CAGR">{r.netIncomeCagr !== null ? `${r.netIncomeCagr > 0 ? '+' : ''}${r.netIncomeCagr.toFixed(1)}%` : '-'}</span>,
     },
     {
       key: 'epsCagr5y',
-      header: <>EPS CAGR {icon('epsCagr5y')}</>,
+      header: <>EPS 5Y {icon('epsCagr5y')}</>,
+      ariaLabel: '5-Year EPS CAGR',
       align: 'right',
       sortable: true,
       render: (r) => <span className="text-sm tabular-nums text-gray-700 dark:text-gray-200" title="5-year diluted EPS CAGR">{r.epsCagr5y != null ? `${r.epsCagr5y > 0 ? '+' : ''}${r.epsCagr5y.toFixed(1)}%` : '-'}</span>,
@@ -540,13 +586,14 @@ export function buildScreenerColumns(sortField: string, sortOrder: 'asc' | 'desc
     {
       key: 'pePercentile',
       header: <>P/E %ile {icon('pePercentile')}</>,
+      ariaLabel: 'P/E Percentile vs History',
       align: 'right',
       sortable: true,
       render: (r) => {
         const v = r.pePercentile;
         if (v == null) return <span className="text-gray-400">-</span>;
         const color = v <= 30 ? 'text-green-600 dark:text-green-400' : v >= 70 ? 'text-red-600 dark:text-red-400' : 'text-gray-700 dark:text-gray-200';
-        return <span className={`text-sm tabular-nums ${color}`} title="Current P/E percentile vs own valuation history (0 = cheapest day on record, 100 = most expensive)">{Math.round(v)}ᵗʰ</span>;
+        return <span className={`text-sm tabular-nums ${color}`} title="Current P/E percentile vs own valuation history (0 = cheapest day on record, 100 = most expensive)">{formatOrdinal(v)}</span>;
       },
     },
     ...PE_MEDIAN_WINDOWS.map((w): ColumnDef<ScreenerResult> => ({
@@ -606,17 +653,21 @@ export function buildScreenerColumns(sortField: string, sortOrder: 'asc' | 'desc
     ...METRIC_FILTERS.map((def): ColumnDef<ScreenerResult> => ({
       key: `metrics.${def.key}`,
       header: <>{def.label.replace(/ %$/, '')} {icon(`metrics.${def.key}`)}</>,
+      ariaLabel: def.label,
       align: 'right',
       sortable: true,
       render: (r) => {
         const v = r.metrics?.[def.key];
         if (v == null) return <span className="text-gray-400">-</span>;
         const isPct = def.label.endsWith('%');
+        const isMult = MULTIPLE_METRIC_KEYS.has(def.key);
         const text = isPct
           ? `${v.toFixed(1)}%`
-          : def.key === 'beta' || def.key === 'pegRatio' || def.key === 'currentRatio'
-            ? v.toFixed(2)
-            : v.toFixed(1);
+          : isMult
+            ? `${v.toFixed(1)}×`
+            : def.key === 'beta' || def.key === 'pegRatio' || def.key === 'currentRatio' || def.key === 'quickRatio'
+              ? v.toFixed(2)
+              : v.toFixed(1);
         return <span className="text-sm tabular-nums text-gray-700 dark:text-gray-200">{text}</span>;
       },
     })),
@@ -679,15 +730,110 @@ export function buildScreenerColumns(sortField: string, sortOrder: 'asc' | 'desc
   ];
 }
 
-export function ScreenerMobileCard({ r, onSelect }: { r: ScreenerResult; onSelect: (symbol: string) => void }) {
+type MobileMetricCell = { label: string; value: string; cls?: string };
+
+function mobileMetricsForView(r: ScreenerResult, view: ColumnViewId): MobileMetricCell[] {
+  const fmtX = (v: number | null | undefined) => (v != null ? `${v.toFixed(1)}×` : '-');
+  const fmtPct = (v: number | null | undefined, signed = false) =>
+    v != null ? `${signed && v > 0 ? '+' : ''}${v.toFixed(1)}%` : '-';
+  const signCls = (v: number | null | undefined) =>
+    v == null ? 'text-gray-400' : v > 0 ? 'text-emerald-600 dark:text-emerald-400' : v < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-gray-700 dark:text-gray-200';
+
+  switch (view) {
+    case 'valuation':
+      return [
+        { label: 'P/E', value: fmtX(r.metrics?.peRatio) },
+        { label: 'Fwd P/E', value: fmtX(r.metrics?.forwardPe) },
+        { label: 'PEG', value: r.metrics?.pegRatio != null ? r.metrics.pegRatio.toFixed(2) : '-' },
+        { label: 'P/FCF', value: fmtX(r.metrics?.priceFreeCashFlow) },
+        { label: 'P/E %ile', value: r.pePercentile != null ? formatOrdinal(r.pePercentile) : '-', cls: r.pePercentile == null ? 'text-gray-400' : r.pePercentile <= 30 ? 'text-emerald-600 dark:text-emerald-400' : r.pePercentile >= 70 ? 'text-rose-600 dark:text-rose-400' : '' },
+        { label: 'vs 3Y', value: r.peVsMedian3yPct != null ? `${r.peVsMedian3yPct > 0 ? '+' : ''}${r.peVsMedian3yPct.toFixed(0)}%` : '-', cls: r.peVsMedian3yPct == null ? 'text-gray-400' : r.peVsMedian3yPct < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' },
+      ];
+    case 'metrics':
+      return [
+        { label: 'Gross M', value: fmtPct(r.metrics?.grossMargin) },
+        { label: 'Op M', value: fmtPct(r.metrics?.operatingMargin) },
+        { label: 'FCF M', value: r.fcfMargin != null ? `${(r.fcfMargin * 100).toFixed(1)}%` : '-' },
+        { label: 'ROIC', value: fmtPct(r.roic) },
+        { label: 'Rev Grw', value: fmtPct(r.metrics?.revenueGrowth) },
+        { label: 'Rev 5Y', value: fmtPct(r.revenueCagr, true), cls: signCls(r.revenueCagr) },
+      ];
+    case 'technical':
+      return [
+        { label: 'RSI 14', value: r.rsi14 != null ? r.rsi14.toFixed(0) : '-', cls: r.rsi14 == null ? 'text-gray-400' : r.rsi14 <= 30 ? 'text-emerald-600 dark:text-emerald-400' : r.rsi14 >= 70 ? 'text-rose-600 dark:text-rose-400' : '' },
+        { label: 'SMA 20', value: fmtPct(r.sma20Pct, true), cls: signCls(r.sma20Pct) },
+        { label: 'SMA 50', value: fmtPct(r.sma50Pct, true), cls: signCls(r.sma50Pct) },
+        { label: 'SMA 200', value: fmtPct(r.sma200Pct, true), cls: signCls(r.sma200Pct) },
+        { label: '1M', value: fmtPct(r.perf1m, true), cls: signCls(r.perf1m) },
+        { label: 'YTD', value: fmtPct(r.perfYtd, true), cls: signCls(r.perfYtd) },
+      ];
+    case 'risk':
+      return [
+        { label: 'Altman', value: r.altmanZ != null ? r.altmanZ.toFixed(2) : '-', cls: altmanZLabel(r.altmanZ).color },
+        { label: 'Piotr.', value: r.piotroskiScore != null ? `${r.piotroskiScore}/9` : '-', cls: piotroskiLabel(r.piotroskiScore).color },
+        { label: 'D/E', value: r.metrics?.debtEquityRatio != null ? r.metrics.debtEquityRatio.toFixed(2) : '-' },
+        { label: 'Curr R', value: r.metrics?.currentRatio != null ? r.metrics.currentRatio.toFixed(2) : '-' },
+        { label: 'FCF Cv', value: r.fcfConversion != null ? `${(r.fcfConversion * 100).toFixed(0)}%` : '-' },
+        { label: 'Beta', value: r.metrics?.beta != null ? r.metrics.beta.toFixed(2) : '-' },
+      ];
+    case 'insiders':
+      return [
+        { label: 'Net 90D', value: r.insiderNetBuyValue90d != null ? formatCurrencyCompact(r.insiderNetBuyValue90d, true) : '-', cls: signCls(r.insiderNetBuyValue90d) },
+        { label: 'Top Buy', value: r.insiderLargestBuyValue90d != null ? formatCurrencyCompact(r.insiderLargestBuyValue90d) : '-', cls: r.insiderLargestBuyValue90d != null ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-400' },
+        { label: 'Top Sell', value: r.insiderLargestSellValue90d != null ? formatCurrencyCompact(r.insiderLargestSellValue90d) : '-', cls: r.insiderLargestSellValue90d != null ? 'text-rose-600 dark:text-rose-400' : 'text-gray-400' },
+        { label: '14D', value: r.insiderUniqueBuyers14d || r.insiderUniqueSellers14d ? `${r.insiderUniqueBuyers14d ?? 0}B·${r.insiderUniqueSellers14d ?? 0}S` : '-' },
+        { label: 'Overall', value: r.overallScore != null ? r.overallScore.toFixed(0) : '-', cls: scoreColor(r.overallScore) },
+      ];
+    case 'market': {
+      const a = r.analysts;
+      const tot = a ? (a.strongBuy ?? 0) + (a.buy ?? 0) + (a.hold ?? 0) + (a.sell ?? 0) + (a.strongSell ?? 0) : 0;
+      const buyPct = tot > 0 && a ? `${Math.round((((a.strongBuy ?? 0) + (a.buy ?? 0)) / tot) * 100)}%` : '-';
+      return [
+        { label: 'Div Yld', value: fmtPct(r.metrics?.dividendYield) },
+        { label: 'Payout', value: fmtPct(r.metrics?.payoutRatio) },
+        { label: 'Analysts', value: buyPct },
+        { label: 'MCap Δ', value: r.ticker?.marketCapDiff != null ? formatMarketCapDiff(r.ticker.marketCapDiff) : '-', cls: signCls(r.ticker?.marketCapDiff) },
+        { label: 'Overall', value: r.overallScore != null ? r.overallScore.toFixed(0) : '-', cls: scoreColor(r.overallScore) },
+      ];
+    }
+    default:
+      return (
+        [
+          ['All', r.overallScore],
+          ['Val', r.valuationScore],
+          ['Grw', r.growthScore],
+          ['Prof', r.profitabilityScore],
+          ['Hlt', r.healthScore],
+          ['Qual', r.qualityScore],
+          ['Moat', r.moatScore ?? null],
+        ] as [string, number | null][]
+      ).map(([label, v]) => ({
+        label,
+        value: v !== null ? v.toFixed(0) : '-',
+        cls: scoreColor(v),
+      }));
+  }
+}
+
+export function ScreenerMobileCard({
+  r,
+  columnView = 'overview',
+  onSelect,
+}: {
+  r: ScreenerResult;
+  columnView?: ColumnViewId;
+  onSelect: (symbol: string) => void;
+}) {
   const chg = r.ticker?.lastChangePct ?? null;
+  const cells = mobileMetricsForView(r, columnView);
+  const gridCols = cells.length === 7 ? 'grid-cols-7' : cells.length === 6 ? 'grid-cols-6' : 'grid-cols-5';
   return (
     <div
       onClick={() => onSelect(r.symbol)}
       className="bg-white dark:bg-gray-800 p-3.5 cursor-pointer active:bg-gray-50 dark:active:bg-gray-700/50 transition-colors"
     >
-      <div className="flex items-center gap-2.5 mb-2.5">
-        <CompanyLogo ticker={r.symbol} size={36} />
+      <div className="flex items-center gap-2.5 mb-2">
+        <CompanyLogo ticker={r.symbol} size={34} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5">
             <span className="font-bold text-gray-900 dark:text-white">{r.symbol}</span>
@@ -699,10 +845,10 @@ export function ScreenerMobileCard({ r, onSelect }: { r: ScreenerResult; onSelec
           </div>
           <div className="text-xs text-gray-400 truncate">{r.ticker?.name || r.symbol}</div>
         </div>
-        <Sparkline data={r.sparkline} width={52} height={20} />
+        <Sparkline data={r.sparkline} width={50} height={20} />
         <div className="text-right tabular-nums shrink-0">
           <div className="text-sm font-semibold text-gray-900 dark:text-white">
-            {r.ticker?.lastPrice ? `$${r.ticker.lastPrice.toFixed(2)}` : '-'}
+            {r.ticker?.lastPrice ? formatStockPrice(r.ticker.lastPrice) : '-'}
           </div>
           {chg != null && (
             <div className={`text-[11px] font-semibold ${chg >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
@@ -711,23 +857,17 @@ export function ScreenerMobileCard({ r, onSelect }: { r: ScreenerResult; onSelec
           )}
         </div>
       </div>
-      <div className="grid grid-cols-7 gap-1 text-center bg-gray-50/70 dark:bg-gray-900/40 rounded-lg py-1.5 px-1">
-        {([
-          ['All', r.overallScore],
-          ['Val', r.valuationScore],
-          ['Grw', r.growthScore],
-          ['Prof', r.profitabilityScore],
-          ['Hlt', r.healthScore],
-          ['Qual', r.qualityScore],
-          ['Moat', r.moatScore ?? null],
-        ] as [string, number | null][]).map(([lbl, v]) => (
-          <div key={lbl}>
-            <div className="text-[9px] text-gray-400 uppercase">{lbl}</div>
-            <div className={`font-bold text-xs tabular-nums ${scoreColor(v)}`}>{v !== null ? v.toFixed(0) : '-'}</div>
+      <div className={`grid ${gridCols} gap-1 text-center bg-gray-50/70 dark:bg-gray-900/40 rounded-lg py-1.5 px-1`}>
+        {cells.map((c) => (
+          <div key={c.label}>
+            <div className="text-[9px] text-gray-400 uppercase truncate">{c.label}</div>
+            <div className={`font-bold text-[11px] tabular-nums truncate ${c.cls || 'text-gray-800 dark:text-gray-200'}`}>
+              {c.value}
+            </div>
           </div>
         ))}
       </div>
-      <div className="mt-2 flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400">
+      <div className="mt-1.5 flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400">
         <span className="truncate">{r.ticker?.sector || '-'}</span>
         <span className="font-mono tabular-nums">{r.ticker?.lastMarketCap ? formatBillions(r.ticker.lastMarketCap) : '-'}</span>
       </div>

@@ -636,7 +636,7 @@ const RANGE_PARAMS = new Set(
         return [`min${cap}`, `max${cap}`];
     })
 );
-const STRING_PARAMS = new Set(['sector', 'industry', 'q', 'mcap', 'sort', 'trendConfirmed']);
+const STRING_PARAMS = new Set(['sector', 'industry', 'q', 'mcap', 'sort', 'trendConfirmed', 'excludeEtfs']);
 // Verdict enum params — value must be one of the persisted level values.
 const ENUM_PARAMS = new Map<string, readonly string[]>(
     VERDICT_FILTERS.map((d) => [d.key, d.options.map((o) => o.value) as string[]])
@@ -826,6 +826,25 @@ export function debtRepayLabel(years: number | null): { color: string; label: st
     if (years <= 3) return { color: 'text-green-500', label: 'Fast' };
     if (years <= 5) return { color: 'text-yellow-500', label: 'OK' };
     return { color: 'text-red-500', label: 'Slow' };
+}
+
+/** Format an integer with the proper English ordinal suffix (1st, 2nd, 3rd, 11th, 22nd…). */
+export function formatOrdinal(n: number): string {
+    const rounded = Math.round(n);
+    const abs = Math.abs(rounded);
+    const mod100 = abs % 100;
+    if (mod100 >= 11 && mod100 <= 13) return `${rounded}th`;
+    switch (abs % 10) {
+        case 1: return `${rounded}st`;
+        case 2: return `${rounded}nd`;
+        case 3: return `${rounded}rd`;
+        default: return `${rounded}th`;
+    }
+}
+
+/** Format stock price with thousands separators ($882,000.00, $1,349.81, $279.62). */
+export function formatStockPrice(v: number): string {
+    return `$${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /**

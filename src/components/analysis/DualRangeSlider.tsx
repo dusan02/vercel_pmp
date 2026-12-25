@@ -7,27 +7,42 @@ import { Info } from 'lucide-react';
  * Compact numeric entry paired with the slider — lets users hit exact
  * values (P/E 15) that are fiddly on a 0–300 track. Holds a local draft
  * while focused so intermediate keystrokes don't fight the controlled
- * value; commits every parseable number immediately (clamped), blur
- * restores the real value.
+ * value; commits parseable numbers on change, Enter, and blur.
  */
 function NumInput({
   value,
+  min,
+  max,
   step,
+  ariaLabel,
   onCommit,
   className,
 }: {
   value: number;
+  min: number;
+  max: number;
   step: number;
+  ariaLabel: string;
   onCommit: (v: number) => void;
   className?: string;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const shownStr = String(draft ?? value);
   const widthCls = shownStr.length >= 6 ? 'w-14' : shownStr.length >= 4 ? 'w-11' : 'w-9';
+
+  const commitDraft = (raw: string | null) => {
+    if (raw === null) return;
+    const v = parseFloat(raw);
+    if (Number.isFinite(v)) onCommit(v);
+  };
+
   return (
     <input
       type="number"
       inputMode="decimal"
+      aria-label={ariaLabel}
+      min={min}
+      max={max}
       step={step}
       value={draft ?? value}
       onFocus={(e) => { setDraft(String(value)); e.target.select(); }}
@@ -36,12 +51,22 @@ function NumInput({
         const v = parseFloat(e.target.value);
         if (Number.isFinite(v)) onCommit(v);
       }}
-      onBlur={() => setDraft(null)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === 'Escape') (e.target as HTMLInputElement).blur();
+      onBlur={() => {
+        commitDraft(draft);
+        setDraft(null);
       }}
-      className={`${widthCls} text-right text-[11px] font-semibold tabular-nums bg-transparent border border-transparent rounded px-0.5
-        hover:border-gray-300 dark:hover:border-gray-600 focus:border-blue-400 focus:bg-white dark:focus:bg-gray-800 outline-none transition-colors
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          commitDraft(draft);
+          setDraft(null);
+          (e.target as HTMLInputElement).blur();
+        } else if (e.key === 'Escape') {
+          setDraft(null);
+          (e.target as HTMLInputElement).blur();
+        }
+      }}
+      className={`${widthCls} text-right text-[11px] font-semibold tabular-nums bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded px-1 py-0.25
+        hover:border-gray-300 dark:hover:border-slate-500 focus:border-blue-500 focus:ring-1 focus:ring-blue-400/40 outline-none transition-colors
         [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none
         ${className ?? ''}`}
     />
@@ -86,6 +111,7 @@ export function DualRangeSlider({
 
   const minPct = ((valueMin - min) / (max - min)) * 100;
   const maxPct = ((valueMax - min) / (max - min)) * 100;
+  const isConstrained = valueMin > min || valueMax < max;
 
   type AccentStyle = { fill: string; thumb: string; text: string };
   const styles: Record<string, AccentStyle> = {
@@ -97,30 +123,44 @@ export function DualRangeSlider({
     rose: { fill: 'bg-rose-500', thumb: '[&::-webkit-slider-thumb]:bg-rose-600 [&::-moz-range-thumb]:bg-rose-600', text: 'text-rose-600 dark:text-rose-400' },
     indigo: { fill: 'bg-indigo-500', thumb: '[&::-webkit-slider-thumb]:bg-indigo-600 [&::-moz-range-thumb]:bg-indigo-600', text: 'text-indigo-600 dark:text-indigo-400' },
   };
-  const s: AccentStyle = styles[accentColor] ?? { fill: 'bg-blue-500', thumb: '[&::-webkit-slider-thumb]:bg-blue-600 [&::-moz-range-thumb]:bg-blue-600', text: 'text-blue-600 dark:text-blue-400' };
+  const activeStyle: AccentStyle = styles[accentColor] ?? { fill: 'bg-blue-500', thumb: '[&::-webkit-slider-thumb]:bg-blue-600 [&::-moz-range-thumb]:bg-blue-600', text: 'text-blue-600 dark:text-blue-400' };
+  // Untouched full-range sliders use neutral slate so active filters pop immediately
+  const s: AccentStyle = isConstrained
+    ? activeStyle
+    : {
+        fill: 'bg-slate-300 dark:bg-slate-600',
+        thumb: '[&::-webkit-slider-thumb]:bg-slate-400 dark:[&::-webkit-slider-thumb]:bg-slate-500 [&::-moz-range-thumb]:bg-slate-400 dark:[&::-moz-range-thumb]:bg-slate-500',
+        text: 'text-gray-600 dark:text-gray-300',
+      };
 
   return (
     <div className="flex flex-col gap-0.5 min-w-[110px] flex-1">
-      <div className="flex items-center justify-between">
-        <label className="text-[11px] font-medium text-gray-600 dark:text-gray-400 tracking-wide flex items-center gap-0.5">
+      <div className="flex items-center justify-between gap-1">
+        <span className={`text-[11px] font-medium tracking-wide flex items-center gap-0.5 ${isConstrained ? 'text-gray-900 dark:text-white' : 'text-gray-600 dark:text-gray-400'}`}>
           {label}
           {hint && (
             <span title={hint} className="text-gray-300 dark:text-gray-600 hover:text-gray-500 dark:hover:text-gray-400 cursor-help inline-flex">
               <Info size={9} strokeWidth={2.5} />
             </span>
           )}
-        </label>
-        <div className="flex items-center text-[11px] font-semibold tabular-nums">
+        </span>
+        <div className="flex items-center gap-0.5 text-[11px] font-semibold tabular-nums">
           <NumInput
             value={valueMin}
+            min={min}
+            max={valueMax}
             step={step}
+            ariaLabel={`${label} minimum`}
             onCommit={(v) => onChangeMin(Math.min(Math.max(v, min), valueMax))}
             className={s.text}
           />
           <span className="text-gray-300 dark:text-gray-600">–</span>
           <NumInput
             value={valueMax}
+            min={valueMin}
+            max={max}
             step={step}
+            ariaLabel={`${label} maximum`}
             onCommit={(v) => onChangeMax(Math.max(Math.min(v, max), valueMin))}
             className={s.text}
           />
@@ -137,6 +177,7 @@ export function DualRangeSlider({
         {/* Min input */}
         <input
           type="range"
+          aria-label={`${label} minimum slider`}
           min={min}
           max={max}
           step={step}
@@ -158,6 +199,7 @@ export function DualRangeSlider({
         {/* Max input */}
         <input
           type="range"
+          aria-label={`${label} maximum slider`}
           min={min}
           max={max}
           step={step}
