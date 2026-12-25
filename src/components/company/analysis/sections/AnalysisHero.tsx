@@ -274,12 +274,13 @@ export function AnalysisHero({
             {overallScore != null && (
               <span
                 className="text-gray-600 dark:text-gray-400"
-                title="PMP Score (0–100) — equal-weight analytical composite of 5 core pillars (Valuation, Growth, Profitability, Health, Quality). Analytical model only, not investment advice; see separated Business Quality, Financial Health & Valuation below."
+                title="PMP Score (0–100) — equal-weight analytical composite of 5 core pillars (Valuation, Growth, Profitability, Health, Quality). Moat is scored separately as the 6th axis. Analytical model only, not investment advice."
               >
                 <span className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-gray-400">PMP Score </span>
                 <strong className="font-semibold text-gray-900 dark:text-white tabular-nums">
                   {Math.round(overallScore)}/100
                 </strong>
+                <span className="ml-1 text-[10px] text-gray-400 dark:text-gray-500">(5-pillar)</span>
               </span>
             )}
             {ewScore?.rank != null && (

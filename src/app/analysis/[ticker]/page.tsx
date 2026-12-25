@@ -582,6 +582,20 @@ export default async function AnalysisPage({ params }: PageProps) {
             </div>
           </div>
 
+          {/* ── ZONE 2: Fundamentals & Valuation (Earnings, Financials, Sankey & Key Metrics) ── */}
+          {!isEtf && (
+            <div className="mt-2 mb-3 pt-4 border-t border-gray-200/80 dark:border-gray-800 flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Fundamentals &amp; Valuation
+                </span>
+                <span className="text-[11px] text-gray-400 dark:text-gray-500">
+                  · SEC XBRL filings, earnings &amp; financial scorecard
+                </span>
+              </div>
+            </div>
+          )}
+
           {/* ROW 4: Earnings & Forward Outlook (promoted right below Verdict & News) */}
           {!isEtf && (
             <div id="earnings-outlook" className="mb-6 scroll-mt-16">
@@ -630,8 +644,21 @@ export default async function AnalysisPage({ params }: PageProps) {
             </div>
           )}
 
-          {/* ROW 7: Smart Money & Timing — Insiders, Short Interest, Gaussian Dip & Recent Moves */}
-          <section id="smart-money" className="mb-6 scroll-mt-16 space-y-4">
+          {/* ── ZONE 3: Market Timing & Signals — clearly separated from fundamental PMP Score ── */}
+          <section id="smart-money" className="mb-6 scroll-mt-16 space-y-4 pt-4 border-t border-gray-200/80 dark:border-gray-800">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Market Timing &amp; Signals
+                </span>
+                <span className="text-[11px] text-gray-400 dark:text-gray-500">
+                  · {isEtf ? 'Technical RSI & recent significant moves' : 'Insiders, short interest, Gaussian RSI & pre-market moves'}
+                </span>
+              </div>
+              <span className="inline-flex items-center rounded-full border border-gray-200 dark:border-gray-700 bg-gray-100/80 dark:bg-gray-800/70 px-2.5 py-0.5 text-[10px] font-medium text-gray-500 dark:text-gray-400">
+                Separate from fundamental PMP Score
+              </span>
+            </div>
             {!isEtf && (
               <SmartMoneySection
                 insiderTransactions={data.finnhubInsiderTransactions}
@@ -683,43 +710,55 @@ export default async function AnalysisPage({ params }: PageProps) {
             }
           />
 
-          {/* FAQ — 2-column compact accordion mirrored by FAQPage JSON-LD */}
-          <AnalysisFaqSection items={faqItems} ticker={tickerUpper} />
+          {/* ── Reference, FAQ & Quantitative Notes — visually separated footer band (full SSR HTML preserved) ── */}
+          <div className="mt-8 pt-6 border-t border-gray-200/80 dark:border-gray-800">
+            <div className="mb-4 flex flex-wrap items-baseline gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                Reference, FAQ &amp; Quantitative Notes
+              </span>
+              <span className="text-[11px] text-gray-400 dark:text-gray-500">
+                · Summary derived from the analytics above
+              </span>
+            </div>
 
-          {/* Collapsible Quantitative Summary & SEO text sections — full SSR HTML for Google indexing with zero visual clutter */}
-          <KeyInsightsSection
-            ticker={tickerUpper}
-            companyName={companyName}
-            changePct={displayChangePct}
-            marketSession={marketSession}
-            cache={insightsCache}
-            lossHistory={summarizeLossYears(analysisData?.statements ?? [])}
-            peRatio={displayPeRatio}
-            roe={roeStat}
-            dividendYield={data?.finnhubMetrics?.dividendYield ?? null}
-            earningsDays={earningsDays}
-            moversReason={data?.moversReason ?? null}
-            moversCategory={data?.moversCategory ?? null}
-            revenueGrowthYoY={analysisData?.finnhub?.revenueGrowth ?? data?.finnhubMetrics?.revenueGrowth ?? null}
-            wide
-          />
+            {/* FAQ — 2-column compact accordion mirrored by FAQPage JSON-LD */}
+            <AnalysisFaqSection items={faqItems} ticker={tickerUpper} />
 
-          {!isEtf && (
-            <SeoTextSection
+            {/* Collapsible Quantitative Summary & SEO text sections — full SSR HTML for Google indexing with zero visual clutter */}
+            <KeyInsightsSection
               ticker={tickerUpper}
               companyName={companyName}
-              price={displayPrice}
               changePct={displayChangePct}
-              marketCap={data?.lastMarketCap ?? null}
-              sector={data?.sector ?? null}
-              industry={data?.industry ?? null}
-              healthScore={pillarHealth ?? data?.analysisCache?.healthScore ?? null}
-              hasEarnings={earningsData.upcoming.length > 0 || earningsData.recent.length > 0}
-              hasValuation={!!data?.analysisCache}
-              hasFinancials={!!data?.analysisCache}
-              peersCount={peersCount}
+              marketSession={marketSession}
+              cache={insightsCache}
+              lossHistory={summarizeLossYears(analysisData?.statements ?? [])}
+              peRatio={displayPeRatio}
+              roe={roeStat}
+              dividendYield={data?.finnhubMetrics?.dividendYield ?? null}
+              earningsDays={earningsDays}
+              moversReason={data?.moversReason ?? null}
+              moversCategory={data?.moversCategory ?? null}
+              revenueGrowthYoY={analysisData?.finnhub?.revenueGrowth ?? data?.finnhubMetrics?.revenueGrowth ?? null}
+              wide
             />
-          )}
+
+            {!isEtf && (
+              <SeoTextSection
+                ticker={tickerUpper}
+                companyName={companyName}
+                price={displayPrice}
+                changePct={displayChangePct}
+                marketCap={data?.lastMarketCap ?? null}
+                sector={data?.sector ?? null}
+                industry={data?.industry ?? null}
+                healthScore={pillarHealth ?? data?.analysisCache?.healthScore ?? null}
+                hasEarnings={earningsData.upcoming.length > 0 || earningsData.recent.length > 0}
+                hasValuation={!!data?.analysisCache}
+                hasFinancials={!!data?.analysisCache}
+                peersCount={peersCount}
+              />
+            )}
+          </div>
         </main>
       </div>
     </>

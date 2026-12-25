@@ -228,11 +228,11 @@ function valuationThirdLeg(i: PillarInputs): PillarLeg {
     const pe = i.forwardPe != null && i.forwardPe > 0 ? i.forwardPe : i.currentPe!;
     const g = pegGrowth(i);
     if (g == null) {
-        return leg('peg', 'PEG (P/E ÷ growth)', null, V_MISSING, 'n/a');
+        return leg('peg', 'PEG (PMP: P/E ÷ growth)', null, V_MISSING, 'n/a');
     }
     const div = Math.max(g, PEG_GROWTH_FLOOR);
     const peg = pe / div;
-    return leg('peg', 'PEG (P/E ÷ growth)', peg, interpolate(peg, PEG),
+    return leg('peg', 'PEG (PMP: P/E ÷ growth)', peg, interpolate(peg, PEG),
         `${peg.toFixed(2)} · ${pe.toFixed(1)}× ÷ ${g < PEG_GROWTH_FLOOR ? `${PEG_GROWTH_FLOOR}% floor` : `${g.toFixed(0)}%`}`);
 }
 

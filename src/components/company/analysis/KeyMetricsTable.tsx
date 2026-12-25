@@ -454,12 +454,18 @@ function scoreColor(score: number): string {
 
 // ── Valuation tile — uses the same label, value and grade sizes as rows.
 // Mobile stacks the label over its value; wider screens align them inline. ──
-function Tile({ m }: { m: MetricCardDef }) {
+function Tile({ m, className = '' }: { m: MetricCardDef; className?: string }) {
     const missing = m.value === 'N/A';
+    const isConsensusPeg = m.label === 'PEG Ratio';
     const inner = (
         <>
-            <span className="flex items-center gap-1 text-xs leading-4 font-medium text-gray-600 dark:text-gray-400 min-w-0">
+            <span className="flex items-center gap-1 text-xs leading-4 font-medium text-gray-600 dark:text-gray-400 min-w-0 flex-wrap">
                 <span>{m.label}</span>
+                {isConsensusPeg && (
+                    <span className="text-[9px] font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500">
+                        Consensus
+                    </span>
+                )}
                 {m.hint && (
                     <svg className="w-3 h-3 shrink-0 text-gray-300 dark:text-gray-600" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                         <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
@@ -478,7 +484,7 @@ function Tile({ m }: { m: MetricCardDef }) {
             </span>
         </>
     );
-    const cls = 'px-3 py-1.5 min-w-0 bg-white dark:bg-gray-800';
+    const cls = `px-3 py-1.5 min-w-0 bg-white dark:bg-gray-800 ${className}`.trim();
     const rowCls = 'flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2';
     if (!m.hint) return <div className={`${cls} ${rowCls}`}>{inner}</div>;
     return (
@@ -520,8 +526,24 @@ function HistBar({ stat }: { stat: ValuationHistoryStat | undefined }) {
     );
 }
 
-function PillarCard({ title, score, metrics, children }: { title: string; score?: number | null; metrics: MetricCardDef[]; children?: React.ReactNode }) {
+function PillarCard({
+    title,
+    score,
+    metrics,
+    mobileLimit,
+    mobileExpanded = true,
+    children,
+}: {
+    title: string;
+    score?: number | null;
+    metrics: MetricCardDef[];
+    /** On mobile (< md), collapse rows beyond this count until expanded (kept in SSR DOM via CSS). */
+    mobileLimit?: number;
+    mobileExpanded?: boolean;
+    children?: React.ReactNode;
+}) {
     if (!metrics.length) return null;
+    const hiddenOnMobile = mobileLimit != null && !mobileExpanded ? Math.max(0, metrics.length - mobileLimit) : 0;
     return (
         <div className="min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-700 overflow-hidden">
             <div className="flex items-center justify-between gap-2 px-3 py-2 bg-gray-50/90 dark:bg-gray-800/50 border-b border-gray-100 dark:border-gray-800/60">
@@ -529,6 +551,11 @@ function PillarCard({ title, score, metrics, children }: { title: string; score?
                     {title}
                 </h3>
                 <span className="flex items-center gap-1.5 shrink-0">
+                    {hiddenOnMobile > 0 && (
+                        <span className="md:hidden text-[10px] font-normal text-gray-400 dark:text-gray-500">
+                            +{hiddenOnMobile} more
+                        </span>
+                    )}
                     {score != null && (
                         <span className="flex items-center gap-1" aria-label={`${title} score ${score} out of 100, grade ${scoreToGrade(score)}`}>
                             <span className={`text-[11px] font-semibold tabular-nums ${scoreColor(score)}`}>{score}</span>
@@ -538,7 +565,14 @@ function PillarCard({ title, score, metrics, children }: { title: string; score?
                 </span>
             </div>
             <div className="divide-y divide-gray-100 dark:divide-gray-800/60">
-                {metrics.map((m) => <Cell key={m.label} m={m} />)}
+                {metrics.map((m, idx) => (
+                    <div
+                        key={m.label}
+                        className={mobileLimit != null && !mobileExpanded && idx >= mobileLimit ? 'hidden md:block' : undefined}
+                    >
+                        <Cell m={m} />
+                    </div>
+                ))}
             </div>
             {children && <div className="px-3 py-2 border-t border-gray-100 dark:border-gray-700">{children}</div>}
         </div>
@@ -563,6 +597,18 @@ export function KeyMetricsTable({ data, ticker, insiderTransactions, insiderActi
     const peStat = data.valuationHistoryStats?.pe;
     const symbol = ticker ?? data.statements?.[0]?.symbol;
     const [livePositioning, setLivePositioning] = useState<MarketPositioningData | null>(positioning ?? null);
+    // Mobile progressive disclosure: show the 16 highest-signal metrics first
+    // (4 Valuation + 3 per pillar card) and let mobile users expand all rows in 1 tap.
+    // Desktop (md+) always displays all metrics with zero clicks; every metric stays in SSR DOM.
+    const [mobileExpanded, setMobileExpanded] = useState(false);
+    const MOBILE_VAL_LIMIT = 4;
+    const MOBILE_CARD_LIMIT = 3;
+    const mobileHiddenCount =
+        Math.max(0, valuation.length - MOBILE_VAL_LIMIT) +
+        Math.max(0, profitability.length - MOBILE_CARD_LIMIT) +
+        Math.max(0, growth.length - MOBILE_CARD_LIMIT) +
+        Math.max(0, solvency.length - MOBILE_CARD_LIMIT) +
+        Math.max(0, quality.length - MOBILE_CARD_LIMIT);
 
     useEffect(() => {
         setLivePositioning(positioning ?? null);
@@ -660,7 +706,13 @@ export function KeyMetricsTable({ data, ticker, insiderTransactions, insiderActi
                         )}
                     </div>
                     <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-px bg-gray-100 dark:bg-gray-800/60">
-                        {valuation.map((m) => <Tile key={m.label} m={m} />)}
+                        {valuation.map((m, idx) => (
+                            <Tile
+                                key={m.label}
+                                m={m}
+                                className={!mobileExpanded && idx >= MOBILE_VAL_LIMIT ? 'hidden md:block' : ''}
+                            />
+                        ))}
                     </div>
                     <HistBar stat={peStat} />
                     {capexCtx && (
@@ -675,10 +727,10 @@ export function KeyMetricsTable({ data, ticker, insiderTransactions, insiderActi
 
                 {/* ── Medium: remaining pillar cards ───────────────────── */}
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 items-start">
-                    <PillarCard title="Profitability" score={data.pillars?.profitability.score ?? null} metrics={profitability} />
-                    <PillarCard title="Growth" score={data.pillars?.growth.score ?? null} metrics={growth} />
-                    <PillarCard title="Financial Health" score={data.pillars?.health.score ?? null} metrics={solvency} />
-                    <PillarCard title="Quality" score={data.pillars?.quality.score ?? null} metrics={quality}>
+                    <PillarCard title="Profitability" score={data.pillars?.profitability.score ?? null} metrics={profitability} mobileLimit={MOBILE_CARD_LIMIT} mobileExpanded={mobileExpanded} />
+                    <PillarCard title="Growth" score={data.pillars?.growth.score ?? null} metrics={growth} mobileLimit={MOBILE_CARD_LIMIT} mobileExpanded={mobileExpanded} />
+                    <PillarCard title="Financial Health" score={data.pillars?.health.score ?? null} metrics={solvency} mobileLimit={MOBILE_CARD_LIMIT} mobileExpanded={mobileExpanded} />
+                    <PillarCard title="Quality" score={data.pillars?.quality.score ?? null} metrics={quality} mobileLimit={MOBILE_CARD_LIMIT} mobileExpanded={mobileExpanded}>
                         {lossYears > 0 && (
                             <span title={`Completed fiscal years ${lossHistory.firstYear}–${lossHistory.lastYear}`}>
                                 <StatusBadge label={`${lossYears}/${lossHistory.reportedYears} Loss Years`} type={lossYears <= 2 ? 'warn' : 'bad'} />
@@ -686,6 +738,18 @@ export function KeyMetricsTable({ data, ticker, insiderTransactions, insiderActi
                         )}
                     </PillarCard>
                 </div>
+
+                {mobileHiddenCount > 0 && (
+                    <button
+                        type="button"
+                        onClick={() => setMobileExpanded((prev) => !prev)}
+                        className="md:hidden col-span-full w-full py-2 px-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/80 dark:bg-gray-800/60 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                    >
+                        {mobileExpanded
+                            ? 'Show top 16 metrics only'
+                            : `Show all metrics (+${mobileHiddenCount} more)`}
+                    </button>
+                )}
 
                 {/* ── Insider filings — SEC Form 4 table + MSPR sentiment (hidden when rendered in standalone Smart Money section) ─── */}
                 {!hidePositioning && (insiderTxs.length > 0 || insiderSentiment != null) && (

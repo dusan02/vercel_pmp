@@ -250,6 +250,9 @@ export default function PillarsRadar({
                     <div className={`text-xs font-bold tabular-nums ${chipScoreClass(dims.valuation)}`}>{dims.valuation}</div>
                 </div>
             </div>
+            <p className="text-[10px] leading-snug text-gray-400 dark:text-gray-500">
+                PMP Score averages the 5 core pillars; Moat is scored separately as the 6th axis.
+            </p>
             {healthMissingIndustrial && (
                 <p className="text-[10px] leading-snug text-amber-700 dark:text-amber-400">
                     Financial sector note: Altman Z &amp; Current Ratio do not apply to banks/insurers, depressing the Health axis.

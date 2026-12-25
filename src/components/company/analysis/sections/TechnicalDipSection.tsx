@@ -93,10 +93,15 @@ export function TechnicalDipSection({ ticker, initialItem = null }: TechnicalDip
       className="flex-1 flex flex-col justify-between rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
     >
       {/* Top header matching PillarsRadar */}
-      <div className="flex items-center justify-between gap-2 mb-2.5">
-        <h2 className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-          Gaussian RSI &amp; Dip
-        </h2>
+      <div className="flex items-start justify-between gap-2 mb-2.5">
+        <div>
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            Gaussian RSI &amp; Dip
+          </h2>
+          <p className="text-[10px] text-gray-400 dark:text-gray-500">
+            Technical timing model · separate from fundamental PMP Score
+          </p>
+        </div>
         <div className="flex items-center gap-1.5">
           <span
             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border ${badgeCls}`}
