@@ -486,7 +486,7 @@ export default async function FinancialsPage({ params }: PageProps) {
                 ← {tickerUpper} Stock Analysis
               </Link>
               <Link
-                href={`/valuation/${tickerUpper}`}
+                href={`/analysis/${tickerUpper}`}
                 className="font-semibold text-blue-600 dark:text-blue-400 hover:underline"
               >
                 {tickerUpper} Valuation & P/E History →

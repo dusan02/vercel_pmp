@@ -11,6 +11,7 @@ import {
   buildCompareSlug,
   formatMarketCapCompact,
   formatUsdCompact,
+  isCuratedCompareSlug,
   parseCompareSlug,
   pickMetricWinner,
   type WinnerSide,
@@ -144,12 +145,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     `${scoreA != null && scoreB != null ? ` (${Math.round(scoreA)} vs ${Math.round(scoreB)})` : ''}.`;
 
   const thin = !sideA.metrics || !sideB.metrics;
+  // Crawl-trap protection: only curated high-intent matchups are indexable.
+  // Arbitrary combinations remain fully usable for visitors with `noindex, follow`.
+  const curated = isCuratedCompareSlug(parsed.canonicalSlug);
 
   return generatePageMetadata({
     title,
     description,
     path: `/compare/${parsed.canonicalSlug}`,
-    noIndex: thin,
+    noIndex: thin || !curated,
     keywords: [
       `${sideA.symbol} vs ${sideB.symbol}`,
       `${sideB.symbol} vs ${sideA.symbol}`,
@@ -745,16 +749,20 @@ export default async function CompareStocksPage({ params }: PageProps) {
                 Related Stock Comparisons
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {relatedPairs.map((rp) => (
-                  <Link
-                    key={rp.slug}
-                    href={`/compare/${rp.slug}`}
-                    className="rounded-lg border border-gray-200/80 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/40 px-3 py-2 text-xs font-semibold text-gray-800 dark:text-gray-200 hover:border-blue-400 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors flex items-center justify-between"
-                  >
-                    <span>{rp.a} vs {rp.b}</span>
-                    <span className="text-gray-400">→</span>
-                  </Link>
-                ))}
+                {relatedPairs.map((rp) => {
+                  const rpCurated = isCuratedCompareSlug(rp.slug);
+                  return (
+                    <Link
+                      key={rp.slug}
+                      href={`/compare/${rp.slug}`}
+                      rel={rpCurated ? undefined : 'nofollow'}
+                      className="rounded-lg border border-gray-200/80 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/40 px-3 py-2 text-xs font-semibold text-gray-800 dark:text-gray-200 hover:border-blue-400 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors flex items-center justify-between"
+                    >
+                      <span>{rp.a} vs {rp.b}</span>
+                      <span className="text-gray-400">→</span>
+                    </Link>
+                  );
+                })}
               </div>
             </section>
           )}

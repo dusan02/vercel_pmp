@@ -129,7 +129,7 @@ export function FinancialsSeoText({
           </li>
           {hasValuation && (
             <li>
-              <Link href={`/valuation/${ticker}`} className="text-blue-600 dark:text-blue-400 hover:underline">
+              <Link href={`/analysis/${ticker}`} className="text-blue-600 dark:text-blue-400 hover:underline">
                 <strong>Valuation multiples:</strong> See how {ticker}'s P/E, P/S, and EV/EBITDA ratios
                 compare to historical levels
               </Link>.

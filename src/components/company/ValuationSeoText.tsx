@@ -117,7 +117,7 @@ export function ValuationSeoText({
           valuation analysis with{' '}
           {hasFinancials && (
             <>
-              <Link href={`/financials/${ticker}`} className="text-blue-600 dark:text-blue-400 hover:underline">
+              <Link href={`/analysis/${ticker}`} className="text-blue-600 dark:text-blue-400 hover:underline">
                 financial statement analysis
               </Link>
               {' '}and{' '}

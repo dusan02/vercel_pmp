@@ -1,3 +1,5 @@
+import { NO_CATALYST_LABEL } from '@/services/movers/catalystFilter';
+
 interface TopNews {
   headline: string;
   source: string | null;
@@ -58,11 +60,10 @@ export function MoverInsightSection({
             ? 'tomorrow'
             : `in ${earningsDays} days`
         : null;
-    // No catalyst is itself an answer: a notable move with no news/analyst/
-    // earnings driver is most likely flow/positioning-driven — say so instead
-    // of rendering nothing.
-    const notableMove = changePct != null && Math.abs(changePct) >= 3;
-    const hasContext = topNews || earningsLabel || lastMove || (notableMove && !topNews);
+    // No catalyst is itself an answer: display an explicit, honest state
+    // rather than fabricated boilerplate when a >=2% move has no confirmed news.
+    const notableMove = changePct != null && Math.abs(changePct) >= 2;
+    const hasContext = topNews || earningsLabel || lastMove || notableMove;
     if (!hasContext) return null;
 
     const age = newsAge(topNews?.datetime ?? null);
@@ -93,8 +94,8 @@ export function MoverInsightSection({
               </span>
             )}
             {notableMove && !topNews && (
-              <span className="text-gray-500 dark:text-gray-400 text-xs">
-                Moving {changePct! >= 0 ? '+' : ''}{changePct!.toFixed(1)}% with no obvious catalyst — likely flow-driven
+              <span className="text-gray-600 dark:text-gray-400 text-xs font-medium">
+                {NO_CATALYST_LABEL} ({changePct! >= 0 ? '+' : ''}{changePct!.toFixed(1)}% today)
               </span>
             )}
             {lastMove && lastMove.changePct != null && (
@@ -152,6 +153,26 @@ export function MoverInsightSection({
               )}
             </div>
             <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{moversReason}</p>
+            {topNews && (
+              <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                <span>Source: </span>
+                {topNews.url ? (
+                  <a
+                    href={topNews.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-blue-600 dark:text-blue-400 hover:underline"
+                  >
+                    {topNews.headline}
+                  </a>
+                ) : (
+                  <span>{topNews.headline}</span>
+                )}
+                <span>
+                  {' '}({topNews.source ?? 'News'}{newsAge(topNews.datetime) ? ` · ${newsAge(topNews.datetime)}` : ''})
+                </span>
+              </div>
+            )}
             {aiConfidence != null && (
               <div className="mt-3 flex items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400">
                 <span>AI confidence:</span>

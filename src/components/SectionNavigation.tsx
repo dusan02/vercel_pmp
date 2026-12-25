@@ -24,6 +24,7 @@ const TABS: TabConfig[] = [
   { id: 'heatmap',   label: 'Heatmap',    icon: 'heatmap',  href: '/heatmap' },
   { id: 'analysis',  label: 'Analysis',   icon: 'analysis', href: '/analysis' },
   { id: 'movers',    label: 'Movers',     icon: 'zap',      href: '/premarket-movers' },
+  { id: 'brief',     label: 'Brief',      icon: 'brief',    href: '/brief' },
   { id: 'portfolio', label: 'Portfolio',  icon: 'pie',      href: '/portfolio' },
   { id: 'favorites', label: 'Favorites',  icon: 'star',     href: '/favorites' },
   { id: 'earnings',  label: 'Earnings',   icon: 'calendar', href: '/earnings' },
@@ -72,9 +73,8 @@ export function SectionNavigation({ onTabChange, activeTab }: SectionNavigationP
               onClick={(e) => {
                 // When onTabChange is provided (homepage), do client-side tab
                 // switching via pushState instead of a full Next.js navigation.
-                // This avoids re-rendering HomePage + re-loading dynamic imports
-                // (the source of the flicker/blink on tab switch).
-                if (onTabChange) {
+                // Standalone routes (like /brief) navigate normally.
+                if (onTabChange && tab.id !== 'brief') {
                   e.preventDefault();
                   onTabChange(tab.id);
                 }

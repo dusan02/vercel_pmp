@@ -15,8 +15,8 @@ export default function robots(): MetadataRoute.Robots {
           '/_next/data/',
         ],
       },
-      // AI crawlers — explicitly allowed so answers cite us in ChatGPT,
-      // Claude, Perplexity and Google AI Overviews (GEO).
+      // AI search & assistant crawlers — explicitly allowed so answers cite us
+      // in ChatGPT, Claude, Perplexity and Google AI Overviews (GEO).
       {
         userAgent: [
           'GPTBot',
@@ -26,12 +26,23 @@ export default function robots(): MetadataRoute.Robots {
           'Claude-Web',
           'anthropic-ai',
           'PerplexityBot',
+          'Perplexity-User',
           'Google-Extended',
           'Applebot-Extended',
           'cohere-ai',
+          'DuckAssistBot',
         ],
         allow: ['/', '/api/rss', '/api/logo/'],
         disallow: ['/api/', '/admin/'],
+      },
+      // High-volume zero-referral scrapers — block to preserve crawl & server budget.
+      {
+        userAgent: [
+          'Bytespider',
+          'Meta-ExternalAgent',
+          'meta-externalagent',
+        ],
+        disallow: ['/'],
       },
     ],
     sitemap: `${baseUrl}/sitemap.xml`,

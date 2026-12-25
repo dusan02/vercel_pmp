@@ -14,6 +14,11 @@ import { ExploreStockNav } from '@/components/company/analysis/sections/ExploreS
 import { RelatedOpportunities } from '@/components/company/analysis/sections/RelatedOpportunities';
 import { getRelatedOpportunities } from '@/lib/analysis/relatedOpportunities';
 import { StandaloneHeader } from '@/components/StandaloneHeader';
+import { NO_CATALYST_LABEL } from '@/services/movers/catalystFilter';
+import {
+  evaluatePremarketIndexability,
+  PREMARKET_HYSTERESIS_LOOKBACK_DAYS,
+} from '@/lib/seo/premarketIndexability';
 
 // Revalidate every 5 minutes — mover data is fairly stable post-session
 export const revalidate = 300;
@@ -28,15 +33,12 @@ export async function generateStaticParams() {
 
 const baseUrl = 'https://premarketprice.com';
 
-// Minimum number of significant moves in the last 30 days for a page to be
-// worth indexing. Below this threshold the page is thin content → noindex.
-const MIN_MOVES_FOR_INDEX = 3;
 // Z-score threshold for a "significant" move
 const SIGNIFICANT_Z_THRESHOLD = 2.0;
 // How many recent moves to display
 const RECENT_MOVES_LIMIT = 20;
-// Lookback window for moves
-const LOOKBACK_DAYS = 30;
+// Lookback window for moves — 90 days aligns with indexability hysteresis
+const LOOKBACK_DAYS = PREMARKET_HYSTERESIS_LOOKBACK_DAYS;
 
 interface PageProps {
   params: Promise<{ symbol: string }>;
@@ -241,7 +243,11 @@ export default async function MoverSymbolPage({ params }: PageProps) {
     getRecentMoves(tickerUpper),
     getRelatedOpportunities(tickerUpper),
   ]);
-  const hasEnoughData = moves.length >= MIN_MOVES_FOR_INDEX;
+  const indexability = evaluatePremarketIndexability({
+    moves90d: moves.length,
+    wasPreviouslyIndexable: (data.lastMarketCap ?? 0) >= 10,
+  });
+  void indexability;
 
   const currentPrice = data.lastPrice;
   const currentChangePct = data.lastChangePct;
@@ -400,10 +406,9 @@ export default async function MoverSymbolPage({ params }: PageProps) {
                 <p>{data.moversReason}</p>
               ) : (
                 <p>
-                  No specific catalyst has been identified in the available market data for {companyName} ({tickerUpper}).
-                  {' '}The moves shown below are flagged based on statistical significance (Z-score ≥ {SIGNIFICANT_Z_THRESHOLD}),
-                  {' '}meaning {tickerUpper} moved beyond its typical daily range. A catalyst may exist — such as earnings,
-                  {' '}analyst action, sector momentum, or news — but has not yet been tagged to this ticker.
+                  <strong>{NO_CATALYST_LABEL}</strong>{' '}
+                  The moves shown below for {companyName} ({tickerUpper}) are flagged purely by statistical significance
+                  {' '}(Z-score ≥ {SIGNIFICANT_Z_THRESHOLD}) over the last {LOOKBACK_DAYS} days.
                 </p>
               )}
               {data.sector && (

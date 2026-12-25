@@ -1,7 +1,7 @@
 {
   "name": "PreMarketPrice.com - Real-time Stock Data",
   "short_name": "PreMarketPrice",
-  "description": "Track pre-market movements and earnings calendar of 300+ global companies. Real-time stock data, market analysis, and portfolio tracking.",
+  "description": "Track pre-market movements and earnings calendar of 1,000+ US companies. Real-time stock data, market analysis, and portfolio tracking.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
@@ -35,7 +35,7 @@
       "name": "Favorites",
       "short_name": "Favorites",
       "description": "View your favorite stocks",
-      "url": "/?section=favorites",
+      "url": "/favorites",
       "icons": [
         {
           "src": "/icon-192.png",
@@ -47,7 +47,7 @@
       "name": "Earnings Calendar",
       "short_name": "Earnings",
       "description": "Today's earnings calendar",
-      "url": "/?section=earnings",
+      "url": "/earnings",
       "icons": [
         {
           "src": "/icon-192.png",
@@ -59,7 +59,7 @@
       "name": "Market Movers",
       "short_name": "Movers",
       "description": "Top market movers",
-      "url": "/?section=movers",
+      "url": "/premarket-movers",
       "icons": [
         {
           "src": "/icon-192.png",

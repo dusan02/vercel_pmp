@@ -134,6 +134,25 @@ export const CURATED_COMPARE_PAIRS: ReadonlyArray<readonly [string, string]> = [
 ];
 
 /**
+ * Canonical slug set for curated, indexable stock comparison pages.
+ * Pairs outside this set remain fully functional for users but render
+ * `noindex, follow` to prevent combinatorial crawl-budget traps.
+ */
+export const CURATED_COMPARE_SLUG_SET: ReadonlySet<string> = new Set(
+  CURATED_COMPARE_PAIRS.map(([a, b]) => buildCompareSlug(a, b)),
+);
+
+/**
+ * Check whether a compare slug (canonical or non-canonical) belongs to the
+ * curated indexable matchup set.
+ */
+export function isCuratedCompareSlug(rawSlug: string): boolean {
+  const parsed = parseCompareSlug(rawSlug);
+  if (!parsed) return false;
+  return CURATED_COMPARE_SLUG_SET.has(parsed.canonicalSlug);
+}
+
+/**
  * Return curated high-signal peers for a given symbol from CURATED_COMPARE_PAIRS,
  * preserving declaration order and excluding the symbol itself.
  */
@@ -157,56 +176,38 @@ export function getCuratedPeers(symbol: string): string[] {
  * Build the deduplicated list of canonical compare slugs for sitemap.xml:
  * curated high-intent pairs + top same-sector mega-cap peer pairs (capped at maxPairs).
  */
+/**
+ * Build the deduplicated list of curated canonical compare slugs for sitemap.
+ * Strictly limited to CURATED_COMPARE_PAIRS that have AnalysisCache in DB so
+ * uncurated combinatorial pairs never enter the sitemap.
+ */
 export async function getSitemapComparePairs(
   prisma: PrismaClient,
   maxPairs = 240,
 ): Promise<string[]> {
-  // Fetch tickers that have AnalysisCache (thin-content guard)
+  const curatedSymbols = Array.from(
+    new Set(CURATED_COMPARE_PAIRS.flatMap(([a, b]) => [a, b])),
+  );
+
+  // Verify curated tickers have AnalysisCache (thin-content guard)
   const cached = await prisma.ticker.findMany({
     where: {
+      symbol: { in: curatedSymbols },
       assetType: 'STOCK',
       analysisCache: { isNot: null },
       lastMarketCap: { gt: 0 },
     },
-    select: { symbol: true, sector: true, lastMarketCap: true },
-    orderBy: { lastMarketCap: 'desc' },
-    take: 400,
+    select: { symbol: true },
   });
 
   const validSet = new Set(cached.map((t) => t.symbol.toUpperCase()));
   const slugs = new Set<string>();
 
-  // 1. Curated high-demand pairs first
   for (const [a, b] of CURATED_COMPARE_PAIRS) {
+    if (slugs.size >= maxPairs) break;
     if (validSet.has(a) && validSet.has(b)) {
       slugs.add(buildCompareSlug(a, b));
     }
-  }
-
-  // 2. Top same-sector mega-cap peer pairs (top 6 per sector -> up to 15 pairs/sector)
-  const bySector = new Map<string, string[]>();
-  for (const t of cached) {
-    if (!t.sector) continue;
-    const list = bySector.get(t.sector) ?? [];
-    if (list.length < 6) {
-      list.push(t.symbol.toUpperCase());
-      bySector.set(t.sector, list);
-    }
-  }
-
-  for (const peers of bySector.values()) {
-    for (let i = 0; i < peers.length; i++) {
-      for (let j = i + 1; j < peers.length; j++) {
-        if (slugs.size >= maxPairs) break;
-        const a = peers[i]!;
-        const b = peers[j]!;
-        // Skip sibling share classes like GOOG vs GOOGL
-        if (a.slice(0, 3) === b.slice(0, 3) && Math.abs(a.length - b.length) <= 1) continue;
-        slugs.add(buildCompareSlug(a, b));
-      }
-      if (slugs.size >= maxPairs) break;
-    }
-    if (slugs.size >= maxPairs) break;
   }
 
   return Array.from(slugs).slice(0, maxPairs);

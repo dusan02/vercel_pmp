@@ -27,9 +27,12 @@ PreMarketPrice tracks 1,000+ US stocks during the pre-market session (4:00 AM �
 ## Main pages
 
 - [Homepage](https://premarketprice.com): Live pre-market prices and market overview
-- [Stock Analysis Hub](https://premarketprice.com/analysis): Search any US stock for a 6-pillar fundamental profile (Valuation, Growth, Profitability, Financial Health, Quality, Moat)
+- [Stock Analysis Hub](https://premarketprice.com/analysis): Search any US stock for a 5-pillar fundamental profile (Valuation, Growth, Profitability, Financial Health, Quality)
 - [Market Heatmap](https://premarketprice.com/heatmap): Color-coded heatmap of the whole US market by sector and market cap
+- [Premarket Brief](https://premarketprice.com/brief): Daily pre-market briefing with market breadth, notable gaps, and key session movers
 - [Premarket Movers](https://premarketprice.com/premarket-movers): Stocks moving the most in pre-market trading today, with z-scores and relative volume
+- [Weekly Premarket Movers](https://premarketprice.com/premarket-movers/weekly): Weekly recap of the largest US pre-market movers and trends
+- [Unusual Volume Scanner](https://premarketprice.com/unusual-volume): US stocks trading on abnormal relative volume (RVOL) in pre-market and regular sessions
 - [Premarket Gainers](https://premarketprice.com/gainers): Top pre-market gainers today with prices and market-cap changes
 - [Premarket Losers](https://premarketprice.com/losers): Top pre-market losers today with prices and market-cap changes
 - [Earnings Calendar](https://premarketprice.com/earnings): Upcoming earnings dates, EPS and revenue estimates for US companies
@@ -75,7 +78,8 @@ Simplified Chinese pilot pages — same live data, Chinese UI:
 
 Each tracked company has two canonical data pages:
 
-- /analysis/[TICKER]: comprehensive stock analysis — live pre-market price, PMP Verdict (6-pillar score: Valuation, Growth, Profitability, Financial Health, Quality, Moat), 10-year price & valuation multiple history (P/E, P/S, P/B, EV/EBITDA), annual & quarterly financial statements, industry peers, SEC Form 4 insider activity, and daily catalyst breakdown (e.g. [AAPL](https://premarketprice.com/analysis/AAPL))
+- /analysis/[TICKER]: comprehensive stock analysis — live pre-market price, PMP Verdict (5-pillar score: Valuation, Growth, Profitability, Financial Health, Quality), 10-year price & valuation multiple history (P/E, P/S, P/B, EV/EBITDA), annual & quarterly financial statements, industry peers, SEC Form 4 insider activity, and daily catalyst breakdown (e.g. [AAPL](https://premarketprice.com/analysis/AAPL))
+- /compare/[TICKER-A]-vs-[TICKER-B]: side-by-side comparison of curated US stock rivalries on valuation, growth, ROIC, balance sheet, and PMP scores (e.g. [AMD vs NVDA](https://premarketprice.com/compare/amd-vs-nvda))
 - /premarket/[TICKER]: per-stock history of significant pre-market moves with RVOL, z-score, and catalysts (e.g. [AAPL](https://premarketprice.com/premarket/AAPL))
 
 Top tickers: ${topTickers.map((t) => `[${t}](https://premarketprice.com/analysis/${t})`).join(', ')}
@@ -90,6 +94,7 @@ Top tickers: ${topTickers.map((t) => `[${t}](https://premarketprice.com/analysis
 ## Sister properties
 
 - [GainersLosers](https://gainerslosers.com): Daily US stock gainers, losers, unusual σ moves, catalyst explanations, and historical \`/day/YYYY-MM-DD\` archives
+- [EarningsTable](https://earningstable.com): Daily US earnings calendar, market-cap earnings beat heatmap, and EPS/revenue surprise tracker
 - [StockCV](https://stockcv.com): One-page fundamental résumé for every US stock (\`https://stockcv.com/[TICKER]\`)
 
 ## Company

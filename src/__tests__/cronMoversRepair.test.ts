@@ -41,7 +41,7 @@ jest.mock('@/lib/utils/cronAuth', () => ({
 }));
 
 jest.mock('@/lib/clients/polygonClient', () => ({ getPolygonClient: jest.fn() }));
-jest.mock('@/lib/clients/finnhubClient', () => ({ FINNHUB_API_KEY: undefined }));
+jest.mock('@/lib/clients/finnhubClient', () => ({ FINNHUB_API_KEY: 'test-finnhub-key' }));
 
 jest.mock('@/lib/utils/dateET', () => ({ getDateET: jest.fn().mockReturnValue('2026-09-21') }));
 jest.mock('@/lib/utils/timeUtils', () => ({
@@ -133,25 +133,63 @@ describe('movers-insights reprocessing after reset', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
-        delete process.env.GEMINI_API_KEY; // → no-LLM path → buildNoNewsFallback still produces an insight
+        global.fetch = fetchMock;
+        process.env.GEMINI_API_KEY = 'test-gemini-key';
+        delete process.env.OPENAI_API_KEY;
     });
+
+    afterEach(() => {
+        delete process.env.GEMINI_API_KEY;
+    });
+
+    const mockRecentNewsAndGemini = (symbol: string) => {
+        const nowSec = Math.floor(Date.now() / 1000) - 600;
+        fetchMock
+            .mockResolvedValueOnce({
+                ok: true,
+                json: async () => ([
+                    {
+                        headline: `${symbol} surges after strong quarterly guidance raise`,
+                        summary: `${symbol} Inc raised full-year outlook.`,
+                        source: 'Reuters',
+                        url: 'https://example.com/news',
+                        datetime: nowSec,
+                    },
+                ]),
+            })
+            .mockResolvedValueOnce(
+                geminiOk(
+                    JSON.stringify({
+                        catalystStatus: 'confirmed_news',
+                        sourceIndex: 0,
+                        reason: `${symbol} raised full-year revenue guidance.`,
+                        category: 'Guidance',
+                        socialCopy: `📈 $${symbol} +6.2% — guidance raise\nVolume 2.5× normal\n#${symbol} #Tech`,
+                        isSbcAlert: false,
+                        aiConfidence: 90,
+                    }),
+                ),
+            );
+    };
 
     it('skips tickers that already have moversReason; processes those without', async () => {
         redis.zRange.mockResolvedValueOnce(['NVDA', 'OLD']);
         ticker.findMany
             .mockResolvedValueOnce([]) // megaCaps query
             .mockResolvedValueOnce([mover('NVDA', null), mover('OLD', 'stale reason')]);
+        mockRecentNewsAndGemini('NVDA');
         const { success } = await aiMoversService.processMoversInsights();
         expect(success).toBe(1);
         expect(ticker.update).toHaveBeenCalledTimes(1);
         expect(ticker.update.mock.calls[0][0].where.symbol).toBe('NVDA');
     });
 
-    it('after reset (moversReason=null) the same ticker is processed again', async () => {
+    it('after reset (moversReason=null) the same ticker is processed again when recent news exists', async () => {
         redis.zRange.mockResolvedValueOnce(['OLD']);
         ticker.findMany
             .mockResolvedValueOnce([]) // megaCaps query
             .mockResolvedValueOnce([mover('OLD', null)]);
+        mockRecentNewsAndGemini('OLD');
         const { success } = await aiMoversService.processMoversInsights();
         expect(success).toBe(1);
         expect(ticker.update).toHaveBeenCalledWith(
@@ -160,5 +198,17 @@ describe('movers-insights reprocessing after reset', () => {
                 data: expect.objectContaining({ moversReason: expect.any(String) }),
             })
         );
+    });
+
+    it('does not fabricate a catalyst when no recent news exists', async () => {
+        redis.zRange.mockResolvedValueOnce(['NVDA']);
+        ticker.findMany
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce([mover('NVDA', null)]);
+        fetchMock.mockResolvedValueOnce({ ok: true, json: async () => [] });
+        const { success, skippedNoCatalyst } = await aiMoversService.processMoversInsights();
+        expect(success).toBe(0);
+        expect(skippedNoCatalyst).toBe(1);
+        expect(ticker.update).not.toHaveBeenCalled();
     });
 });
