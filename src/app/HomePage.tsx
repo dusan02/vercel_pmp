@@ -65,6 +65,8 @@ const TradingIdeasBoard = dynamic(
   { ssr: false, loading: () => null }
 );
 import { HomeHeatmap } from '@/components/home/HomeHeatmap';
+import { MarketPulseBar } from '@/components/home/MarketPulseBar';
+import { RecentTickersBar } from '@/components/RecentTickersBar';
 const HomeAnalysis = dynamic(
   () => import('@/components/home/HomeAnalysis').then((mod) => mod.HomeAnalysis),
   { ssr: true, loading: () => null }
@@ -413,6 +415,10 @@ export default function HomePage({ initialData = [], initialMoversData, initialB
                           whole subtree (heatmap ~600 tiles) or refetches data. */}
                       <div className="desktop-layout-wrapper">
                         <KeepAliveTab active={activeSection === 'heatmap'} className="tab-content relative fade-in">
+                          <MarketPulseBar stocks={stockData} heatmapRows={initialHeatmapData ?? null} />
+                          <div className="hidden lg:block px-4 sm:px-6 py-1 empty:hidden">
+                            <RecentTickersBar />
+                          </div>
                           <HomeHeatmap
                             wrapperClass="desktop-heatmap-wrapper"
                             activeView={activeSection === 'heatmap' ? 'heatmap' : 'inactive'}

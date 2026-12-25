@@ -24,6 +24,8 @@ import {
   raceWithTimeout,
 } from '@/lib/analysis/pageData';
 import { buildStockSchema } from '@/lib/seo/analysisSchemas';
+import { buildCompareSlug } from '@/lib/seo/comparePairs';
+import { RecentTickersBar } from '@/components/RecentTickersBar';
 import { buildFlowPeriods, type StatementRow } from '@/components/company/analysis/sections/FinancialFlowsSection';
 import { AnalysisHero } from '@/components/company/analysis/sections/AnalysisHero';
 import { TickerNavigator } from '@/components/company/analysis/TickerNavigator';
@@ -354,6 +356,31 @@ export default async function AnalysisPage({ params }: PageProps) {
   // hide StockCV links on ETFs and 0-statement OTC stocks so we never link to 404s.
   const showStockCv = !isEtf && (flowStatements.length > 0 || (analysisData?.statements?.length ?? 0) > 0);
 
+  // Top 3 direct rival comparison links for 1-click discovery into /compare/[pair]
+  const rawPeerSyms: string[] = [];
+  if (!isEtf) {
+    for (const p of analysisData?.peers ?? []) {
+      const sym = typeof p === 'string' ? p : (p as { symbol?: string } | null)?.symbol;
+      if (sym && sym !== tickerUpper && !rawPeerSyms.includes(sym)) rawPeerSyms.push(sym);
+      if (rawPeerSyms.length >= 3) break;
+    }
+    if (rawPeerSyms.length < 3) {
+      for (const grp of relatedOpps.groups) {
+        for (const it of grp.items) {
+          if (it.symbol && it.symbol !== tickerUpper && !rawPeerSyms.includes(it.symbol)) {
+            rawPeerSyms.push(it.symbol);
+          }
+          if (rawPeerSyms.length >= 3) break;
+        }
+        if (rawPeerSyms.length >= 3) break;
+      }
+    }
+  }
+  const comparePeers = rawPeerSyms.map((peerSym) => ({
+    ticker: peerSym,
+    href: `/compare/${buildCompareSlug(tickerUpper, peerSym)}`,
+  }));
+
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(breadcrumbSchema) }} />
@@ -382,6 +409,9 @@ export default async function AnalysisPage({ params }: PageProps) {
             <div className="w-full sm:w-64 sm:ml-auto lg:ml-0 shrink-0">
               <AnalysisStockSearch placeholder="Analyze another stock…" />
             </div>
+          </div>
+          <div className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8 pb-1.5 empty:hidden">
+            <RecentTickersBar currentTicker={tickerUpper} />
           </div>
         </nav>
 
@@ -434,6 +464,7 @@ export default async function AnalysisPage({ params }: PageProps) {
               headquarters={data?.headquarters ?? null}
               employees={data?.employees ?? null}
               websiteUrl={data?.websiteUrl ?? null}
+              comparePeers={comparePeers}
               showStockCv={showStockCv}
               screenBadges={matchedScreens.length > 0 ? (
                 <div className="flex flex-nowrap sm:flex-wrap items-center gap-1 overflow-x-auto scrollbar-none max-w-full" data-testid="screen-badges">

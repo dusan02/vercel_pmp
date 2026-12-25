@@ -69,6 +69,8 @@ interface AnalysisHeroProps {
   websiteUrl?: string | null;
   /** Optional "In screens:" chips rendered inside the hero footer to save vertical space */
   screenBadges?: React.ReactNode;
+  /** Top 2-3 direct rival comparison links (/compare/[pair]) for 1-click internal discovery */
+  comparePeers?: Array<{ ticker: string; href: string }>;
   /** Whether to show StockCV company-résumé links (false for ETFs and 0-statement tickers). */
   showStockCv?: boolean;
 }
@@ -104,6 +106,7 @@ export function AnalysisHero({
   employees,
   websiteUrl,
   screenBadges,
+  comparePeers,
   showStockCv = true,
 }: AnalysisHeroProps) {
   const isClosed = marketSession === 'closed';
@@ -523,6 +526,23 @@ export function AnalysisHero({
                 >
                   Capex Tracker
                 </Link>
+                {comparePeers && comparePeers.length > 0 && (
+                  <>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 ml-1.5 mr-0.5">
+                      Compare:
+                    </span>
+                    {comparePeers.map((cp) => (
+                      <Link
+                        key={cp.ticker}
+                        href={cp.href}
+                        prefetch={false}
+                        className="px-2 py-0.5 rounded-md bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-800/60 text-blue-700 dark:text-blue-300 hover:border-blue-400 font-semibold transition-colors whitespace-nowrap"
+                      >
+                        vs {cp.ticker}
+                      </Link>
+                    ))}
+                  </>
+                )}
               </div>
               {screenBadges}
             </div>
