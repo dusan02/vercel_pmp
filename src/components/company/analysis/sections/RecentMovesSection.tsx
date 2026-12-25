@@ -96,7 +96,7 @@ export function RecentMovesSection({ ticker, moves, embedded = false }: RecentMo
                     <span className="hidden sm:inline">{formatSessionLabel(m.session)}</span>
                   </td>
                   <td className="px-1.5 sm:px-3 py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">
-                    {m.lastPrice != null ? formatPrice(m.lastPrice) : '—'}
+                    {m.lastPrice != null ? `$${formatPrice(m.lastPrice)}` : '—'}
                   </td>
                   <td className={`px-1.5 sm:px-3 py-2 tabular-nums whitespace-nowrap text-right font-semibold ${pct == null ? 'text-gray-500' : moveUp ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                     {pct != null ? formatPercent(pct) : '—'}

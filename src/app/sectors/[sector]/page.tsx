@@ -24,9 +24,36 @@ interface PageProps {
     params: Promise<{ sector: string }>;
 }
 
+const CANONICAL_SECTORS: Record<string, string> = {
+    technology: 'Technology',
+    healthcare: 'Healthcare',
+    'financial services': 'Financial Services',
+    'financial-services': 'Financial Services',
+    'consumer cyclical': 'Consumer Cyclical',
+    'consumer-cyclical': 'Consumer Cyclical',
+    industrials: 'Industrials',
+    'communication services': 'Communication Services',
+    'communication-services': 'Communication Services',
+    'consumer defensive': 'Consumer Defensive',
+    'consumer-defensive': 'Consumer Defensive',
+    energy: 'Energy',
+    utilities: 'Utilities',
+    'real estate': 'Real Estate',
+    'real-estate': 'Real Estate',
+    'basic materials': 'Basic Materials',
+    'basic-materials': 'Basic Materials',
+    etf: 'ETF',
+    other: 'Other',
+};
+
+function resolveCanonicalSector(rawSlug: string): string {
+    const decoded = decodeURIComponent(rawSlug).trim();
+    return CANONICAL_SECTORS[decoded.toLowerCase()] ?? decoded;
+}
+
 async function getSectorData(sectorSlug: string) {
-    // Decode URL format (e.g. "Consumer%20Cyclical" -> "Consumer Cyclical")
-    const decodedSector = decodeURIComponent(sectorSlug);
+    // Decode & resolve case-insensitively (e.g. "technology" -> "Technology", "financial-services" -> "Financial Services")
+    const decodedSector = resolveCanonicalSector(sectorSlug);
     // Reject placeholder sectors like "Unknown" so corrupted/unmapped rows never get an indexable sector page
     if (!decodedSector || decodedSector.toLowerCase() === 'unknown') {
         return { sector: decodedSector, tickers: [] };
@@ -60,7 +87,7 @@ async function getSectorData(sectorSlug: string) {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
     const { sector } = await params;
-    const decodedSector = decodeURIComponent(sector);
+    const decodedSector = resolveCanonicalSector(sector);
     const formattedSector = formatSectorName(decodedSector);
 
     return generatePageMetadata({
@@ -131,22 +158,22 @@ export default async function SectorPage({ params }: PageProps) {
                         <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                             <thead className="bg-gray-50 dark:bg-gray-900">
                                 <tr>
-                                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                    <th scope="col" className="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                         Symbol
                                     </th>
-                                    <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                    <th scope="col" className="px-2 sm:px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                         Price
                                     </th>
-                                    <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                    <th scope="col" className="px-3 sm:px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                         Change
                                     </th>
-                                    <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider hidden sm:table-cell">
+                                    <th scope="col" className="px-4 sm:px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider hidden sm:table-cell">
                                         Market Cap
                                     </th>
-                                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider hidden md:table-cell">
+                                    <th scope="col" className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider hidden md:table-cell">
                                         Industry
                                     </th>
-                                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                    <th scope="col" className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider hidden sm:table-cell">
                                         Links
                                     </th>
                                 </tr>
@@ -157,38 +184,35 @@ export default async function SectorPage({ params }: PageProps) {
 
                                     return (
                                         <tr key={ticker.symbol} className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                                            <td className="px-6 py-4 whitespace-nowrap">
+                                            <td className="px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap">
                                                 {eligibleAnalysis.has(ticker.symbol) ? (
                                                     <Link href={`/analysis/${ticker.symbol}`} className="flex flex-col">
-                                                        <span className="font-medium text-gray-900 dark:text-white">{ticker.symbol}</span>
-                                                        <span className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[150px]">
+                                                        <span className="font-semibold text-gray-900 dark:text-white">{ticker.symbol}</span>
+                                                        <span className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[125px] sm:max-w-[160px]">
                                                             {ticker.name}
                                                         </span>
                                                     </Link>
                                                 ) : (
                                                     <div className="flex flex-col">
-                                                        <span className="font-medium text-gray-900 dark:text-white">{ticker.symbol}</span>
-                                                        <span className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[150px]">
+                                                        <span className="font-semibold text-gray-900 dark:text-white">{ticker.symbol}</span>
+                                                        <span className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[125px] sm:max-w-[160px]">
                                                             {ticker.name}
                                                         </span>
                                                     </div>
                                                 )}
                                             </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium text-gray-900 dark:text-white">
-                                                ${ticker.lastPrice?.toFixed(2)}
+                                            <td className="px-2 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-right text-sm font-medium tabular-nums text-gray-900 dark:text-white">
+                                                {ticker.lastPrice != null ? `$${ticker.lastPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
                                             </td>
-                                            <td className={`px-6 py-4 whitespace-nowrap text-right text-sm font-medium ${changeColor}`}>
+                                            <td className={`px-3 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-right text-sm font-semibold tabular-nums ${changeColor}`}>
                                                 {(ticker.lastChangePct ?? 0) >= 0 ? '+' : ''}{(ticker.lastChangePct ?? 0).toFixed(2)}%
                                             </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-500 dark:text-gray-400 hidden sm:table-cell">
-                                                {/* Ticker.lastMarketCap is stored in BILLIONS — formatMarketCap
-                                                    auto-detects units (82.37 → "82.37B", 4853.3 → "4.85T").
-                                                    Never divide by 1e9 here — that rendered "$0.00B". */}
+                                            <td className="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-right text-sm tabular-nums text-gray-500 dark:text-gray-400 hidden sm:table-cell">
                                                 {ticker.lastMarketCap && ticker.lastMarketCap > 0
-                                                    ? `$${formatMarketCap(ticker.lastMarketCap)}`
+                                                    ? (ticker.lastMarketCap < 1 ? `$${Math.round(ticker.lastMarketCap * 1000)}M` : `$${formatMarketCap(ticker.lastMarketCap)}`)
                                                     : '—'}
                                             </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-left text-sm text-gray-500 dark:text-gray-400 hidden md:table-cell">
+                                            <td className="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-left text-sm text-gray-500 dark:text-gray-400 hidden md:table-cell">
                                                 {ticker.industry ? (
                                                     <Link
                                                         href={`/screener?industry=${encodeURIComponent(ticker.industry)}`}
@@ -198,7 +222,7 @@ export default async function SectorPage({ params }: PageProps) {
                                                     </Link>
                                                 ) : '—'}
                                             </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-left text-xs">
+                                            <td className="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap text-left text-xs hidden sm:table-cell">
                                                 {eligibleAnalysis.has(ticker.symbol) && (
                                                     <>
                                                         <Link href={`/analysis/${ticker.symbol}`} className="text-blue-600 dark:text-blue-400 hover:underline">

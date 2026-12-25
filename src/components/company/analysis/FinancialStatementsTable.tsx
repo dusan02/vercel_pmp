@@ -173,17 +173,24 @@ export function FinancialStatementsTable({
   const [valueMode, setValueMode] = useState<ValueMode>('usd');
 
   const { columns, stmtByPeriodKey } = useMemo(() => {
-    // Balance sheet items are point-in-time snapshots (never de-cumulate),
-    // while Income Statement and Cash Flow quarterly rows in the DB store
-    // cumulative YTD flows (Q2=6M, Q3=9M) and must be de-cumulated into
-    // standalone discrete quarters (including Q4 = FY − Q3_YTD).
+    // Balance sheet items are point-in-time snapshots (never de-cumulate).
+    // SEC 10-K year-end balances are stored as `FY` rather than `Q4`, so in
+    // quarterly Balance Sheet mode we also map each `FY` row to `Q4` when no
+    // explicit Q4 row exists (otherwise Q4 disappears across every fiscal year).
     const source =
       periodMode === 'annual'
         ? statements.filter((s) => s.period === 'annual' || s.fiscalPeriod === 'FY')
         : kind === 'balance'
-          ? statements.filter(
-              (s) => s.period === 'quarterly' || (s.fiscalPeriod && s.fiscalPeriod.startsWith('Q')),
-            )
+          ? (() => {
+              const qRows = statements.filter(
+                (s) => s.period === 'quarterly' || (s.fiscalPeriod && s.fiscalPeriod.startsWith('Q')),
+              );
+              const yearsWithQ4 = new Set(qRows.filter((s) => s.fiscalPeriod === 'Q4').map((s) => s.fiscalYear));
+              const fyAsQ4 = statements
+                .filter((s) => (s.period === 'annual' || s.fiscalPeriod === 'FY') && !yearsWithQ4.has(s.fiscalYear))
+                .map((s) => ({ ...s, fiscalPeriod: 'Q4', period: 'Q4' }));
+              return [...qRows, ...fyAsQ4];
+            })()
           : filterStatementsByViewMode(statements, 'quarterly');
 
     // Deduplicate by fiscalYear+fiscalPeriod (newest endDate wins), sort newest -> oldest

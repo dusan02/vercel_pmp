@@ -18,39 +18,37 @@ const PLANS: Plan[] = [
     name: 'Free',
     price: '$0',
     period: 'forever',
-    description: 'Everything you need to track pre-market movers and stay informed.',
+    description: 'Full access to pre-market movers, interactive heatmap, stock screener, and 6-pillar analysis.',
     features: [
-      'Real-time pre-market prices for 1,000+ US stocks',
-      'Market heatmap with sector breakdown',
-      'Top gainers & losers',
-      'Earnings calendar',
-      'Portfolio tracking (up to 10 stocks)',
-      'Favorites list',
+      'Real-time pre-market & live prices for 2,000+ US stocks',
+      'Interactive sector heatmap across 25+ metrics',
+      'Global stock screener with custom filters & CSV export',
+      'Full 6-pillar fundamental analysis, SEC statements & compare',
+      'Earnings calendar, daily brief & portfolio/watchlist tracking',
     ],
     cta: 'Start Using Free',
     ctaHref: '/heatmap',
   },
   {
-    name: 'Pro',
+    name: 'Pro (Waitlist)',
     price: '$9',
-    period: '/month',
-    description: 'Advanced tools for serious traders who need deeper insights.',
+    period: '/month (planned)',
+    description: 'Early-access waitlist for upcoming power-user alerts, bulk exports & API access.',
     features: [
-      'Everything in Free, plus:',
-      'Unlimited portfolio holdings',
-      'Advanced stock analysis (Altman Z-Score, debt ratios)',
-      'Global stock screener with filters',
-      'Priority data refresh (faster updates)',
-      'Ad-free experience',
-      'Email support with 24h response',
+      'Everything in Free, plus planned Pro tools:',
+      'Custom price, volume & unusual-move alerts',
+      'Unlimited saved screens & multi-portfolio workspaces',
+      'Bulk SEC forensic screener exports',
+      'Priority data refresh & email support',
     ],
-    cta: 'Upgrade to Pro',
-    ctaHref: '/contact',
+    cta: 'Join Pro Waitlist',
+    ctaHref: 'mailto:support@premarketprice.com?subject=PreMarketPrice%20Pro%20Waitlist',
     highlighted: true,
   },
 ];
 
-function PricingCard({ plan }: { plan: Plan }) {
+function PricingCard({ plan, headingLevel = 'h2' }: { plan: Plan; headingLevel?: 'h2' | 'h3' }) {
+  const CardHeading = headingLevel;
   return (
     <div
       className={`relative rounded-2xl border p-8 flex flex-col ${
@@ -61,13 +59,13 @@ function PricingCard({ plan }: { plan: Plan }) {
     >
       {plan.highlighted && (
         <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-blue-600 dark:bg-blue-500 px-4 py-1 text-xs font-semibold text-white">
-          Most Popular
+          Coming Soon
         </span>
       )}
 
-      <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+      <CardHeading className="text-lg font-semibold text-gray-900 dark:text-white">
         {plan.name}
-      </h3>
+      </CardHeading>
 
       <div className="mt-4 flex items-baseline gap-1">
         <span className="text-4xl font-bold text-gray-900 dark:text-white">
@@ -128,7 +126,7 @@ export function HomePricing({ headingAs = 'h2' }: { headingAs?: 'h1' | 'h2' } = 
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 max-w-3xl mx-auto">
           {PLANS.map((plan) => (
-            <PricingCard key={plan.name} plan={plan} />
+            <PricingCard key={plan.name} plan={plan} headingLevel={headingAs === 'h1' ? 'h2' : 'h3'} />
           ))}
         </div>
 

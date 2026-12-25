@@ -158,7 +158,7 @@ export default async function StocksHubPage() {
               All Stocks
             </h1>
             <p className="mt-2 text-slate-600 dark:text-slate-300 max-w-3xl">
-              Browse all {stocks.length} US stocks covered by PreMarketPrice. Each ticker links to detailed stock analysis, historical valuation, and market movement pages.
+              Browse all {stocks.length.toLocaleString('en-US')} US stocks covered by PreMarketPrice. Each ticker links to detailed stock analysis, historical valuation, and market movement pages.
             </p>
             <div className="mt-3 text-sm text-slate-600 dark:text-slate-400">
               Related:{' '}
@@ -201,10 +201,10 @@ export default async function StocksHubPage() {
                   <th className="py-3 px-2.5 sm:px-4 text-left font-semibold text-slate-700 dark:text-slate-300">Ticker</th>
                   <th className="py-3 px-4 text-left font-semibold text-slate-700 dark:text-slate-300 hidden sm:table-cell">Company</th>
                   <th className="py-3 px-4 text-left font-semibold text-slate-700 dark:text-slate-300 hidden md:table-cell">Sector</th>
-                  <th className="py-3 px-2.5 sm:px-4 text-right font-semibold text-slate-700 dark:text-slate-300">Price</th>
-                  <th className="py-3 px-2.5 sm:px-4 text-right font-semibold text-slate-700 dark:text-slate-300">Mkt Cap</th>
-                  <th className="py-3 px-2 sm:px-4 text-center font-semibold text-slate-700 dark:text-slate-300">Health</th>
-                  <th className="py-3 px-2 sm:px-4 text-center font-semibold text-slate-700 dark:text-slate-300">Val</th>
+                  <th className="py-2.5 px-2 sm:px-4 text-right font-semibold text-slate-700 dark:text-slate-300">Price</th>
+                  <th className="py-2.5 px-2 sm:px-4 text-right font-semibold text-slate-700 dark:text-slate-300 hidden sm:table-cell">Mkt Cap</th>
+                  <th className="py-2.5 px-2 sm:px-4 text-center font-semibold text-slate-700 dark:text-slate-300">Health</th>
+                  <th className="py-2.5 px-2 sm:px-4 text-center font-semibold text-slate-700 dark:text-slate-300">Val</th>
                 </tr>
               </thead>
               <tbody>
@@ -233,10 +233,10 @@ export default async function StocksHubPage() {
                         </a>
                       ) : '—'}
                     </td>
-                    <td className="py-2 px-2.5 sm:px-4 text-right tabular-nums text-slate-700 dark:text-slate-300">
-                      {s.lastPrice != null ? `$${s.lastPrice.toFixed(2)}` : '—'}
+                    <td className="py-2 px-2 sm:px-4 text-right tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                      {s.lastPrice != null ? `$${s.lastPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
                     </td>
-                    <td className="py-2 px-2.5 sm:px-4 text-right tabular-nums text-slate-700 dark:text-slate-300">
+                    <td className="py-2 px-2 sm:px-4 text-right tabular-nums text-slate-700 dark:text-slate-300 hidden sm:table-cell whitespace-nowrap">
                       {formatMarketCapUsd(s.lastMarketCap)}
                     </td>
                     <td className={`py-2 px-2 sm:px-4 text-center tabular-nums font-semibold ${scoreColor(s.healthScore)}`}>
@@ -255,7 +255,7 @@ export default async function StocksHubPage() {
           <section aria-label="Complete A-Z Stock Directory" className="mt-10">
             <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
               <h2 className="text-xl font-semibold text-slate-900 dark:text-white">
-                Complete A–Z Stock Directory ({stocks.length} Tickers)
+                Complete A–Z Stock Directory ({stocks.length.toLocaleString('en-US')} Tickers)
               </h2>
               <div className="flex flex-wrap gap-1.5 text-xs">
                 {letters.map((l) => (
@@ -293,22 +293,22 @@ export default async function StocksHubPage() {
           {/* Summary stats */}
           <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-4">
-              <div className="text-2xl font-bold text-slate-900 dark:text-white">{stocks.length}</div>
+              <div className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums">{stocks.length.toLocaleString('en-US')}</div>
               <div className="text-sm text-slate-500 dark:text-slate-400">Total Stocks</div>
             </div>
             <div className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-4">
-              <div className="text-2xl font-bold text-slate-900 dark:text-white">
-                {stocks.filter((s) => s.hasValuation).length}
+              <div className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+                {stocks.filter((s) => s.hasValuation).length.toLocaleString('en-US')}
               </div>
               <div className="text-sm text-slate-500 dark:text-slate-400">With Valuation History</div>
             </div>
             <div className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-4">
-              <div className="text-2xl font-bold text-slate-900 dark:text-white">{sectors.length}</div>
+              <div className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums">{sectors.length.toLocaleString('en-US')}</div>
               <div className="text-sm text-slate-500 dark:text-slate-400">Sectors</div>
             </div>
             <div className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-4">
-              <div className="text-2xl font-bold text-slate-900 dark:text-white">
-                {stocks.filter((s) => s.healthScore != null && s.healthScore >= 75).length}
+              <div className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+                {stocks.filter((s) => s.healthScore != null && s.healthScore >= 75).length.toLocaleString('en-US')}
               </div>
               <div className="text-sm text-slate-500 dark:text-slate-400">Strong Health Score</div>
             </div>

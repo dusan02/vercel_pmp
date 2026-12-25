@@ -48,37 +48,36 @@ export default async function UnusualVolumePage() {
     <div className="min-h-screen bg-white dark:bg-slate-900">
         <SsrFreshnessGuard renderedAt={renderedAt} maxAgeMs={300_000} refreshIntervalMs={60_000} />
         <StandaloneHeader />
-      <div className="container mx-auto py-8 px-4">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
+      <main className="container mx-auto py-6 sm:py-8 px-3 sm:px-4">
+        <div className="mb-6">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
             Unusual Volume Stocks Today (Pre-Market)
           </h1>
-          <p className="mt-3 text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed">
+          <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed">
             Stocks trading on unusually high pre-market volume right now. Relative volume (RVOL)
             compares traded volume against the typical volume for this time of day — an RVOL of 3×
-            means three times the normal activity. Unusual volume often precedes catalysts:
-            news, earnings, or institutional positioning. Sorted by RVOL, updated every 60 seconds.
+            means three times the normal activity. Sorted by RVOL, updated every 60 seconds.
           </p>
         </div>
 
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
+            <table className="w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs sm:text-sm">
               <thead className="bg-slate-50 dark:bg-slate-950">
                 <tr>
-                  <th scope="col" className="px-3 sm:px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Symbol</th>
-                  <th scope="col" className="px-4 py-2 text-left text-xs font-medium text-slate-500 dark:text-gray-400 uppercase tracking-wider hidden sm:table-cell">Company</th>
-                  <th scope="col" className="px-4 py-2 text-left text-xs font-medium text-slate-500 dark:text-gray-400 uppercase tracking-wider hidden md:table-cell">Sector</th>
-                  <th scope="col" className="px-3 sm:px-4 py-2 text-right text-xs font-medium text-slate-500 dark:text-gray-400 uppercase tracking-wider">Price</th>
-                  <th scope="col" className="px-3 sm:px-4 py-2 text-right text-xs font-medium text-slate-500 dark:text-gray-400 uppercase tracking-wider">Change</th>
-                  <th scope="col" className="px-3 sm:px-4 py-2 text-right text-xs font-medium text-slate-500 dark:text-gray-400 uppercase tracking-wider">RVOL</th>
-                  <th scope="col" className="px-4 py-2 text-right text-xs font-medium text-slate-500 dark:text-gray-400 uppercase tracking-wider hidden sm:table-cell">Z-Score</th>
+                  <th scope="col" className="px-2.5 sm:px-4 py-2.5 text-left text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Symbol</th>
+                  <th scope="col" className="px-4 py-2.5 text-left text-xs font-medium text-slate-500 dark:text-gray-400 uppercase tracking-wider hidden sm:table-cell">Company</th>
+                  <th scope="col" className="px-4 py-2.5 text-left text-xs font-medium text-slate-500 dark:text-gray-400 uppercase tracking-wider hidden md:table-cell">Sector</th>
+                  <th scope="col" className="px-2 sm:px-4 py-2.5 text-right text-[11px] sm:text-xs font-medium text-slate-500 dark:text-gray-400 uppercase tracking-wider">Price</th>
+                  <th scope="col" className="px-2 sm:px-4 py-2.5 text-right text-[11px] sm:text-xs font-medium text-slate-500 dark:text-gray-400 uppercase tracking-wider">Change</th>
+                  <th scope="col" className="px-2.5 sm:px-4 py-2.5 text-right text-[11px] sm:text-xs font-medium text-slate-500 dark:text-gray-400 uppercase tracking-wider">RVOL</th>
+                  <th scope="col" className="px-4 py-2.5 text-right text-xs font-medium text-slate-500 dark:text-gray-400 uppercase tracking-wider hidden sm:table-cell">Z-Score</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {rows.map((r) => (
                   <tr key={r.symbol} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                    <td className="px-3 sm:px-4 py-2 whitespace-nowrap">
+                    <td className="px-2.5 sm:px-4 py-2 whitespace-nowrap">
                       <Link
                         className="font-semibold text-blue-600 dark:text-blue-400 hover:underline"
                         href={`/analysis/${r.symbol}`}
@@ -86,7 +85,7 @@ export default async function UnusualVolumePage() {
                         {r.symbol}
                       </Link>
                       {r.name && (
-                        <div className="sm:hidden text-[11px] text-slate-400 truncate max-w-[120px]">{r.name}</div>
+                        <div className="sm:hidden text-[10px] text-slate-400 truncate max-w-[82px]">{r.name}</div>
                       )}
                     </td>
                     <td className="px-4 py-2 text-slate-700 dark:text-slate-300 hidden sm:table-cell">{r.name ?? ''}</td>
@@ -95,11 +94,11 @@ export default async function UnusualVolumePage() {
                         {r.sector}
                       </Link>
                     </td>
-                    <td className="px-3 sm:px-4 py-2 text-right tabular-nums text-slate-700 dark:text-slate-300">{formatPrice(r.price ?? undefined)}</td>
-                    <td className={`px-3 sm:px-4 py-2 text-right tabular-nums font-semibold ${(r.changePct ?? 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+                    <td className="px-2 sm:px-4 py-2 text-right tabular-nums whitespace-nowrap text-slate-700 dark:text-slate-300">{formatPrice(r.price ?? undefined)}</td>
+                    <td className={`px-2 sm:px-4 py-2 text-right tabular-nums whitespace-nowrap font-semibold ${(r.changePct ?? 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
                       {formatPercent(r.changePct ?? 0)}
                     </td>
-                    <td className="px-3 sm:px-4 py-2 text-right tabular-nums font-semibold text-slate-900 dark:text-white">
+                    <td className="px-2.5 sm:px-4 py-2 text-right tabular-nums whitespace-nowrap font-semibold text-slate-900 dark:text-white">
                       {r.rvol != null ? `${r.rvol.toFixed(1)}×` : '—'}
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums text-slate-600 dark:text-slate-400 hidden sm:table-cell">{r.zScore != null ? r.zScore.toFixed(2) : '—'}</td>
@@ -150,7 +149,7 @@ export default async function UnusualVolumePage() {
             </p>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

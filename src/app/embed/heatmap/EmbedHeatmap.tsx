@@ -44,7 +44,7 @@ export function EmbedHeatmap() {
   };
 
   return (
-    <div className="flex h-screen w-screen flex-col bg-[#0f0f0f]">
+    <div className="dark flex h-screen w-screen flex-col bg-[#0f0f0f] text-slate-200">
       {/* Hide site chrome that the root layout renders around children:
           Footer element, GlobalBottomNav <nav>, and the ZhLanguageHint
           banner (div.fixed.bottom-20). ScrollToTop never mounts here —

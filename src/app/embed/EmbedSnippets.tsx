@@ -60,13 +60,14 @@ export function EmbedSnippets() {
           <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-1">{w.name}</h2>
           <p className="text-sm text-gray-600 dark:text-gray-400 mb-5">{w.desc}</p>
 
-          <div className="flex flex-col lg:flex-row gap-6">
-            <div className="shrink-0 mx-auto lg:mx-0">
+          <div className={`flex flex-col ${w.previewW <= 420 ? 'lg:flex-row' : ''} gap-6`}>
+            <div className={`${w.previewW <= 420 ? 'shrink-0 mx-auto lg:mx-0' : 'w-full overflow-x-auto'}`}>
               <iframe
                 src={w.src}
                 width={w.previewW}
                 height={w.previewH}
                 style={{ border: 0, borderRadius: 12, overflow: 'hidden', maxWidth: '100%' }}
+                className={w.previewW > 420 ? 'w-full' : undefined}
                 loading="lazy"
                 title={`${w.name} preview`}
               />
@@ -88,7 +89,7 @@ export function EmbedSnippets() {
                 </span>
                 <ul className="mt-1 space-y-0.5 text-xs text-gray-500 dark:text-gray-400">
                   {w.params.map((p) => (
-                    <li key={p}><code className="text-blue-600 dark:text-blue-400">{p}</code></li>
+                    <li key={p}><code className="text-blue-600 dark:text-blue-400 break-words">{p}</code></li>
                   ))}
                 </ul>
               </div>
@@ -97,11 +98,11 @@ export function EmbedSnippets() {
         </section>
       ))}
 
-      <section className="rounded-2xl bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800 p-6">
+      <section className="rounded-2xl bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800 p-5 sm:p-6">
         <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-2">WordPress / Ghost / Substack?</h2>
-        <p className="text-sm text-gray-600 dark:text-gray-300">
+        <p className="text-sm text-gray-600 dark:text-gray-300 break-words">
           Paste the snippet into an HTML/Custom block. On Substack use <em>Embed → iframe URL</em> with
-          just <code className="text-blue-600 dark:text-blue-400">{SITE_URL}/embed/movers</code>.
+          just <code className="text-blue-600 dark:text-blue-400 break-all">{SITE_URL}/embed/movers</code>.
           The widgets are responsive — set any width you need and they adapt.
         </p>
       </section>

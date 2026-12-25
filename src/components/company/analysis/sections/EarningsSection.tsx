@@ -303,7 +303,7 @@ export function EarningsSection({
                     </th>
                     <th scope="col" className="px-1 sm:px-2 py-2 font-medium">Surprise</th>
                     <th scope="col" className="hidden md:table-cell px-1.5 sm:px-2 py-2 font-medium text-right">Rev Est.</th>
-                    <th scope="col" className="px-1 sm:px-2 py-2 font-medium text-right">
+                    <th scope="col" className="px-1.5 sm:px-2 pr-2.5 sm:pr-3 py-2 font-medium text-right">
                       <span className="2xl:hidden">Rev Act.</span>
                       <span className="hidden 2xl:inline">Rev Actual</span>
                     </th>
@@ -327,7 +327,7 @@ export function EarningsSection({
                         )}
                       </td>
                       <td className="hidden md:table-cell px-1.5 sm:px-2 py-2 tabular-nums whitespace-nowrap text-right text-gray-700 dark:text-gray-300">{formatRevShort(e.revenueEstimate)}</td>
-                      <td className="px-1 sm:px-2 py-1.5 sm:py-2 tabular-nums whitespace-nowrap text-right font-medium text-gray-800 dark:text-gray-200">{formatRevShort(e.revenueActual)}</td>
+                      <td className="px-1.5 sm:px-2 pr-2.5 sm:pr-3 py-1.5 sm:py-2 tabular-nums whitespace-nowrap text-right font-medium text-gray-800 dark:text-gray-200">{formatRevShort(e.revenueActual)}</td>
                     </tr>
                   ))}
                 </tbody>

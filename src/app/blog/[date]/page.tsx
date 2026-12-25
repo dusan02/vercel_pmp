@@ -163,17 +163,17 @@ const VERDICT_DOT: Record<Verdict['tone'], string> = {
 function TickerRow({ stock, rank, eligible, verdict }: { stock: TickerSnapshot; rank: number; eligible: Set<string>; verdict?: Verdict | null }) {
   const isEligible = eligible.has(stock.ticker);
   const tickerLabel = (
-    <>
-      <span className={`font-bold ${isEligible ? 'text-blue-600 dark:text-blue-400 group-hover:underline' : 'text-gray-700 dark:text-gray-300'}`}>{stock.ticker}</span>
-      {stock.name && <span className="ml-2 text-sm text-gray-500 dark:text-gray-400 truncate">{stock.name}</span>}
-    </>
+    <div className="flex items-baseline gap-2 min-w-0">
+      <span className={`font-bold shrink-0 ${isEligible ? 'text-blue-600 dark:text-blue-400 group-hover:underline' : 'text-gray-700 dark:text-gray-300'}`}>{stock.ticker}</span>
+      {stock.name && <span className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 truncate min-w-0">{stock.name}</span>}
+    </div>
   );
   return (
-    <div className="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors group">
-      <span className="w-6 text-center text-sm text-gray-400 font-mono">{rank}</span>
-      <div className="flex-1 min-w-0">
+    <div className="flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors group overflow-hidden">
+      <span className="w-5 sm:w-6 text-center text-xs sm:text-sm text-gray-400 font-mono shrink-0">{rank}</span>
+      <div className="flex-1 min-w-0 overflow-hidden">
         {isEligible ? (
-          <Link href={`/analysis/${stock.ticker}`}>{tickerLabel}</Link>
+          <Link href={`/analysis/${stock.ticker}`} className="block min-w-0">{tickerLabel}</Link>
         ) : tickerLabel}
         {verdict && (
           <div className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 truncate">

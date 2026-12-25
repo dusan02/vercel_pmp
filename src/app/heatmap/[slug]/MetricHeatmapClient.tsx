@@ -53,10 +53,10 @@ export default function MetricHeatmapClient({
 
   return (
     <div className="flex flex-col h-full w-full">
-      {/* Desktop bar above canvas so metric selector never covers the TECHNOLOGY sector header */}
-      <div className="hidden md:flex items-center justify-between gap-3 px-3 py-1.5 bg-[#0a0a0a] border-b border-slate-800 flex-shrink-0">
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-medium text-slate-400">Metric:</span>
+      {/* Metric switcher bar above canvas (visible on both mobile and desktop) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#0a0a0a] border-b border-slate-800 flex-shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-[11px] font-medium text-slate-400 shrink-0">Metric:</span>
           <HeatmapMetricButtons
             metric={metric}
             onMetricChange={handleMetricChange}
@@ -66,7 +66,7 @@ export default function MetricHeatmapClient({
         </div>
         <Link
           href={`/heatmap?metric=${encodeURIComponent(metric)}`}
-          className="text-xs text-slate-400 hover:text-white transition-colors"
+          className="text-xs text-slate-300 hover:text-white transition-colors whitespace-nowrap shrink-0"
         >
           Full interactive heatmap ↗
         </Link>

@@ -69,6 +69,8 @@ export function HeatmapMetricButtons({
   return (
     <div className={`inline-flex items-center ${className}`}>
       <select
+        id="heatmap-metric-select"
+        name="metric"
         value={metric}
         onChange={handleChange}
         aria-label="Heatmap metric"

@@ -12,8 +12,7 @@ type NextWebVitalMetric = {
   startTime?: number;
   delta?: number;
   rating?: 'good' | 'needs-improvement' | 'poor';
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  navigationType?: any;
+  navigationType?: string;
 };
 
 function getOrCreateSessionId(): string {
@@ -61,16 +60,25 @@ async function sendVitals(payload: unknown) {
   }
 }
 
+const reportedMetricKeys = new Set<string>();
+
 /**
  * WebVitalsReporter
  * Lightweight RUM for Core Web Vitals (INP/LCP/CLS/FCP/TTFB) via Next's `useReportWebVitals`.
  * Sends metrics to `/api/performance` using sendBeacon where possible.
+ * Skips standalone `/embed/` widgets and deduplicates repeated reports per metric ID.
  */
 export function WebVitalsReporter() {
   const sampled = useMemo(() => shouldSample(), []);
 
   useReportWebVitals((metric: NextWebVitalMetric) => {
     if (!sampled) return;
+    const currentPath = typeof location !== 'undefined' ? location.pathname : '';
+    if (currentPath.startsWith('/embed/')) return;
+
+    const dedupeKey = `${currentPath}:${metric.name}:${metric.id}`;
+    if (reportedMetricKeys.has(dedupeKey)) return;
+    reportedMetricKeys.add(dedupeKey);
 
     const sessionId = getOrCreateSessionId();
 
@@ -86,7 +94,7 @@ export function WebVitalsReporter() {
           delta: metric.delta,
           rating: metric.rating,
           // The server will populate UA + referer; include path for convenience too.
-          path: typeof location !== 'undefined' ? location.pathname : undefined,
+          path: currentPath || undefined,
         },
       ],
     });

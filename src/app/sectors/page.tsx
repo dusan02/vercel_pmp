@@ -34,6 +34,8 @@ const SECTOR_DESCRIPTIONS: Record<string, string> = {
   Utilities: 'Regulated power and water providers — dividend-heavy, rate-sensitive defensives.',
   'Real Estate': 'REITs and property companies — yields, occupancy, and interest-rate exposure.',
   'Basic Materials': 'Miners, chemicals, and metals — leveraged to commodity and construction demand.',
+  ETF: 'Broad-market, sector, thematic, and leveraged exchange-traded funds tracking major indices and benchmarks.',
+  Other: 'Specialty equities, diversified holdings, and cross-sector issuers.',
 };
 
 async function getSectorCounts(): Promise<SectorRow[]> {

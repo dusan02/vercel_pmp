@@ -111,6 +111,22 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(redirectUrl, 301);
   }
 
+  // Canonicalize /compare/B-vs-A → /compare/a-vs-b at the edge BEFORE Next.js ISR runs.
+  // Calling permanentRedirect() inside an ISR page emits a duplicate `Location` header
+  // on cache MISS in Next 16, which browsers join into `/compare/a-vs-b, /compare/a-vs-b` (404).
+  const compareMatch = pathname.match(/^\/compare\/([A-Za-z0-9.-]+)-vs-([A-Za-z0-9.-]+)$/i);
+  if (compareMatch?.[1] && compareMatch?.[2]) {
+    const a = compareMatch[1].toLowerCase();
+    const b = compareMatch[2].toLowerCase();
+    if (a !== b) {
+      const [first, second] = a < b ? [a, b] : [b, a];
+      const canonicalPath = `/compare/${first}-vs-${second}`;
+      if (pathname !== canonicalPath) {
+        return NextResponse.redirect(new URL(canonicalPath + request.nextUrl.search, request.url), 308);
+      }
+    }
+  }
+
   // Redirect /sector/[name] → /sectors/[name] (301)
   // Singular form is not a valid route; redirect to plural.
   if (pathname.startsWith('/sector/') && !pathname.startsWith('/sectors/')) {

@@ -213,7 +213,13 @@ export default function EarningsDayExplorer({
         c.upcoming++;
       }
 
-      if (r.priceChangePct != null && Number.isFinite(r.priceChangePct)) {
+      // Exclude dead/delisted $0.00 (-100%) quotes from Biggest Reactions
+      if (
+        r.priceChangePct != null &&
+        Number.isFinite(r.priceChangePct) &&
+        (r.price == null || r.price > 0.01) &&
+        r.priceChangePct > -99.5
+      ) {
         if (!bestMover || r.priceChangePct > (bestMover.priceChangePct ?? -Infinity)) bestMover = r;
         if (!worstMover || r.priceChangePct < (worstMover.priceChangePct ?? Infinity)) worstMover = r;
       }
@@ -332,7 +338,7 @@ export default function EarningsDayExplorer({
             aria-label="Search companies reporting earnings"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={`Search ${allRows.length} companies...`}
+            placeholder={`Search ${allRows.length} ${allRows.length === 1 ? 'company' : 'companies'}...`}
             className="flex-1 text-sm bg-transparent text-neutral-900 dark:text-white placeholder-neutral-400 focus:outline-none min-w-0"
           />
           {search && (

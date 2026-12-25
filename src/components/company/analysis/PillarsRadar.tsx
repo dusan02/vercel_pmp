@@ -238,7 +238,7 @@ export default function PillarsRadar({
             {/* Three separated investor concepts: Business Quality vs Financial Health vs Valuation */}
             <div className="grid grid-cols-3 gap-1 text-center" aria-label="Separated score dimensions">
                 <div className="rounded-md border border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 px-1.5 py-1" title="Business Quality = average of Profitability, Growth, Quality & Moat">
-                    <div className="text-[9px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Quality</div>
+                    <div className="text-[9px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Biz Quality</div>
                     <div className={`text-xs font-bold tabular-nums ${chipScoreClass(dims.businessQuality)}`}>{dims.businessQuality}</div>
                 </div>
                 <div className="rounded-md border border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 px-1.5 py-1" title="Financial Health = balance-sheet solvency & liquidity">

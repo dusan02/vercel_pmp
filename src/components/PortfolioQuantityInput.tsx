@@ -3,6 +3,9 @@
 import React from 'react';
 
 interface PortfolioQuantityInputProps {
+  id?: string;
+  name?: string;
+  ariaLabel?: string;
   value: number;
   onChange: (value: number) => void;
   className?: string;
@@ -16,7 +19,7 @@ interface PortfolioQuantityInputProps {
 
 const MAX_QUANTITY = 1000000; // 1,000,000 limit
 
-export function PortfolioQuantityInput({ value, onChange, className = '', minValue = 0, placeholder = '0', title, decimals = 2 }: PortfolioQuantityInputProps) {
+export function PortfolioQuantityInput({ id, name, ariaLabel, value, onChange, className = '', minValue = 0, placeholder = '0', title, decimals = 2 }: PortfolioQuantityInputProps) {
   const min = Math.max(0, minValue);
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     let inputValue = e.target.value.trim();
@@ -151,6 +154,9 @@ export function PortfolioQuantityInput({ value, onChange, className = '', minVal
 
   return (
     <input
+      id={id}
+      name={name}
+      aria-label={ariaLabel ?? title ?? 'Quantity'}
       type="text"
       inputMode="decimal"
       value={displayValue}

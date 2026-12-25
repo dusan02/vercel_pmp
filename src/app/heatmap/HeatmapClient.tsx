@@ -101,7 +101,7 @@ export default function HeatmapClient({ initialHeatmapData }: HeatmapClientProps
               >
                 i
               </summary>
-              <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-[300px] sm:w-[420px] max-h-[70vh] overflow-y-auto bg-gray-900 border border-gray-700 rounded-lg p-3 shadow-xl z-[200]">
+              <div className="fixed sm:absolute left-3 right-3 sm:left-0 sm:right-auto top-14 sm:top-full sm:mt-2 sm:w-[400px] max-h-[70vh] overflow-y-auto bg-gray-900 border border-gray-700 rounded-lg p-3 shadow-xl z-[200]">
                 <HeatmapMethodology />
               </div>
             </details>
@@ -147,6 +147,8 @@ export default function HeatmapClient({ initialHeatmapData }: HeatmapClientProps
             {/* Locate ticker directly on the heatmap (desktop + mobile) */}
             <div className="relative flex items-center">
               <input
+                id="heatmap-locate"
+                name="locate"
                 type="text"
                 value={locateQuery}
                 onChange={(e) => setLocateQuery(e.target.value.toUpperCase().replace(/[^A-Z0-9.-]/g, '').slice(0, 8))}

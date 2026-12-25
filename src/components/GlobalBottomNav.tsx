@@ -11,7 +11,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutGrid, BarChart3, PieChart, Star, Calendar, Zap, Globe } from 'lucide-react';
+import { LayoutGrid, BarChart3, PieChart, Star, Calendar, Zap, SlidersHorizontal } from 'lucide-react';
 import { useFavoriteSignals } from '@/hooks/useFavoriteSignals';
 
 const NAV_ITEMS = [
@@ -42,18 +42,19 @@ const NAV_ITEMS = [
   },
   {
     label: 'Screener',
-    icon: Globe,
+    icon: SlidersHorizontal,
     path: '/screener',
-    match: (p: string) => p.startsWith('/stocks') || p.startsWith('/screener') || p.startsWith('/sectors') || p.startsWith('/sector/'),
+    match: (p: string) => p.startsWith('/stocks') || p.startsWith('/screener'),
   },
 ];
 
 export function GlobalBottomNav() {
   const pathname = usePathname();
-  const { signalCount } = useFavoriteSignals();
+  const isHidden = pathname === '/' || pathname?.startsWith('/embed/');
+  const { signalCount } = useFavoriteSignals(!isHidden);
 
   // Homepage renders its own section-switching BottomNavigation; embeds render zero chrome
-  if (pathname === '/' || pathname?.startsWith('/embed/')) return null;
+  if (isHidden) return null;
 
   return (
     <>

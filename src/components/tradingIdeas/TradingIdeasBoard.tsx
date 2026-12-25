@@ -120,7 +120,8 @@ export function TradingIdeasBoard({ initialData = null }: TradingIdeasBoardProps
         if (allExtra.length > 0) qs.set('symbols', allExtra.join(','));
         if (force) qs.set('refresh', '1');
 
-        const res = await fetch(`/api/trading-ideas?${qs.toString()}`);
+        const qsStr = qs.toString();
+        const res = await fetch(qsStr ? `/api/trading-ideas?${qsStr}` : '/api/trading-ideas');
         if (!res.ok) return;
         const json = await res.json();
         if (Array.isArray(json?.items)) {
@@ -259,7 +260,10 @@ export function TradingIdeasBoard({ initialData = null }: TradingIdeasBoardProps
           {/* Right controls: Refresh & Add Symbol */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <form onSubmit={handleAddSymbol} className="flex items-center gap-1.5">
+              <label htmlFor="trading-ideas-add-ticker" className="sr-only">Add custom ticker</label>
               <input
+                id="trading-ideas-add-ticker"
+                name="addTicker"
                 type="text"
                 value={customInput}
                 onChange={(e) => setCustomInput(e.target.value)}

@@ -718,7 +718,12 @@ export default function StockScreener({ initialData, initialTotal, initialIndust
             {comparePair && (
               <button
                 type="button"
-                onClick={() => router.push(`/compare/${comparePair[0].toLowerCase()}-vs-${comparePair[1].toLowerCase()}`)}
+                onClick={() => {
+                  const [first, second] = comparePair[0].toLowerCase() < comparePair[1].toLowerCase()
+                    ? [comparePair[0].toLowerCase(), comparePair[1].toLowerCase()]
+                    : [comparePair[1].toLowerCase(), comparePair[0].toLowerCase()];
+                  router.push(`/compare/${first}-vs-${second}`);
+                }}
                 className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-blue-600 text-white hover:bg-blue-700 transition-colors whitespace-nowrap"
                 title={`Open full side-by-side SEC comparison for ${comparePair[0]} vs ${comparePair[1]}`}
               >

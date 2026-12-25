@@ -61,13 +61,13 @@ interface BriefMoverItem {
 function MoverRow({ r, eligible }: { r: BriefMoverItem; eligible: Set<string> }) {
   const up = r.percentChange >= 0;
   const body = (
-    <div className="flex items-center justify-between gap-3 py-1.5 px-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors">
+    <div className="flex items-center justify-between gap-2 py-1.5 px-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors">
       <div className="flex items-center gap-2 min-w-0">
         <span className="font-semibold text-slate-900 dark:text-slate-100 flex-shrink-0">{r.ticker}</span>
-        <span className="text-xs text-slate-500 dark:text-slate-400 truncate hidden sm:inline">{shortName(r.companyName)}</span>
+        <span className="text-xs text-slate-500 dark:text-slate-400 truncate">{shortName(r.companyName)}</span>
       </div>
-      <div className="flex items-center gap-3 flex-shrink-0 text-sm">
-        <span className="text-slate-500 dark:text-slate-400 tabular-nums hidden sm:inline">{formatPrice(r.currentPrice)}</span>
+      <div className="flex items-center gap-2.5 flex-shrink-0 text-xs sm:text-sm">
+        <span className="text-slate-500 dark:text-slate-400 tabular-nums">{formatPrice(r.currentPrice)}</span>
         <span className={`font-semibold tabular-nums ${up ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
           {formatPercent(r.percentChange)}
         </span>
@@ -86,10 +86,10 @@ function StatCard({ label, value, sub, tone }: { label: string; value: string; s
       ? 'text-rose-600 dark:text-rose-400'
       : 'text-slate-900 dark:text-white';
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-      <div className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">{label}</div>
-      <div className={`mt-1 text-2xl font-bold tabular-nums ${cls}`}>{value}</div>
-      {sub && <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{sub}</div>}
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 min-w-0">
+      <div className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold truncate">{label}</div>
+      <div className={`mt-1 text-xl sm:text-2xl font-bold tabular-nums truncate ${cls}`}>{value}</div>
+      {sub && <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 truncate">{sub}</div>}
     </div>
   );
 }
@@ -298,7 +298,7 @@ export default async function BriefPage() {
           label="Biggest mover"
           value={gainers[0] ? `${gainers[0].ticker} ${formatPercent(gainers[0].percentChange)}` : '—'}
           tone="up"
-          sub={gainers[0]?.marketCap ? formatMarketCap(gainers[0].marketCap) : undefined}
+          sub={gainers[0]?.marketCap ? `$${formatMarketCap(gainers[0].marketCap)} cap` : undefined}
         />
       </section>
 
@@ -329,7 +329,7 @@ export default async function BriefPage() {
                 <div className="mt-1.5 flex items-center gap-2">
                   <div className="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
                     <div
-                      className={`${s.avg >= 0 ? 'bg-emerald-500 ml-auto' : 'bg-rose-500'} h-full`}
+                      className={`${s.avg >= 0 ? 'bg-emerald-500' : 'bg-rose-500'} h-full rounded-full`}
                       style={{ width: `${Math.min(100, (Math.abs(s.avg) / maxAbsSector) * 100)}%` }}
                     />
                   </div>
@@ -386,19 +386,15 @@ export default async function BriefPage() {
                   <div key={label}>
                     <div className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold mb-1.5">{label} · {list.length}</div>
                     <div className="flex flex-wrap gap-1.5">
-                      {list.slice(0, 30).map((r) => eligible.has(r.ticker) ? (
+                      {list.slice(0, 30).map((r) => (
                         <Link
                           key={r.ticker}
-                          href={`/analysis/${r.ticker}`}
+                          href={eligible.has(r.ticker) ? `/analysis/${r.ticker}` : `/earnings/date/${todayStr}`}
                           title={r.companyName}
                           className="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
                         >
                           {r.ticker}
                         </Link>
-                      ) : (
-                        <span key={r.ticker} title={r.companyName} className="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400">
-                          {r.ticker}
-                        </span>
                       ))}
                       {list.length > 30 && (
                         <Link href={`/earnings/date/${todayStr}`} className="px-2.5 py-1 text-xs text-blue-600 dark:text-blue-400 hover:underline">

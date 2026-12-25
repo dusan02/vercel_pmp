@@ -5,7 +5,8 @@ import { formatPercent } from '@/lib/utils/heatmapFormat';
 import { getPremarketDateSummaries } from '@/lib/seo/premarketArchive';
 import { StandaloneHeader } from '@/components/StandaloneHeader';
 
-export const revalidate = 3600;
+// Render live against DB — CI builds have no DB, so build-time ISR baked an empty archive table.
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
   return generatePageMetadata({

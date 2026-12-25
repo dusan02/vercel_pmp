@@ -69,7 +69,10 @@ export function AddFavoriteSearch({ onToggleFavorite, isFavorite, allStocks }: A
             <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={16} />
                 <input
+                    id="favorites-add-search"
+                    name="favoritesSearch"
                     type="text"
+                    aria-label="Search stocks to add to favorites"
                     placeholder="Search stocks to add..."
                     value={query}
                     onChange={(e) => {

@@ -17,6 +17,8 @@ import {
   type WinnerSide,
 } from '@/lib/seo/comparePairs';
 import { AnalysisStockSearch } from '@/components/AnalysisStockSearch';
+import { ComparePairPicker } from '@/components/ComparePairPicker';
+import { StandaloneHeader } from '@/components/StandaloneHeader';
 import { TrackPageEvent } from '@/components/analytics/TrackPageEvent';
 
 export const revalidate = 300;
@@ -456,11 +458,15 @@ export default async function CompareStocksPage({ params }: PageProps) {
     },
   ];
 
-  // Count metric wins for the executive scorecard banner
+  // Normalize displayed ties: if both formatted strings match (e.g. "0.29x" vs "0.29x"),
+  // never award a misleading win checkmark based on invisible floating-point dust.
   let winsA = 0;
   let winsB = 0;
   for (const sec of sections) {
     for (const row of sec.rows) {
+      if (row.valA === row.valB) {
+        row.winner = 'tie';
+      }
       if (row.winner === 'a') winsA++;
       else if (row.winner === 'b') winsB++;
     }
@@ -514,6 +520,7 @@ export default async function CompareStocksPage({ params }: PageProps) {
       />
 
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+        <StandaloneHeader />
         {/* Top utility breadcrumb bar */}
         <nav className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700" aria-label="Breadcrumb">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -533,14 +540,19 @@ export default async function CompareStocksPage({ params }: PageProps) {
         </nav>
 
         <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-          {/* Page H1 & subtitle */}
-          <header>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
-              {sideA.symbol} vs {sideB.symbol}: {sideA.short} vs {sideB.short} Stock Comparison
-            </h1>
-            <p className="mt-1.5 text-sm text-gray-600 dark:text-gray-400">
-              Head-to-head comparison of valuation multiples, revenue growth, profitability margins, balance-sheet strength, and PreMarketPrice fundamental scores.
-            </p>
+          {/* Page H1, subtitle & interactive pair switcher */}
+          <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
+                {sideA.symbol} vs {sideB.symbol}: {sideA.short} vs {sideB.short} Stock Comparison
+              </h1>
+              <p className="mt-1.5 text-sm text-gray-600 dark:text-gray-400">
+                Head-to-head comparison of valuation multiples, revenue growth, profitability margins, balance-sheet strength, and PreMarketPrice fundamental scores.
+              </p>
+            </div>
+            <div className="shrink-0">
+              <ComparePairPicker symbolA={sideA.symbol} symbolB={sideB.symbol} />
+            </div>
           </header>
 
           {/* Side-by-side Hero Cards */}

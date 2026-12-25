@@ -16,11 +16,12 @@ function prefersReducedMotion(): boolean {
 
 export default function ScrollToTopButton({ showAfterPx = 300 }: ScrollToTopButtonProps) {
   const pathname = usePathname();
-  // /analysis/* has a permanent ↑ Top button inside the sticky AnalysisSectionNav on both
-  // mobile and desktop, so hiding the floating FAB avoids covering headlines & table cells.
-  // /screener hides the floating FAB on mobile (<md) so it never covers card % change values.
+  // /analysis/* has a permanent ↑ Top button inside the sticky AnalysisSectionNav.
+  // On mobile (< md), the fixed 64px bottom navigation bar and right-aligned stock
+  // prices / % moves make a floating bottom-right FAB collide with content, so keep
+  // the FAB desktop-only (hidden md:flex) across the app.
   const isAnalysisPage = pathname?.startsWith('/analysis/') ?? false;
-  const isScreenerPage = pathname === '/screener';
+  const isEmbedPage = pathname?.startsWith('/embed/') ?? false;
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -63,7 +64,7 @@ export default function ScrollToTopButton({ showAfterPx = 300 }: ScrollToTopButt
   const behavior = useMemo(() => (prefersReducedMotion() ? 'auto' : 'smooth'), []);
 
   // Keep DOM clean
-  if (!visible || isAnalysisPage) return null;
+  if (!visible || isAnalysisPage || isEmbedPage) return null;
 
   return (
     <button
@@ -84,8 +85,8 @@ export default function ScrollToTopButton({ showAfterPx = 300 }: ScrollToTopButt
         pointerEvents: 'auto',
       }}
       className={[
-        'fixed bottom-[4.5rem] right-2.5 md:bottom-10 md:right-6',
-        isScreenerPage ? 'hidden md:flex' : 'flex',
+        'fixed bottom-10 right-6',
+        'hidden md:flex',
         'rounded-full shadow-md md:shadow-xl',
         'bg-blue-600/75 md:bg-blue-600 backdrop-blur-sm text-white',
         'hover:bg-blue-700 hover:shadow-2xl active:scale-95',

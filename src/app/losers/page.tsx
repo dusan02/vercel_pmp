@@ -157,22 +157,6 @@ export default async function LosersPage() {
           </p>
         </div>
 
-        {/* SEO Content: Why stocks drop premarket */}
-        <section className="mb-8 max-w-4xl">
-          <h2 className="text-xl font-semibold text-slate-800 dark:text-slate-200 mb-3">Why Do Stocks Drop in Premarket?</h2>
-          <div className="text-sm text-slate-600 dark:text-slate-400 space-y-3 leading-relaxed">
-            <p>
-              Premarket losers are stocks experiencing the sharpest declines during the pre-market session (4:00–9:30 AM ET). Drops often result from earnings misses, guidance cuts, analyst downgrades, macroeconomic data releases, or sector-wide sell-offs triggered by overnight developments.
-            </p>
-            <p>
-              While large pre-market declines can signal genuine fundamental deterioration, they can also present buying opportunities for contrarian investors — especially when the move is driven by low-volume overreaction. Always cross-reference with the stock’s <Link className="text-blue-600 dark:text-blue-400 hover:underline" href="/earnings">earnings calendar</Link> and relative volume before making decisions.
-            </p>
-            <p>
-              Data refreshes every 60 seconds. Click any ticker for detailed analysis including valuation scores, financial health metrics, and price history. See the <Link className="text-blue-600 dark:text-blue-400 hover:underline" href="/heatmap">Market Heatmap</Link> for a bird’s-eye view of which sectors are under pressure today.
-            </p>
-          </div>
-        </section>
-
         {/* SSR discovery section — shares canonical rows with intro and table */}
         <SsrMoverLinks direction="losers" limit={25} title="Today's Top Losers — Stock Analysis" items={rows} />
 
@@ -291,9 +275,25 @@ export default async function LosersPage() {
             <Link className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" href="/heatmap">Market Heatmap</Link>
             <Link className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" href="/sectors">Sectors</Link>
             <Link className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" href="/earnings">Earnings Calendar</Link>
-            <Link className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" href="/screener">All Stocks</Link>
+            <Link className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" href="/stocks">All Stocks</Link>
           </div>
         </nav>
+
+        {/* SEO Content: moved below data table so losers appear above the fold */}
+        <section className="mt-10 p-6 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-800 max-w-4xl">
+          <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-3">Why Do Stocks Drop in Premarket?</h2>
+          <div className="text-sm text-slate-600 dark:text-slate-400 space-y-3 leading-relaxed">
+            <p>
+              Premarket losers are stocks experiencing the sharpest declines during the pre-market session (4:00–9:30 AM ET). Drops often result from earnings misses, guidance cuts, analyst downgrades, macroeconomic data releases, or sector-wide sell-offs triggered by overnight developments.
+            </p>
+            <p>
+              While large pre-market declines can signal genuine fundamental deterioration, they can also present buying opportunities for contrarian investors — especially when the move is driven by low-volume overreaction. Always cross-reference with the stock&apos;s <Link className="text-blue-600 dark:text-blue-400 hover:underline" href="/earnings">earnings calendar</Link> and relative volume before making decisions.
+            </p>
+            <p>
+              Data refreshes every 60 seconds. Click any ticker for detailed analysis including valuation scores, financial health metrics, and price history. See the <Link className="text-blue-600 dark:text-blue-400 hover:underline" href="/heatmap">Market Heatmap</Link> for a bird&apos;s-eye view of which sectors are under pressure today.
+            </p>
+          </div>
+        </section>
       </div>
     </div>
   );

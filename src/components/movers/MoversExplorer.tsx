@@ -318,7 +318,7 @@ function MoversTable({ title, rows, eligibleAnalysis, sortBy, sortDir, onSort }:
                 </span>
               </th>
               <th className="px-3 py-2 hidden sm:table-cell">Catalyst</th>
-              <th className="w-7 sm:w-8"></th>
+              <th className="w-7 sm:w-8"><span className="sr-only">Details</span></th>
             </tr>
           </thead>
           <tbody>
@@ -358,7 +358,7 @@ function MoversTable({ title, rows, eligibleAnalysis, sortBy, sortDir, onSort }:
                           <Link
                             href={`/analysis/${r.symbol}`}
                             onClick={() => event('ticker_click', { ticker: r.symbol, click_source: 'movers' })}
-                            className="md:hidden ml-1 px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-[10px] font-semibold text-blue-600 dark:text-blue-400"
+                            className="md:hidden ml-1 px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-[10px] font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap shrink-0"
                           >
                             Analyze →
                           </Link>
@@ -573,7 +573,7 @@ export function MoversExplorer({ gainers, losers, eligibleSymbols }: MoversExplo
       if (sortBy === 'mcapDiff') {
         diff = (b.marketCapDiff ?? 0) - (a.marketCapDiff ?? 0);
       } else if (sortBy === 'volume') {
-        diff = ((b.lastVolume ?? 0) * (b.lastPrice ?? 0)) - ((a.lastVolume ?? 0) * (a.lastPrice ?? 0));
+        diff = (b.lastVolume ?? 0) - (a.lastVolume ?? 0);
       } else if (sortBy === 'sigma') {
         diff = Math.abs(b.latestMoversZScore ?? 0) - Math.abs(a.latestMoversZScore ?? 0);
       } else {
@@ -590,7 +590,7 @@ export function MoversExplorer({ gainers, losers, eligibleSymbols }: MoversExplo
       if (sortBy === 'mcapDiff') {
         diff = (a.marketCapDiff ?? 0) - (b.marketCapDiff ?? 0);
       } else if (sortBy === 'volume') {
-        diff = ((b.lastVolume ?? 0) * (b.lastPrice ?? 0)) - ((a.lastVolume ?? 0) * (a.lastPrice ?? 0));
+        diff = (b.lastVolume ?? 0) - (a.lastVolume ?? 0);
       } else if (sortBy === 'sigma') {
         diff = Math.abs(b.latestMoversZScore ?? 0) - Math.abs(a.latestMoversZScore ?? 0);
       } else {
@@ -644,40 +644,43 @@ export function MoversExplorer({ gainers, losers, eligibleSymbols }: MoversExplo
       {/* Combinable filters — turns the list into a mini research tool */}
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-4 py-3">
         <span className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Filters</span>
-        <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+        <label htmlFor="movers-min-pct" className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
           |%| ≥
-          <input type="number" min="0" step="1" className={inputCls} value={filters.minPct || ''} placeholder="0"
+          <input id="movers-min-pct" name="minPct" type="number" min="0" step="1" className={inputCls} value={filters.minPct || ''} placeholder="0"
             onChange={e => set('minPct', parseFloat(e.target.value) || 0)} />
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+        <label htmlFor="movers-min-sigma" className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
           σ ≥
-          <input type="number" min="0" step="0.5" className={inputCls} value={filters.minSigma || ''} placeholder="0"
+          <input id="movers-min-sigma" name="minSigma" type="number" min="0" step="0.5" className={inputCls} value={filters.minSigma || ''} placeholder="0"
             onChange={e => set('minSigma', parseFloat(e.target.value) || 0)} />
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+        <label htmlFor="movers-min-rvol" className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
           RVOL ≥
-          <input type="number" min="0" step="0.5" className={inputCls} value={filters.minRvol || ''} placeholder="0"
+          <input id="movers-min-rvol" name="minRvol" type="number" min="0" step="0.5" className={inputCls} value={filters.minRvol || ''} placeholder="0"
             onChange={e => set('minRvol', parseFloat(e.target.value) || 0)} />
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+        <label htmlFor="movers-min-excess" className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
           Excess ≥
-          <input type="number" min="0" step="1" className={inputCls} value={filters.minExcess || ''} placeholder="0"
+          <input id="movers-min-excess" name="minExcess" type="number" min="0" step="1" className={inputCls} value={filters.minExcess || ''} placeholder="0"
             onChange={e => set('minExcess', parseFloat(e.target.value) || 0)} />
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+        <label htmlFor="movers-min-quality" className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
           Quality ≥
-          <input type="number" min="0" max="100" step="5" className={inputCls} value={filters.minQuality || ''} placeholder="0"
+          <input id="movers-min-quality" name="minQuality" type="number" min="0" max="100" step="5" className={inputCls} value={filters.minQuality || ''} placeholder="0"
             onChange={e => set('minQuality', parseFloat(e.target.value) || 0)} />
         </label>
         <select
+          id="movers-catalyst"
+          name="catalyst"
+          aria-label="Filter by catalyst type"
           className="px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-700 dark:text-slate-300"
           value={filters.catalyst}
           onChange={e => set('catalyst', e.target.value as MoversFilters['catalyst'])}
         >
           {CATALYST_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-        <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer" title="Show stocks priced under $5 or under $1M dollar volume">
-          <input type="checkbox" checked={filters.showMicrocaps} onChange={e => set('showMicrocaps', e.target.checked)} className="rounded" />
+        <label htmlFor="movers-show-microcaps" className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer" title="Show stocks priced under $5 or under $1M dollar volume">
+          <input id="movers-show-microcaps" name="showMicrocaps" type="checkbox" checked={filters.showMicrocaps} onChange={e => set('showMicrocaps', e.target.checked)} className="rounded" />
           Microcaps
         </label>
         <span className="ml-auto text-xs font-semibold text-slate-600 dark:text-slate-400 tabular-nums">

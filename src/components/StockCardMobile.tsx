@@ -34,7 +34,7 @@ export const StockCardMobile = memo(({
 
   return (
     <div
-      className="px-4 py-3 active:bg-gray-50 dark:active:bg-gray-800 transition-colors border-b border-gray-100 dark:border-gray-800 last:border-b-0"
+      className="px-3 py-2.5 active:bg-gray-50 dark:active:bg-gray-800 transition-colors border-b border-gray-100 dark:border-gray-800 last:border-b-0"
       role="row"
       aria-label={`Stock ${stock.ticker}`}
       style={{
@@ -43,18 +43,18 @@ export const StockCardMobile = memo(({
       }}
       onClick={onClick}
     >
-      <div className="flex items-center justify-between gap-3 w-full">
-        {/* Left: Logo + Ticker + Name */}
-        <div className="flex items-center gap-3 overflow-hidden">
+      <div className="flex items-center justify-between gap-2 w-full">
+        {/* Left: Logo + Ticker + Score Badge + Name */}
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <CompanyLogo
             ticker={stock.ticker}
-            size={40}
+            size={34}
             className="rounded-md shrink-0 bg-gray-100 dark:bg-gray-800"
             priority={priority}
           />
-          <div className="flex flex-col overflow-hidden">
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-base text-gray-900 dark:text-gray-100 leading-tight">
+          <div className="flex flex-col min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="font-bold text-sm sm:text-base text-gray-900 dark:text-gray-100 leading-tight shrink-0">
                 {stock.ticker}
               </span>
               {stock.overallScore != null && (
@@ -75,14 +75,14 @@ export const StockCardMobile = memo(({
         </div>
 
         {/* Right: Data + Favorite */}
-        <div className="flex items-center gap-4 shrink-0">
-          <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2.5">
             {/* Market Cap Column */}
-            <div className="flex flex-col items-end min-w-[70px]">
-              <span className="font-mono font-medium text-sm text-gray-900 dark:text-gray-100 tabular-nums">
+            <div className="flex flex-col items-end min-w-[54px]">
+              <span className="font-mono font-medium text-xs sm:text-sm text-gray-900 dark:text-gray-100 tabular-nums">
                 {stock.marketCap ? formattedCap : '—'}
               </span>
-              <div className={`px-1.5 py-0.5 rounded text-[11px] font-bold mt-0.5 tabular-nums
+              <div className={`px-1 py-0.5 rounded text-[10px] font-bold mt-0.5 tabular-nums
                 ${capDiffIsPositive
                   ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
                   : 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400'}`}
@@ -92,11 +92,11 @@ export const StockCardMobile = memo(({
             </div>
 
             {/* Price Column */}
-            <div className="flex flex-col items-end min-w-[70px]">
-              <span className="font-mono font-medium text-sm text-gray-900 dark:text-gray-100 tabular-nums">
+            <div className="flex flex-col items-end min-w-[58px]">
+              <span className="font-mono font-medium text-xs sm:text-sm text-gray-900 dark:text-gray-100 tabular-nums">
                 {hasValidPrice ? `$${formattedPrice}` : '—'}
               </span>
-              <div className={`px-1.5 py-0.5 rounded text-[11px] font-bold mt-0.5 tabular-nums
+              <div className={`px-1 py-0.5 rounded text-[10px] font-bold mt-0.5 tabular-nums
                 ${isPositive
                   ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
                   : 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400'}`}
@@ -114,7 +114,7 @@ export const StockCardMobile = memo(({
               e.stopPropagation();
               onToggleFavorite();
             }}
-            className="w-10 h-10 flex items-center justify-center -mr-2 rounded-full active:bg-gray-100 dark:active:bg-gray-700 transition-colors focus:outline-none"
+            className="w-8 h-8 flex items-center justify-center -mr-1 rounded-full active:bg-gray-100 dark:active:bg-gray-700 transition-colors focus:outline-none"
             aria-label={isFavorite ? `Remove ${stock.ticker} from favorites` : `Add ${stock.ticker} to favorites`}
           >
             <span className={`text-xl ${isFavorite ? 'text-yellow-500' : 'text-gray-300 dark:text-gray-600'}`}>

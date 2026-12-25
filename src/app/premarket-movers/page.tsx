@@ -231,7 +231,7 @@ export default async function PremarketMoversPage() {
       <SsrFreshnessGuard renderedAt={renderedAt} maxAgeMs={90_000} refreshIntervalMs={60_000} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(itemListSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(faqSchema) }} />
-      <div className="container mx-auto py-8 px-4">
+      <main className="container mx-auto py-8 px-4">
         <div className="mb-6">
           <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
             Stocks Moving in Premarket Today ({today})
@@ -464,7 +464,7 @@ export default async function PremarketMoversPage() {
             <Link className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" href="/screener">All Stocks</Link>
           </div>
         </nav>
-      </div>
+      </main>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { getLeaderboard, getLeaderboardRows, getEwLeaderboardRows, LEADERBOARDS 
 import { formatPrice, formatPercent } from '@/lib/utils/heatmapFormat';
 import { formatSectorName, formatMarketCapUsd } from '@/lib/utils/format';
 import { toJsonLd } from '@/lib/seo/jsonLd';
+import { StandaloneHeader } from '@/components/StandaloneHeader';
 
 export const revalidate = 3600; // 1 hour — underlying data refreshes daily anyway
 
@@ -73,7 +74,8 @@ export default async function LeaderboardPage({ params }: { params: Promise<{ sl
       )}
 
       <div className="min-h-screen bg-white dark:bg-slate-900">
-        <div className="container mx-auto py-8 px-4">
+        <StandaloneHeader />
+        <div className="container mx-auto py-6 sm:py-8 px-4">
           {/* Breadcrumb */}
           <nav className="text-sm text-slate-500 dark:text-slate-400 mb-4" aria-label="Breadcrumb">
             <Link href="/" className="hover:underline">Home</Link>
@@ -84,20 +86,18 @@ export default async function LeaderboardPage({ params }: { params: Promise<{ sl
           </nav>
 
           <div className="mb-6">
-            <h1 className="text-3xl font-bold text-slate-900 dark:text-white">{def.h1}</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">{def.h1}</h1>
             <div className="mt-3 space-y-2 max-w-3xl">
               {def.intro.map((p, i) => (
                 <p key={i} className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed">{p}</p>
               ))}
             </div>
-            {def.screenerParams && (
-              <Link
-                href={`/screener?${def.screenerParams}`}
-                className="inline-flex items-center gap-1 mt-3 text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline"
-              >
-                Open this screen in the interactive screener →
-              </Link>
-            )}
+            <Link
+              href={def.screenerParams ? `/screener?${def.screenerParams}` : '/screener'}
+              className="inline-flex items-center gap-1.5 mt-3.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors"
+            >
+              Open in interactive screener →
+            </Link>
           </div>
 
           {isEw && (() => {
@@ -133,13 +133,13 @@ export default async function LeaderboardPage({ params }: { params: Promise<{ sl
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800 text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  <th className="px-3 py-2 w-10">#</th>
-                  <th className="px-3 py-2">Company</th>
+                  <th className="px-2 sm:px-3 py-2 w-8 sm:w-10">#</th>
+                  <th className="px-2 sm:px-3 py-2">Company</th>
                   <th className="px-3 py-2 hidden md:table-cell">Sector</th>
-                  <th className="px-3 py-2 text-right">Price</th>
-                  <th className="px-3 py-2 text-right">Day %</th>
+                  <th className="px-2 sm:px-3 py-2 text-right">Price</th>
+                  <th className="px-3 py-2 text-right hidden sm:table-cell">Day %</th>
                   <th className="px-3 py-2 text-right hidden sm:table-cell">Mkt Cap</th>
-                  <th className="px-3 py-2 text-right font-bold">{def.metricLabel}</th>
+                  <th className="px-2.5 sm:px-3 py-2 text-right font-bold">{def.metricLabel}</th>
                   {isEw && (
                     <>
                       <th className="px-3 py-2 text-right hidden lg:table-cell">Fund.</th>
@@ -178,11 +178,11 @@ export default async function LeaderboardPage({ params }: { params: Promise<{ sl
                       <td className="px-3 py-2 hidden md:table-cell text-slate-500 dark:text-slate-400 text-xs">
                         {r.sector ? formatSectorName(r.sector) : '—'}
                       </td>
-                      <td className="px-3 py-2 text-right tabular-nums">
+                      <td className="px-2 sm:px-3 py-2 text-right tabular-nums whitespace-nowrap">
                         {r.price != null ? formatPrice(r.price) : '—'}
                       </td>
                       <td
-                        className={`px-3 py-2 text-right tabular-nums ${
+                        className={`px-3 py-2 text-right tabular-nums hidden sm:table-cell ${
                           (r.changePct ?? 0) >= 0
                             ? 'text-emerald-600 dark:text-emerald-400'
                             : 'text-rose-600 dark:text-rose-400'
@@ -244,11 +244,11 @@ export default async function LeaderboardPage({ params }: { params: Promise<{ sl
                     <td className="px-3 py-2 hidden md:table-cell text-slate-500 dark:text-slate-400 text-xs">
                       {r.sector ? formatSectorName(r.sector) : '—'}
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">
+                    <td className="px-2 sm:px-3 py-2 text-right tabular-nums whitespace-nowrap">
                       {r.price != null ? formatPrice(r.price) : '—'}
                     </td>
                     <td
-                      className={`px-3 py-2 text-right tabular-nums ${
+                      className={`px-3 py-2 text-right tabular-nums hidden sm:table-cell ${
                         (r.changePct ?? 0) >= 0
                           ? 'text-emerald-600 dark:text-emerald-400'
                           : 'text-rose-600 dark:text-rose-400'

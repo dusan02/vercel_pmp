@@ -44,24 +44,28 @@ async function fetchSignalsForKey(key: string): Promise<FavoriteSignalItem[]> {
   return inflightPromise;
 }
 
-export function useFavoriteSignals() {
+export function useFavoriteSignals(enabled = true) {
   const { favoriteTickers } = useFavorites();
-  const key = favoriteTickers
-    .slice(0, 30)
-    .map((t) => t.trim().toUpperCase())
-    .filter(Boolean)
-    .sort()
-    .join(',');
+  const isEmbed = typeof window !== 'undefined' && window.location.pathname.startsWith('/embed/');
+  const active = enabled && !isEmbed;
+  const key = active
+    ? favoriteTickers
+        .slice(0, 30)
+        .map((t) => t.trim().toUpperCase())
+        .filter(Boolean)
+        .sort()
+        .join(',')
+    : '';
 
   const [signals, setSignals] = useState<FavoriteSignalItem[]>(() => {
-    if (memoryCache && memoryCache.key === key && Date.now() - memoryCache.ts < TTL_MS) {
+    if (active && memoryCache && memoryCache.key === key && Date.now() - memoryCache.ts < TTL_MS) {
       return memoryCache.signals;
     }
     return [];
   });
 
   useEffect(() => {
-    if (!key) {
+    if (!active || !key) {
       setSignals([]);
       return;
     }
@@ -72,7 +76,7 @@ export function useFavoriteSignals() {
     return () => {
       cancelled = true;
     };
-  }, [key]);
+  }, [active, key]);
 
   return {
     signals,

@@ -10,6 +10,88 @@ interface TrancheCalculatorWidgetProps {
   defaultCapitalUsd?: number;
 }
 
+function round2(v: number): number {
+  return Number.isFinite(v) ? Math.round(v * 100) / 100 : 0;
+}
+
+function fmtUsd2(v: number): string {
+  return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/**
+ * Controlled numeric input with local string draft so users can freely clear
+ * and retype numbers (e.g. 20000 or 5000) without eager per-keystroke clamping
+ * jumping to min/max. Clamping runs only on blur/Enter.
+ */
+function DraftNumberInput({
+  id,
+  name,
+  ariaLabel,
+  value,
+  min,
+  max,
+  onCommit,
+  className,
+}: {
+  id: string;
+  name: string;
+  ariaLabel?: string;
+  value: number;
+  min: number;
+  max?: number;
+  onCommit: (v: number) => void;
+  className: string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+
+  const clampAndCommit = (raw: string) => {
+    const parsed = parseFloat(raw);
+    if (!Number.isFinite(parsed)) return;
+    let clamped = Math.max(min, parsed);
+    if (max !== undefined) clamped = Math.min(max, clamped);
+    onCommit(round2(clamped));
+  };
+
+  return (
+    <input
+      id={id}
+      name={name}
+      aria-label={ariaLabel}
+      type="number"
+      inputMode="decimal"
+      step="any"
+      value={draft ?? value}
+      onFocus={(e) => {
+        setDraft(String(value));
+        e.target.select();
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        const parsed = parseFloat(raw);
+        if (Number.isFinite(parsed) && parsed >= min && (max === undefined || parsed <= max)) {
+          onCommit(round2(parsed));
+        }
+      }}
+      onBlur={() => {
+        if (draft !== null) clampAndCommit(draft);
+        setDraft(null);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          if (draft !== null) clampAndCommit(draft);
+          setDraft(null);
+          (e.target as HTMLInputElement).blur();
+        } else if (e.key === 'Escape') {
+          setDraft(null);
+          (e.target as HTMLInputElement).blur();
+        }
+      }}
+      className={className}
+    />
+  );
+}
+
 const CAPITAL_PRESETS = [5100, 10000, 15300, 18200, 25000, 50000];
 
 export function TrancheCalculatorWidget({
@@ -25,11 +107,11 @@ export function TrancheCalculatorWidget({
     [useSlave, hasSlave, item.tranchePlanSlave, item.tranchePlanMaster]
   );
 
-  const [targetPrice, setTargetPrice] = useState<number>(activePlan.suggestedTargetPrice);
-  const [customEntries, setCustomEntries] = useState<[number, number, number]>([
-    activePlan.levels[0].slaveEntryPrice,
-    activePlan.levels[1].slaveEntryPrice,
-    activePlan.levels[2].slaveEntryPrice,
+  const [targetPrice, setTargetPrice] = useState<number>(() => round2(activePlan.suggestedTargetPrice));
+  const [customEntries, setCustomEntries] = useState<[number, number, number]>(() => [
+    round2(activePlan.levels[0].slaveEntryPrice),
+    round2(activePlan.levels[1].slaveEntryPrice),
+    round2(activePlan.levels[2].slaveEntryPrice),
   ]);
 
   // Sync default prices when switching ticker or Master/Slave mode
@@ -38,20 +120,20 @@ export function TrancheCalculatorWidget({
   }, [item.id, item.pair.slaveSymbol, item.slaveQuote]);
 
   useEffect(() => {
-    setTargetPrice(activePlan.suggestedTargetPrice);
+    setTargetPrice(round2(activePlan.suggestedTargetPrice));
     setCustomEntries([
-      activePlan.levels[0].slaveEntryPrice,
-      activePlan.levels[1].slaveEntryPrice,
-      activePlan.levels[2].slaveEntryPrice,
+      round2(activePlan.levels[0].slaveEntryPrice),
+      round2(activePlan.levels[1].slaveEntryPrice),
+      round2(activePlan.levels[2].slaveEntryPrice),
     ]);
   }, [activePlan]);
 
   const resetToModelPrices = () => {
-    setTargetPrice(activePlan.suggestedTargetPrice);
+    setTargetPrice(round2(activePlan.suggestedTargetPrice));
     setCustomEntries([
-      activePlan.levels[0].slaveEntryPrice,
-      activePlan.levels[1].slaveEntryPrice,
-      activePlan.levels[2].slaveEntryPrice,
+      round2(activePlan.levels[0].slaveEntryPrice),
+      round2(activePlan.levels[1].slaveEntryPrice),
+      round2(activePlan.levels[2].slaveEntryPrice),
     ]);
   };
 
@@ -121,7 +203,7 @@ export function TrancheCalculatorWidget({
             type="button"
             onClick={resetToModelPrices}
             title="Reset to model tranche prices"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
           >
             <RotateCcw size={13} />
             <span>Reset Model</span>
@@ -133,18 +215,19 @@ export function TrancheCalculatorWidget({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl p-3 border border-slate-200/70 dark:border-slate-800">
         {/* Capital Input */}
         <div>
-          <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+          <label htmlFor="tranche-capital-usd" className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
             Total Trade Capital (USD)
           </label>
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">$</span>
-              <input
-                type="number"
-                min={500}
-                step={100}
+              <DraftNumberInput
+                id="tranche-capital-usd"
+                name="capitalUsd"
                 value={capitalUsd}
-                onChange={(e) => setCapitalUsd(Math.max(100, Number(e.target.value) || 0))}
+                min={100}
+                max={10_000_000}
+                onCommit={(v) => setCapitalUsd(Math.round(v))}
                 className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-bold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
@@ -169,25 +252,25 @@ export function TrancheCalculatorWidget({
 
         {/* Target Exit Price Input */}
         <div>
-          <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-            Target Exit Price ({activePlan.instrumentSymbol}) · Current ${activePlan.currentInstrumentPrice.toFixed(2)}
+          <label htmlFor="tranche-target-price" className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+            Target Exit Price ({activePlan.instrumentSymbol}) · Current ${fmtUsd2(activePlan.currentInstrumentPrice)}
           </label>
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">$</span>
-              <input
-                type="number"
-                min={0.5}
-                step={0.5}
+              <DraftNumberInput
+                id="tranche-target-price"
+                name="targetPrice"
                 value={targetPrice}
-                onChange={(e) => setTargetPrice(Math.max(0.1, Number(e.target.value) || 0))}
+                min={0.01}
+                onCommit={setTargetPrice}
                 className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-bold text-emerald-600 dark:text-emerald-400 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
           </div>
           <div className="flex flex-wrap gap-1.5 mt-2">
             {[
-              { label: `Model SMA50 ($${activePlan.suggestedTargetPrice})`, val: activePlan.suggestedTargetPrice },
+              { label: `Model Target ($${fmtUsd2(activePlan.suggestedTargetPrice)})`, val: round2(activePlan.suggestedTargetPrice) },
               {
                 label: '+20% vs T1',
                 val: Number((customEntries[0] * 1.2).toFixed(2)),
@@ -220,7 +303,7 @@ export function TrancheCalculatorWidget({
 
       {/* Tranche Pyramid Table */}
       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-        <table className="w-full text-left border-collapse text-xs">
+        <table className="w-full min-w-[740px] text-left border-collapse text-xs">
           <thead>
             <tr className="bg-slate-100/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
               <th className="py-2.5 px-3 font-bold">Tranche &amp; Weight</th>
@@ -285,13 +368,13 @@ export function TrancheCalculatorWidget({
                   <td className="py-3 px-3 align-top text-right">
                     <div className="inline-flex items-center justify-end gap-1">
                       <span className="text-slate-400">$</span>
-                      <input
-                        type="number"
-                        min={0.1}
-                        step={0.25}
-                        value={customEntries[idx]}
-                        onChange={(e) => {
-                          const val = Math.max(0.05, Number(e.target.value) || 0);
+                      <DraftNumberInput
+                        id={`tranche-entry-${row.trancheNumber}`}
+                        name={`entryPrice${row.trancheNumber}`}
+                        ariaLabel={`Tranche ${row.trancheNumber} entry price`}
+                        value={customEntries[idx]!}
+                        min={0.01}
+                        onCommit={(val) => {
                           setCustomEntries((prev) => {
                             const next: [number, number, number] = [...prev];
                             next[idx] = val;
@@ -314,7 +397,7 @@ export function TrancheCalculatorWidget({
                       +{row.sharesBought.toLocaleString('en-US')} sh
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      ${row.actualInvestedUsd.toLocaleString('en-US')}
+                      ${fmtUsd2(row.actualInvestedUsd)}
                     </div>
                   </td>
 
@@ -323,7 +406,7 @@ export function TrancheCalculatorWidget({
                       ${row.newWeightedAvgPrice.toFixed(2)}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Total: {row.cumulativeShares.toLocaleString('en-US')} sh (${row.cumulativeInvestedUsd.toLocaleString('en-US')})
+                      Total: {row.cumulativeShares.toLocaleString('en-US')} sh (${fmtUsd2(row.cumulativeInvestedUsd)})
                     </div>
                   </td>
 
@@ -335,8 +418,8 @@ export function TrancheCalculatorWidget({
                           : 'text-rose-600 dark:text-rose-400'
                       }`}
                     >
-                      {row.netProfitAfter15PctTaxUsd >= 0 ? '+' : ''}$
-                      {row.netProfitAfter15PctTaxUsd.toLocaleString('en-US')}
+                      {row.netProfitAfter15PctTaxUsd >= 0 ? '+' : '-'}$
+                      {fmtUsd2(Math.abs(row.netProfitAfter15PctTaxUsd))}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
                       {row.netReturnAfter15PctTaxPct >= 0 ? '+' : ''}

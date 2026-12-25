@@ -5,6 +5,50 @@ import { useUserPreferences } from './useUserPreferences';
 import { useSession } from 'next-auth/react';
 import { event } from '@/lib/ga';
 
+// Module-level deduplication: multiple mounted components call useFavorites()
+// (Header, BottomNav, Favorites, Portfolio, Analysis). Syncing once per user
+// session eliminates the 3-7x duplicate POST/GET /api/user/favorites storm.
+let syncedUserId: string | null = null;
+let inflightSyncUserId: string | null = null;
+let inflightSyncPromise: Promise<string[] | null> | null = null;
+
+async function syncFavoritesOnce(userId: string, base: string[]): Promise<string[] | null> {
+  if (syncedUserId === userId) return null;
+  if (inflightSyncUserId === userId && inflightSyncPromise) {
+    return inflightSyncPromise;
+  }
+  inflightSyncUserId = userId;
+  inflightSyncPromise = (async () => {
+    try {
+      if (base.length > 0) {
+        await fetch('/api/user/favorites', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'sync', favorites: base })
+        });
+      }
+      const res = await fetch('/api/user/favorites');
+      if (res.ok) {
+        const data = await res.json();
+        syncedUserId = userId;
+        if (data.favorites && Array.isArray(data.favorites)) {
+          return data.favorites as string[];
+        }
+      }
+      return null;
+    } catch (e) {
+      console.error('Error syncing favorites:', e);
+      return null;
+    } finally {
+      if (inflightSyncUserId === userId) {
+        inflightSyncUserId = null;
+        inflightSyncPromise = null;
+      }
+    }
+  })();
+  return inflightSyncPromise;
+}
+
 export function useFavorites() {
   const { data: session } = useSession();
   const {
@@ -17,43 +61,24 @@ export function useFavorites() {
     applyServerFavorites
   } = useUserPreferences();
 
-  // Sync with DB on login
+  // Sync with DB once per login session (deduplicated across all hook consumers)
   useEffect(() => {
-    async function syncFavorites() {
-      // Baseline = local list at sync start. The GET response reflects this
-      // baseline — star toggles landing during the fetch must not be wiped
-      // by applyServerFavorites' merge (previously savePreferences blindly
-      // overwrote state, un-favoriting a ticker the user just starred →
-      // "favorites only worked after a reload").
-      const base = preferences.favorites;
-      try {
-        if (base.length > 0) {
-          // Merge local favorites into DB (first-time login migration)
-          await fetch('/api/user/favorites', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'sync', favorites: base })
-          });
-        }
-        const res = await fetch('/api/user/favorites');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.favorites && Array.isArray(data.favorites)) {
-            applyServerFavorites(data.favorites, base);
-          }
-        }
-      } catch (e) {
-        console.error('Error syncing favorites:', e);
+    const userId = session?.user?.id;
+    if (!userId) {
+      syncedUserId = null;
+      return;
+    }
+    if (!isLoaded || syncedUserId === userId) return;
+    const base = preferences.favorites;
+    let cancelled = false;
+    syncFavoritesOnce(userId, base).then((serverFavs) => {
+      if (!cancelled && serverFavs) {
+        applyServerFavorites(serverFavs, base);
       }
-    }
-
-    // Run sync when session becomes available — but only after local
-    // preferences have loaded, otherwise an empty default list would take
-    // the "fetch from DB" branch and wipe locally stored favorites.
-    if (session?.user?.id && isLoaded) {
-      syncFavorites();
-    }
-  }, [session?.user?.id, isLoaded]); // Only run on session change/login
+    });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.user?.id, isLoaded]);
 
   // Add favorite
   const addFavorite = useCallback(async (ticker: string) => {

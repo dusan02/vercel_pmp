@@ -197,9 +197,9 @@ export default async function CapexTrackerPage() {
                                         <tr key={r.symbol} className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
                                             <td className="px-3 py-2 text-slate-400">{i + 1}</td>
                                             <td className="px-3 py-2">
-                                                <Link href={`/analysis/${r.symbol}`} className="group">
-                                                    <span className="font-semibold text-blue-600 dark:text-blue-400 group-hover:underline">{r.symbol}</span>
-                                                    <span className="ml-2 text-slate-500 dark:text-slate-400 text-xs hidden sm:inline">{r.name}</span>
+                                                <Link href={`/analysis/${r.symbol}`} className="group inline-flex items-baseline gap-2 max-w-[160px] sm:max-w-[260px]">
+                                                    <span className="font-semibold text-blue-600 dark:text-blue-400 group-hover:underline shrink-0">{r.symbol}</span>
+                                                    <span className="text-slate-500 dark:text-slate-400 text-xs hidden sm:inline truncate">{r.name}</span>
                                                 </Link>
                                             </td>
                                             <td className="px-3 py-2 hidden md:table-cell text-slate-500 dark:text-slate-400 text-xs">{r.sector}</td>
@@ -245,7 +245,7 @@ export default async function CapexTrackerPage() {
                             <p>
                                 Data comes from SEC-filed annual financial statements. Quarterly
                                 breakdowns and cash-flow diagrams are on each company&apos;s{' '}
-                                <Link href="/analysis/AAPL" className="text-blue-600 dark:text-blue-400 hover:underline">analysis page</Link>.
+                                <Link href="/analysis" className="text-blue-600 dark:text-blue-400 hover:underline">analysis page</Link>.
                             </p>
                         </div>
                     </div>

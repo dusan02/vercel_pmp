@@ -160,22 +160,6 @@ export default async function GainersPage() {
           </p>
         </div>
 
-        {/* SEO Content: What is premarket trading */}
-        <section className="mb-8 max-w-4xl">
-          <h2 className="text-xl font-semibold text-slate-800 dark:text-slate-200 mb-3">What Are Premarket Gainers?</h2>
-          <div className="text-sm text-slate-600 dark:text-slate-400 space-y-3 leading-relaxed">
-            <p>
-              Premarket gainers are stocks that show the largest positive price movements during the pre-market trading session, which runs from 4:00 AM to 9:30 AM Eastern Time before the regular market opens. These early moves often signal important developments — earnings beats, analyst upgrades, sector momentum, or breaking news that shifts investor sentiment.
-            </p>
-            <p>
-              Tracking premarket gainers gives traders a head start on the trading day. Stocks that gap up significantly in pre-market often continue their momentum into the regular session, though low pre-market volume can also lead to reversals. Use the Z-Score and relative volume columns on our <Link className="text-blue-600 dark:text-blue-400 hover:underline" href="/premarket-movers">Movers page</Link> to distinguish genuine momentum from noise.
-            </p>
-            <p>
-              This page updates every 60 seconds with real-time data from US exchanges (NYSE, NASDAQ). Each ticker links to a detailed <Link className="text-blue-600 dark:text-blue-400 hover:underline" href="/screener">stock page</Link> with comprehensive analysis, valuation scores, and earnings history. Check the <Link className="text-blue-600 dark:text-blue-400 hover:underline" href="/heatmap">Market Heatmap</Link> for a visual overview of sector performance.
-            </p>
-          </div>
-        </section>
-
         {/* SSR discovery section — shares canonical rows with intro and table */}
         <SsrMoverLinks direction="gainers" limit={25} title="Today's Top Gainers — Stock Analysis" items={rows} />
 
@@ -295,9 +279,25 @@ export default async function GainersPage() {
             <Link className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" href="/heatmap">Market Heatmap</Link>
             <Link className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" href="/sectors">Sectors</Link>
             <Link className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" href="/earnings">Earnings Calendar</Link>
-            <Link className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" href="/screener">All Stocks</Link>
+            <Link className="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" href="/stocks">All Stocks</Link>
           </div>
         </nav>
+
+        {/* SEO Content: moved below data table so gainers appear above the fold */}
+        <section className="mt-10 p-6 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-800 max-w-4xl">
+          <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-3">What Are Premarket Gainers?</h2>
+          <div className="text-sm text-slate-600 dark:text-slate-400 space-y-3 leading-relaxed">
+            <p>
+              Premarket gainers are stocks that show the largest positive price movements during the pre-market trading session, which runs from 4:00 AM to 9:30 AM Eastern Time before the regular market opens. These early moves often signal important developments — earnings beats, analyst upgrades, sector momentum, or breaking news that shifts investor sentiment.
+            </p>
+            <p>
+              Tracking premarket gainers gives traders a head start on the trading day. Stocks that gap up significantly in pre-market often continue their momentum into the regular session, though low pre-market volume can also lead to reversals. Use the Z-Score and relative volume columns on our <Link className="text-blue-600 dark:text-blue-400 hover:underline" href="/premarket-movers">Movers page</Link> to distinguish genuine momentum from noise.
+            </p>
+            <p>
+              This page updates every 60 seconds with real-time data from US exchanges (NYSE, NASDAQ). Each ticker links to a detailed <Link className="text-blue-600 dark:text-blue-400 hover:underline" href="/analysis">stock analysis page</Link> with comprehensive valuation scores and earnings history. Check the <Link className="text-blue-600 dark:text-blue-400 hover:underline" href="/heatmap">Market Heatmap</Link> for a visual overview of sector performance.
+            </p>
+          </div>
+        </section>
       </div>
     </div>
   );

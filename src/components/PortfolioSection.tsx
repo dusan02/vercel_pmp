@@ -276,6 +276,9 @@ export function PortfolioSection({
       disableRowClick: true,
       render: (stock) => (
         <PortfolioQuantityInput
+          id={`qty-${stock.ticker}`}
+          name={`qty-${stock.ticker}`}
+          ariaLabel={`Shares of ${stock.ticker}`}
           value={portfolioHoldings[stock.ticker] || 0}
           onChange={(newQuantity) => onUpdateQuantity(stock.ticker, newQuantity)}
           className="min-w-[80px] w-20 mx-auto"
@@ -290,6 +293,9 @@ export function PortfolioSection({
       disableRowClick: true,
       render: (stock) => (
         <PortfolioQuantityInput
+          id={`avg-${stock.ticker}`}
+          name={`avg-${stock.ticker}`}
+          ariaLabel={`Average buy price for ${stock.ticker}`}
           value={costBasis[stock.ticker] || 0}
           onChange={(v) => onUpdateCostBasis?.(stock.ticker, v)}
           className="min-w-[72px] w-[72px] mx-auto"
@@ -309,7 +315,7 @@ export function PortfolioSection({
       disableRowClick: true,
       render: (stock) => (
         <div className="tabular-nums text-right">
-          <span className="block font-medium">{formatCurrencyCompact(stock.positionValue, true)}</span>
+          <span className="block font-medium">{formatCurrencyCompact(stock.positionValue, false)}</span>
           <span className="block text-[10px] text-[var(--clr-subtext)]">{stock.weight.toFixed(1)}%</span>
         </div>
       )
@@ -457,10 +463,10 @@ export function PortfolioSection({
     );
   }
 
-  // Footer Row for UniversalTable
+  // Footer Row for UniversalTable — dark-mode safe surface & text contrast
   const footerRow = portfolioStocks.length > 0 ? (
-    <tr className="portfolio-total-row hidden md:table-row" style={{ backgroundColor: 'var(--clr-bg-yellow-light, #fffbeb)', borderTop: '3px double #3b82f6' }}>
-      <td colSpan={10} className="text-right font-semibold py-4 px-2 align-middle">
+    <tr className="portfolio-total-row hidden md:table-row bg-amber-50/90 dark:bg-slate-800/95 text-slate-900 dark:text-white border-t-2 border-blue-500">
+      <td colSpan={10} className="text-right font-semibold py-4 px-2 align-middle text-slate-900 dark:text-slate-100">
         Total:
       </td>
       <td className={`${weightedDailyChangePercent >= 0 ? 'positive' : 'negative'} text-right tabular-nums font-semibold py-4 px-2 whitespace-nowrap align-middle`}>
@@ -484,9 +490,9 @@ export function PortfolioSection({
         <div className="flex items-center justify-between mb-3 px-1">
           <div className="flex items-center gap-2.5">
             <SectionIcon type="pie" size={26} className="text-gray-900 dark:text-white shrink-0" />
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
               Portfolio
-            </h1>
+            </h2>
           </div>
         </div>
 
@@ -552,7 +558,7 @@ export function PortfolioSection({
             <div className="portfolio-stats hidden md:flex gap-8 items-baseline">
               <div className="flex gap-2 items-baseline">
                 <span className="text-[var(--clr-subtext)] text-base">Total Value:</span>
-                <span className="text-2xl font-bold">{formatCurrencyCompact(totalPortfolioValue, true)}</span>
+                <span className="text-2xl font-bold">{formatCurrencyCompact(totalPortfolioValue, false)}</span>
               </div>
               <div className="flex gap-2 items-baseline">
                 <span className="text-[var(--clr-subtext)] text-base">Daily Change:</span>
@@ -645,7 +651,10 @@ export function PortfolioSection({
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
             </div>
             <input
+              id="portfolio-add-search"
+              name="portfolioSearch"
               type="text"
+              aria-label="Search stocks to add to portfolio"
               placeholder="Search stocks to add..."
               value={portfolioSearchTerm}
               onChange={(e) => setPortfolioSearchTerm(e.target.value)}
