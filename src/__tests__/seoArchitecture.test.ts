@@ -10,6 +10,11 @@ import {
   SITEMAP_CHILD_PATHS,
 } from '@/lib/seo/sitemapData';
 import { evaluatePremarketIndexability } from '@/lib/seo/premarketIndexability';
+import {
+  getPremarketSelfCanonicalMode,
+  shouldUsePremarketSelfCanonical,
+  WAVE1_PREMARKET_TICKERS,
+} from '@/lib/seo/premarketRollout';
 
 describe('Technical SEO Architecture (Sitemap Index, Compare Crawl Trap, Robots, Hysteresis)', () => {
   describe('Sitemap index & core sitemap', () => {
@@ -118,6 +123,33 @@ describe('Technical SEO Architecture (Sitemap Index, Compare Crawl Trap, Robots,
         indexable: false,
         reason: 'hysteresis_hold',
       });
+    });
+  });
+
+  describe('Premarket Canonical Wave 1 feature flag (PREMARKET_SELF_CANONICAL_MODE)', () => {
+    it('defaults safely to off for unset or unrecognized env values (never auto-enables wave2)', () => {
+      expect(getPremarketSelfCanonicalMode(undefined)).toBe('off');
+      expect(getPremarketSelfCanonicalMode('')).toBe('off');
+      expect(getPremarketSelfCanonicalMode('off')).toBe('off');
+      expect(getPremarketSelfCanonicalMode('wave2')).toBe('off');
+      expect(getPremarketSelfCanonicalMode('all')).toBe('off');
+      expect(getPremarketSelfCanonicalMode('wave1')).toBe('wave1');
+      expect(getPremarketSelfCanonicalMode(' WAVE1 ')).toBe('wave1');
+    });
+
+    it('enables self-canonical strictly for the 13 audited Wave 1 tickers when mode=wave1', () => {
+      expect(WAVE1_PREMARKET_TICKERS).toHaveLength(13);
+      for (const sym of WAVE1_PREMARKET_TICKERS) {
+        expect(shouldUsePremarketSelfCanonical(sym, 'wave1')).toBe(true);
+        expect(shouldUsePremarketSelfCanonical(sym.toLowerCase(), 'wave1')).toBe(true);
+        expect(shouldUsePremarketSelfCanonical(sym, 'off')).toBe(false);
+      }
+
+      // Unaffected control tickers MUST remain false even in wave1
+      for (const control of ['NVDA', 'AAPL', 'GOOGL', 'GOOG', 'AMZN', 'TSLA', 'META', 'AMD']) {
+        expect(shouldUsePremarketSelfCanonical(control, 'wave1')).toBe(false);
+        expect(shouldUsePremarketSelfCanonical(control, 'off')).toBe(false);
+      }
     });
   });
 });

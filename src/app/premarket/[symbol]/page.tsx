@@ -19,6 +19,7 @@ import {
   evaluatePremarketIndexability,
   PREMARKET_HYSTERESIS_LOOKBACK_DAYS,
 } from '@/lib/seo/premarketIndexability';
+import { shouldUsePremarketSelfCanonical } from '@/lib/seo/premarketRollout';
 
 // Revalidate every 5 minutes — mover data is fairly stable post-session
 export const revalidate = 300;
@@ -195,12 +196,21 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     : baseTitle.length <= 43
       ? baseTitle
       : `${tickerUpper} Premarket Movers`;
-  const description = `${short} (${tickerUpper}) pre-market movers — unusual pre-market, regular session, and after-hours price action with Z-scores and relative volume. ${moves.length} significant moves in the last 30 days.`;
+  const description = `${short} (${tickerUpper}) pre-market movers — unusual pre-market, regular session, and after-hours price action with Z-scores and relative volume. ${moves.length} significant moves in the last ${LOOKBACK_DAYS} days.`;
+
+  const useSelfCanonical = shouldUsePremarketSelfCanonical(tickerUpper);
+  const indexability = evaluatePremarketIndexability({
+    moves90d: moves.length,
+    wasPreviouslyIndexable: useSelfCanonical || (data.lastMarketCap ?? 0) >= 10,
+  });
 
   const metadata = generatePageMetadata({
     title,
     description,
     path: `/premarket/${tickerUpper}`,
+    // Only apply noindex when self-canonical is active and 90-day hysteresis drops below 1 move.
+    // Never combine noindex with a cross-page canonical.
+    noIndex: useSelfCanonical ? !indexability.indexable : false,
     keywords: [
       `${tickerUpper} movers`,
       `${tickerUpper} premarket`,
@@ -213,10 +223,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     ],
   });
 
-  // Canonicalize to /analysis/[ticker] to eliminate keyword cannibalization in Google
-  // (both pages cover premarket moves and fundamentals; consolidating onto /analysis
-  // prevents splitting ranking signals). Avoid combining noindex with cross-page
-  // canonical — Google recommends using canonical alone so signals transfer cleanly.
+  // When Wave 1 self-canonical is enabled for this ticker, generatePageMetadata
+  // already sets `alternates.canonical` to `https://premarketprice.com/premarket/${tickerUpper}`.
+  if (useSelfCanonical) {
+    return metadata;
+  }
+
+  // Default behavior for all non-Wave-1 tickers (or when PREMARKET_SELF_CANONICAL_MODE=off):
+  // canonicalize to /analysis/[ticker].
   return {
     ...metadata,
     alternates: {

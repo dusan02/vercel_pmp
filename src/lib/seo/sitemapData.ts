@@ -4,6 +4,14 @@ import { getEligibleAnalysisTickers } from '@/lib/seo/eligibleTickers';
 import { LEADERBOARDS } from '@/lib/seo/leaderboards';
 import { METRIC_PAGES } from '@/lib/heatmap/metricPages';
 import { getSitemapComparePairs } from '@/lib/seo/comparePairs';
+import {
+  evaluatePremarketIndexability,
+  PREMARKET_HYSTERESIS_LOOKBACK_DAYS,
+} from '@/lib/seo/premarketIndexability';
+import {
+  getPremarketSelfCanonicalMode,
+  WAVE1_PREMARKET_TICKERS,
+} from '@/lib/seo/premarketRollout';
 
 export const SITEMAP_BASE_URL = 'https://premarketprice.com';
 
@@ -233,11 +241,64 @@ export async function getCompareSitemapEntries(): Promise<SitemapUrlEntry[]> {
   }
 }
 
+export async function getPremarketWaveSitemapEntries(): Promise<SitemapUrlEntry[]> {
+  if (getPremarketSelfCanonicalMode() !== 'wave1') {
+    return [];
+  }
+
+  const currentDate = new Date().toISOString().split('T')[0]!;
+  const symbols = [...WAVE1_PREMARKET_TICKERS];
+  const existing = await prisma.ticker.findMany({
+    where: { symbol: { in: symbols } },
+    select: { symbol: true, updatedAt: true },
+  });
+  if (existing.length === 0) return [];
+
+  const since90 = new Date();
+  since90.setUTCDate(since90.getUTCDate() - PREMARKET_HYSTERESIS_LOOKBACK_DAYS);
+  const moveRows = await prisma.sessionPrice.findMany({
+    where: {
+      symbol: { in: existing.map((t) => t.symbol) },
+      date: { gte: since90 },
+      OR: [{ zScore: { gte: 2.0 } }, { zScore: { lte: -2.0 } }],
+    },
+    select: { symbol: true, date: true, session: true },
+  });
+
+  const moveCounts = new Map<string, Set<string>>();
+  for (const r of moveRows) {
+    const key = `${r.date.toISOString()}-${r.session}`;
+    const set = moveCounts.get(r.symbol) ?? new Set<string>();
+    set.add(key);
+    moveCounts.set(r.symbol, set);
+  }
+
+  const entries: SitemapUrlEntry[] = [];
+  for (const t of existing) {
+    const count = moveCounts.get(t.symbol)?.size ?? 0;
+    const { indexable } = evaluatePremarketIndexability({
+      moves90d: count,
+      wasPreviouslyIndexable: true,
+    });
+    if (!indexable) continue;
+    entries.push({
+      url: `${SITEMAP_BASE_URL}/premarket/${t.symbol}`,
+      lastModified: t.updatedAt ? t.updatedAt.toISOString().split('T')[0]! : currentDate,
+      changeFrequency: 'hourly',
+      priority: 0.8,
+    });
+  }
+  return entries;
+}
+
 export async function getArchivesSitemapEntries(): Promise<SitemapUrlEntry[]> {
   const currentDate = new Date().toISOString().split('T')[0]!;
   const entries: SitemapUrlEntry[] = [];
 
   try {
+    const waveEntries = await getPremarketWaveSitemapEntries();
+    entries.push(...waveEntries);
+
     const todayET = getDateET(new Date());
 
     // Past 60 days of premarket gainers/losers archives — only dates with actual premarket rows
