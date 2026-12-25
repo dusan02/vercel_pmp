@@ -78,7 +78,7 @@ export function buildAnalysisFaq({
         valuationScore != null
           ? ` and our valuation score rates it ${Math.round(valuationScore)}/100 (higher = cheaper vs. its own history)`
           : ''
-      }. See the Valuation History and Key Metrics sections for forward P/E, EV/EBITDA and PEG context.`,
+      }. See the Valuation History and Key Metrics sections for forward P/E, EV/EBIT and PEG context.`,
     });
   }
 

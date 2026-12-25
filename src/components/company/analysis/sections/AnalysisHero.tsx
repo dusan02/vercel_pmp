@@ -274,7 +274,7 @@ export function AnalysisHero({
             {overallScore != null && (
               <span
                 className="text-gray-600 dark:text-gray-400"
-                title="PMP Overall Score (0–100) — equal-weight composite of the 5 core pillars (Valuation, Growth, Profitability, Health, Quality). Matches Screener, Compare & Peers."
+                title="PMP Score (0–100) — equal-weight analytical composite of 5 core pillars (Valuation, Growth, Profitability, Health, Quality). Analytical model only, not investment advice; see separated Business Quality, Financial Health & Valuation below."
               >
                 <span className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-gray-400">PMP Score </span>
                 <strong className="font-semibold text-gray-900 dark:text-white tabular-nums">

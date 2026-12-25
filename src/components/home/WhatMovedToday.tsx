@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import CompanyLogo from '@/components/CompanyLogo';
 import { isMicrocap } from '@/services/movers/liquidity';
+import { getSessionDateStr } from '@/lib/utils/timeUtils';
 
 interface MoverData {
   symbol: string;
@@ -48,12 +49,13 @@ export function WhatMovedToday({ movers, eligibleTickers }: WhatMovedTodayProps)
 
   if (gainers.length === 0 && losers.length === 0) return null;
 
-  const today = new Date().toLocaleDateString('en-US', {
+  const sessionDateStr = getSessionDateStr();
+  const sessionDate = new Date(sessionDateStr + 'T12:00:00Z').toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
     year: 'numeric',
-    timeZone: 'America/New_York',
+    timeZone: 'UTC',
   });
 
   return (
@@ -65,7 +67,7 @@ export function WhatMovedToday({ movers, eligibleTickers }: WhatMovedTodayProps)
               What Moved Today
             </h2>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-              Biggest pre-market moves — {today}
+              Biggest movers — {sessionDate} session
             </p>
           </div>
           <a

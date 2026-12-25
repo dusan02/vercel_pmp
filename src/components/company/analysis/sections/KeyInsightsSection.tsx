@@ -1,4 +1,5 @@
 import type { summarizeLossYears } from '@/lib/utils/analysisMath';
+import { beneishGrowthDistorted } from '@/services/analysis/pillars';
 
 interface KeyInsightsCache {
   valuationScore: number | null;
@@ -29,6 +30,8 @@ interface KeyInsightsSectionProps {
   earningsDays: number | null;
   moversReason: string | null;
   moversCategory: string | null;
+  /** Latest FY YoY revenue growth (%) — used to suppress hyper-growth Beneish false flags */
+  revenueGrowthYoY?: number | null;
   /** Card spans the full page width — split prose and bullets into two
       columns so the right half doesn't sit empty. Ignored when the card
       shares a row (paired layout already fills its width). */
@@ -59,6 +62,7 @@ export function KeyInsightsSection({
   earningsDays,
   moversReason,
   moversCategory,
+  revenueGrowthYoY,
   wide = false,
 }: KeyInsightsSectionProps) {
   const insights: string[] = [];
@@ -127,10 +131,16 @@ export function KeyInsightsSection({
     }
   }
 
-  // Beneish M-Score
+  // Beneish M-Score — suppress the manipulation flag when hyper-growth (>40% YoY)
+  // distorts the Sales Growth Index, keeping this section consistent with Radar & Verdict.
   if (num(cache?.beneishScore)) {
     const b = cache.beneishScore;
-    if (b < -2.22) {
+    const distorted = beneishGrowthDistorted({ beneish: b, revenueGrowthYoY: revenueGrowthYoY ?? cache?.revenueCagr ?? null });
+    if (distorted) {
+      insights.push(
+        `Beneish M-Score of ${b.toFixed(2)} is treated as not meaningful during rapid revenue expansion (>40% YoY), where high growth mechanically elevates the index.`,
+      );
+    } else if (b < -2.22) {
       insights.push(
         `Beneish M-Score of ${b.toFixed(2)} suggests a low likelihood of earnings manipulation.`,
       );

@@ -65,9 +65,11 @@ describe('P1 Enhancements — Curated Peers, Statements Table & Multi-Quarter Ea
   });
 
   it('augments sparse EarningsCalendar history with quarterly SEC filings and renders Forward Outlook', () => {
+    // DB stores cumulative YTD quarterly rows (Q1=3M, Q2=6M, Q3=9M);
+    // EarningsSection de-cumulates them into standalone quarters (Q3 = 572B - 371B = 201.0B).
     const qStmts: FinancialStatement[] = [
-      makeStmt({ id: 'q3', period: 'quarterly', fiscalYear: 2026, fiscalPeriod: 'Q3', endDate: '2026-09-30T00:00:00.000Z', revenue: 201e9, netIncome: 20e9 }),
-      makeStmt({ id: 'q2', period: 'quarterly', fiscalYear: 2026, fiscalPeriod: 'Q2', endDate: '2026-06-30T00:00:00.000Z', revenue: 190e9, netIncome: 18e9 }),
+      makeStmt({ id: 'q3', period: 'quarterly', fiscalYear: 2026, fiscalPeriod: 'Q3', endDate: '2026-09-30T00:00:00.000Z', revenue: 572e9, netIncome: 54e9 }),
+      makeStmt({ id: 'q2', period: 'quarterly', fiscalYear: 2026, fiscalPeriod: 'Q2', endDate: '2026-06-30T00:00:00.000Z', revenue: 371e9, netIncome: 34e9 }),
       makeStmt({ id: 'q1', period: 'quarterly', fiscalYear: 2026, fiscalPeriod: 'Q1', endDate: '2026-03-31T00:00:00.000Z', revenue: 181e9, netIncome: 16e9 }),
     ];
     const html = renderToStaticMarkup(

@@ -11,7 +11,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   favorites: 'Your personal favorites list — instant pre-market price updates on the stocks that matter most to you.',
   earnings:  'Never miss a market-moving event. Earnings dates, EPS estimates, and revenue forecasts for S&P 500 companies — all in one place.',
   allStocks: 'Browse 1,000+ US stocks sorted by price, % change, market cap, and market cap diff. Search and filter by sector to find opportunities fast.',
-  default:   'Real-time pre-market stock data, earnings calendar, and market analysis for US stocks. Track market movers before the bell.',
+  default:   'Find unusual stocks. Understand the business. Evaluate the price. Pre-market movers, SEC XBRL fundamentals, and historical valuation for 1,000+ US stocks.',
 };
 
 function resolveDescription(pathname: string): string {
@@ -75,6 +75,7 @@ const FOOTER_LINK_COLUMNS: Array<{ heading: string; zhHeading: string; links: Fo
       { href: '/brief', label: 'Premarket Brief', zhLabel: '盘前简报' },
       { href: '/blog', label: 'Blog', zhLabel: '市场博客' },
       { href: '/about', label: 'About Us', zhLabel: '关于我们' },
+      { href: '/about#methodology', label: 'Methodology', zhLabel: '评估方法论' },
       { href: '/contact', label: 'Contact', zhLabel: '联系我们' },
       { href: '/privacy', label: 'Privacy Policy', zhLabel: '隐私政策' },
       { href: '/terms', label: 'Terms of Service', zhLabel: '服务条款' },

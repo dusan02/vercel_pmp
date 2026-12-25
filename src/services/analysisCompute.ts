@@ -210,8 +210,13 @@ export async function computeMetrics(symbol: string, tickerRecord?: any) {
         : null;
 
     // Own-statement ratios first, Finnhub as fallback (display block).
-    const debtToEquity = ((totalDebt !== null && totalEquity !== null && totalEquity !== 0)
-        ? totalDebt / totalEquity : null) ?? finnhubMetrics?.debtEquityRatio ?? null;
+    // Negative stockholders' equity makes Debt/Equity mathematically meaningless
+    // (e.g. MCD -116x) — suppress both own ratio and Finnhub fallback.
+    const hasNegEquity = totalEquity !== null && totalEquity <= 0;
+    const debtToEquity = hasNegEquity
+        ? null
+        : (((totalDebt !== null && totalEquity !== null && totalEquity > 0)
+            ? totalDebt / totalEquity : null) ?? finnhubMetrics?.debtEquityRatio ?? null);
     const currentRatio = ((currentAssets !== null && currentLiabilities !== null && currentLiabilities !== 0)
         ? currentAssets / currentLiabilities : null) ?? finnhubMetrics?.currentRatio ?? null;
     const effectiveTotalLiabilities = deriveEffectiveTotalLiabilities(
@@ -221,7 +226,10 @@ export async function computeMetrics(symbol: string, tickerRecord?: any) {
     );
     const assetToLiability = (totalAssets !== null && effectiveTotalLiabilities !== null && effectiveTotalLiabilities !== 0)
         ? totalAssets / effectiveTotalLiabilities : null;
-    const netDebtToEbit = (netDebt !== null && ttmEbit !== null && ttmEbit !== 0)
+    // Net Debt / EBIT is only meaningful when EBIT > 0 (dividing negative net
+    // debt by negative EBIT produced a fake positive +1.56x leverage on MRNA,
+    // and positive net debt / negative EBIT looked like net cash on SNOW).
+    const netDebtToEbit = (netDebt !== null && ttmEbit !== null && ttmEbit > 0)
         ? netDebt / ttmEbit : null;
     const sbcToRevenue = (ttmSbc !== null && ttmRevenue !== null && ttmRevenue > 0)
         ? ttmSbc / ttmRevenue : null;
@@ -264,9 +272,36 @@ export async function computeMetrics(symbol: string, tickerRecord?: any) {
         }
     }
 
+    const liveOverallScore = insufficientData
+        ? null
+        : (pillars.health.score + pillars.profitability.score + pillars.valuation.score + pillars.growth.score + pillars.quality.score) / 5;
+
     return {
         ...analysis,
+        // Override potentially stale AnalysisCache columns with the freshly
+        // derived live snapshot so Hero, Verdict, Radar, and Key Metrics
+        // always agree on every single metric.
+        healthScore: insufficientData ? null : pillars.health.score,
+        profitabilityScore: insufficientData ? null : pillars.profitability.score,
+        valuationScore: insufficientData ? null : pillars.valuation.score,
+        growthScore: insufficientData ? null : pillars.growth.score,
+        qualityScore: insufficientData ? null : pillars.quality.score,
+        moatScore: insufficientData ? null : pillars.moat.score,
+        overallScore: liveOverallScore,
+        piotroskiScore: d.piotroskiScore,
+        beneishScore: d.beneishScore,
+        interestCoverage: d.interestCoverage,
+        revenueCagr: d.revenueCagr,
+        netIncomeCagr: d.netIncomeCagr,
+        epsCagr5y: d.epsCagr5y,
+        altmanZ,
+        debtRepaymentYears,
+        fcfMargin: d.fcfMargin,
         fcfConversion: liveFcfConversion,
+        humanDebtInfo: d.humanDebtInfo,
+        humanPeInfo: d.humanPeInfo,
+        pePercentile: d.pePercentile,
+        roic: d.roic !== null && isFinite(d.roic) ? Math.max(-100, Math.min(200, d.roic * 100)) : null,
         marginStability: liveMarginStability ?? cached.marginStability ?? null,
         insufficientData,
         negativeNiYears: d.negativeNiYears,

@@ -22,6 +22,7 @@ export interface FinancialStatement {
     fiscalPeriod: string;
     revenue: number | null;
     netIncome: number | null;
+    netIncomeCommon?: number | null;
     ebit: number | null;
     grossProfit: number | null;
     operatingCashFlow: number | null;
@@ -201,6 +202,10 @@ export interface AnalysisData {
     healthScore: number | null;
     profitabilityScore: number | null;
     valuationScore: number | null;
+    growthScore?: number | null;
+    qualityScore?: number | null;
+    moatScore?: number | null;
+    overallScore?: number | null;
     verdictText: string | null;
     updatedAt: string;
     metrics: AnalysisMetrics;

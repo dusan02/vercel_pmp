@@ -7,7 +7,7 @@ import { getCompanyName } from '@/lib/companyNames';
 import { AnalysisTabClient } from '@/components/company/AnalysisTabClient';
 import { getEarningsForTicker } from '@/lib/seo/earningsSSR';
 import { summarizeLossYears } from '@/lib/utils/analysisMath';
-import { formatPrice } from '@/lib/utils/format';
+import { formatPrice, formatFiscalPeriodLabel } from '@/lib/utils/format';
 import {
   getTickerData,
   getAnalysisQuote,
@@ -274,19 +274,21 @@ export default async function AnalysisPage({ params }: PageProps) {
         }
       : null;
   const pillarVals = analysisData?.pillars ?? fallbackPillars;
-  // Unified 5-pillar composite mean — prefer AnalysisCache.overallScore when available
-  // so Hero matches Peers, Compare, Screener, and /api/stocks with zero 1-point drift.
-  const overallPillarScore = data?.analysisCache?.overallScore != null
-    ? Math.round(data.analysisCache.overallScore)
-    : pillarVals
-      ? Math.round(
-          (pillarVals.valuation.score +
-            pillarVals.growth.score +
-            pillarVals.profitability.score +
-            pillarVals.health.score +
-            pillarVals.quality.score) / 5
-        )
-      : null;
+  // Unified 5-pillar composite mean — prefer live derived overallScore when
+  // available so Hero, Radar, Verdict, and Key Metrics never drift on a stale cache.
+  const overallPillarScore = analysisData?.overallScore != null
+    ? Math.round(analysisData.overallScore)
+    : data?.analysisCache?.overallScore != null
+      ? Math.round(data.analysisCache.overallScore)
+      : pillarVals
+        ? Math.round(
+            (pillarVals.valuation.score +
+              pillarVals.growth.score +
+              pillarVals.profitability.score +
+              pillarVals.health.score +
+              pillarVals.quality.score) / 5
+          )
+        : null;
   const pillarHealth = pillarVals?.health.score ?? null;
   const pillarValuation = pillarVals?.valuation.score ?? null;
   const pillarRoeVal = pillarVals?.profitability.legs.find((l: { key: string }) => l.key === 'roe')?.value;
@@ -335,7 +337,7 @@ export default async function AnalysisPage({ params }: PageProps) {
     ? {
         cash: sanitizedHeroCash,
         debt: bsRow.totalDebt!,
-        label: `${bsRow.fiscalPeriod ?? ''} ${bsRow.fiscalYear ?? ''}`.trim(),
+        label: formatFiscalPeriodLabel(bsRow.fiscalPeriod ?? bsRow.period, bsRow.fiscalYear, bsRow.endDate),
       }
     : null;
 
@@ -485,7 +487,7 @@ export default async function AnalysisPage({ params }: PageProps) {
             />
             {hasPillars && pillarVals && (
               <div className="hidden lg:block h-full">
-                <PillarsRadar pillars={pillarVals} previous={analysisData?.pillarsPrev ?? null} peer={peerPillars} />
+                <PillarsRadar pillars={pillarVals} previous={analysisData?.pillarsPrev ?? null} peer={peerPillars} sector={data?.sector ?? null} />
               </div>
             )}
           </div>
@@ -698,6 +700,7 @@ export default async function AnalysisPage({ params }: PageProps) {
             earningsDays={earningsDays}
             moversReason={data?.moversReason ?? null}
             moversCategory={data?.moversCategory ?? null}
+            revenueGrowthYoY={analysisData?.finnhub?.revenueGrowth ?? data?.finnhubMetrics?.revenueGrowth ?? null}
             wide
           />
 

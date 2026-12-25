@@ -410,9 +410,9 @@ describe('PillarsRadar — six axes', () => {
         expect(html).toContain('worst 20.0%');
     });
 
-    it('PillarChips renders the sixth M chip', () => {
+    it('PillarChips renders the sixth Moat chip', () => {
         const chips = renderToStaticMarkup(React.createElement(PillarChips, { pillars }));
-        expect(chips).toContain('>m<');
+        expect(chips).toContain('>Moat<');
         expect(chips).toContain('Moat: 97/100');
     });
 
@@ -421,7 +421,7 @@ describe('PillarsRadar — six axes', () => {
         const stale = renderToStaticMarkup(React.createElement(PillarsRadar, { pillars: fiveKey as never }));
         expect(stale).toContain('>Moat<');
         const chips = renderToStaticMarkup(React.createElement(PillarChips, { pillars: fiveKey as never }));
-        expect(chips).toContain('>m<');
+        expect(chips).toContain('>Moat<');
     });
 });
 

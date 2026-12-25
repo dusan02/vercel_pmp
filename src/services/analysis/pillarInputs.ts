@@ -167,7 +167,7 @@ export interface PillarDerivation {
     pillars: PillarScores;
     // Persisted metric fields (AnalysisCache)
     altmanZ: number | null;
-    piotroskiScore: number;
+    piotroskiScore: number | null;
     beneishScore: number | null;
     revenueCagr: number | null;
     netIncomeCagr: number | null;
@@ -432,9 +432,10 @@ export function derivePillarInputs(args: DerivePillarInputsArgs): PillarDerivati
     const effectiveNetIncomeCommon = commonCandidate ?? effectiveNetIncome;
     const peRatioBasis: PeRatioBasis | null =
         commonCandidate != null ? 'COMMON' : (effectiveNetIncome != null ? 'CONSOLIDATED_FALLBACK' : null);
-    // EPS on the same NI/share basis as P/E (attributable to common shareholders);
-    // Finnhub EPS is the fallback when own shares are unusable.
-    const currentEps = (effectiveNetIncomeCommon !== null && effectiveNetIncomeCommon > 0 && currentShareCount !== null && currentShareCount > 0)
+    // EPS on the same NI/share basis as P/E (attributable to common shareholders).
+    // Include loss-makers (effectiveNetIncomeCommon <= 0) so MRNA/SNOW display
+    // their actual negative TTM EPS instead of N/A or a stale Finnhub fallback.
+    const currentEps = (effectiveNetIncomeCommon !== null && currentShareCount !== null && currentShareCount > 0)
         ? effectiveNetIncomeCommon / currentShareCount
         : (finnhubMetrics?.netIncomePerShare ?? null);
     // P/E source must match the UI (price / own TTM EPS). Finnhub's peRatio can
@@ -562,40 +563,52 @@ export function derivePillarInputs(args: DerivePillarInputsArgs): PillarDerivati
         }
     }
 
-    let piotroskiScore = 0;
+    let piotroskiScore: number | null = null;
     const prevAnnual = annualStmts[1] || null;
     // Latest FY revenue growth — feeds the Beneish hyper-growth guard.
     const revenueGrowthYoY = (latestAnnual?.revenue && prevAnnual?.revenue && prevAnnual.revenue > 0)
         ? (latestAnnual.revenue / prevAnnual.revenue - 1) * 100
         : null;
-    if (latestAnnual && prevAnnual) {
+    if (latestAnnual && prevAnnual && latestAnnual.totalAssets != null && latestAnnual.totalAssets > 0 && prevAnnual.totalAssets != null && prevAnnual.totalAssets > 0) {
+        let fScore = 0;
         const lA = latestAnnual;
         const pA = prevAnnual;
-        const totalAssets = lA.totalAssets || 1;
-        const prevTotalAssets = pA.totalAssets || 1;
+        const totalAssets = lA.totalAssets!;
+        const prevTotalAssets = pA.totalAssets!;
         const avgTotalAssets = (totalAssets + prevTotalAssets) / 2;
-        const roa = (lA.netIncome || 0) / avgTotalAssets;
-        const prevRoa = (pA.netIncome || 0) / prevTotalAssets;
-        const cfo = (lA.operatingCashFlow || 0) / avgTotalAssets;
-        if (roa > 0) piotroskiScore += 1;
-        if (lA.operatingCashFlow && lA.operatingCashFlow > 0) piotroskiScore += 1;
-        if (roa > prevRoa) piotroskiScore += 1;
-        if (cfo > roa) piotroskiScore += 1;
+        const roa = (lA.netIncome ?? 0) / avgTotalAssets;
+        const prevRoa = (pA.netIncome ?? 0) / prevTotalAssets;
+        const cfo = (lA.operatingCashFlow ?? 0) / avgTotalAssets;
+        if (lA.netIncome != null && roa > 0) fScore += 1;
+        if (lA.operatingCashFlow != null && lA.operatingCashFlow > 0) fScore += 1;
+        if (lA.netIncome != null && pA.netIncome != null && roa > prevRoa) fScore += 1;
+        if (lA.operatingCashFlow != null && lA.netIncome != null && cfo > roa) fScore += 1;
 
-        const leverage = lA.totalDebt && avgTotalAssets > 0 ? lA.totalDebt / avgTotalAssets : 0;
-        const prevLeverage = pA.totalDebt && prevTotalAssets > 0 ? pA.totalDebt / prevTotalAssets : 0;
-        const currRatio = lA.currentAssets && lA.currentLiabilities ? lA.currentAssets / lA.currentLiabilities : 0;
-        const prevCurrRatio = pA.currentAssets && pA.currentLiabilities ? pA.currentAssets / pA.currentLiabilities : 0;
-        if (leverage < prevLeverage) piotroskiScore += 1;
-        if (currRatio > prevCurrRatio) piotroskiScore += 1;
-        if ((lA.sharesOutstanding || 0) <= (pA.sharesOutstanding || 0)) piotroskiScore += 1;
+        if (lA.totalDebt != null && pA.totalDebt != null) {
+            const leverage = lA.totalDebt / avgTotalAssets;
+            const prevLeverage = pA.totalDebt / prevTotalAssets;
+            if (leverage < prevLeverage) fScore += 1;
+        }
+        if (lA.currentAssets != null && lA.currentLiabilities != null && lA.currentLiabilities > 0 && pA.currentAssets != null && pA.currentLiabilities != null && pA.currentLiabilities > 0) {
+            const currRatio = lA.currentAssets / lA.currentLiabilities;
+            const prevCurrRatio = pA.currentAssets / pA.currentLiabilities;
+            if (currRatio > prevCurrRatio) fScore += 1;
+        }
+        if (lA.sharesOutstanding != null && lA.sharesOutstanding > 0 && pA.sharesOutstanding != null && pA.sharesOutstanding > 0) {
+            if (lA.sharesOutstanding <= pA.sharesOutstanding) fScore += 1;
+        }
 
-        const gm = lA.revenue ? (lA.grossProfit || 0) / lA.revenue : 0;
-        const prevGm = pA.revenue ? (pA.grossProfit || 0) / pA.revenue : 0;
-        const at = lA.revenue ? lA.revenue / avgTotalAssets : 0;
-        const prevAt = pA.revenue ? pA.revenue / prevTotalAssets : 0;
-        if (gm > prevGm) piotroskiScore += 1;
-        if (at > prevAt) piotroskiScore += 1;
+        if (lA.revenue && lA.revenue > 0 && pA.revenue && pA.revenue > 0) {
+            if (lA.grossProfit != null && pA.grossProfit != null) {
+                const gm = lA.grossProfit / lA.revenue;
+                const prevGm = pA.grossProfit / pA.revenue;
+                if (gm > prevGm) fScore += 1;
+            }
+            const at = lA.revenue / avgTotalAssets;
+            const prevAt = pA.revenue / prevTotalAssets;
+            if (at > prevAt) fScore += 1;
+        }
+        piotroskiScore = fScore;
     }
 
     let beneishScore: number | null = null;
