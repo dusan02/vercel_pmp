@@ -8,7 +8,6 @@ import { useScreener } from '@/hooks/useScreener';
 import { useSavedScreens, MAX_SAVED_SCREENS } from '@/hooks/useSavedScreens';
 import {
   type ScreenerResult,
-  type RangeFilterKey,
   type PeMedianWindowId,
   SORT_OPTIONS,
   SECTORS,
@@ -44,9 +43,10 @@ interface StockScreenerProps {
   initialData?: ScreenerResult[] | undefined;
   initialTotal?: number | undefined;
   initialIndustries?: string[] | undefined;
+  initialIndustriesBySector?: Record<string, string[]> | undefined;
 }
 
-export default function StockScreener({ initialData, initialTotal, initialIndustries }: StockScreenerProps) {
+export default function StockScreener({ initialData, initialTotal, initialIndustries, initialIndustriesBySector }: StockScreenerProps) {
   const router = useRouter();
   const screener = useScreener({
     initialLimit: 25,
@@ -56,6 +56,7 @@ export default function StockScreener({ initialData, initialTotal, initialIndust
     initialData,
     initialTotal,
     initialIndustries,
+    initialIndustriesBySector,
   });
   const {
     results, pagination, loading, page, setPage, limit, setPageSize,
@@ -289,6 +290,8 @@ export default function StockScreener({ initialData, initialTotal, initialIndust
           <div className="relative flex-1 min-w-0">
             <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>
             <input
+              id="screener-search-mobile"
+              name="search-mobile"
               type="text"
               aria-label="Tickers or company name search"
               value={searchQuery}
@@ -787,6 +790,8 @@ export default function StockScreener({ initialData, initialTotal, initialIndust
             )}
 
             <select
+              id="screener-limit"
+              name="limit"
               aria-label="Rows per page"
               value={limit}
               onChange={(e) => setPageSize(Number(e.target.value))}

@@ -18,6 +18,7 @@ interface UseScreenerOptions {
     initialData?: any[] | undefined;
     initialTotal?: number | undefined;
     initialIndustries?: string[] | undefined;
+    initialIndustriesBySector?: Record<string, string[]> | undefined;
 }
 
 type AdvancedState = Record<AdvancedFilterKey, number>;
@@ -41,6 +42,7 @@ export function useScreener({
     initialData,
     initialTotal,
     initialIndustries,
+    initialIndustriesBySector,
 }: UseScreenerOptions = {}) {
     const [results, setResults] = useState<ScreenerResult[]>(() => {
         if (!initialData || !Array.isArray(initialData)) return [];
@@ -150,7 +152,9 @@ export function useScreener({
         setSelectedIndustry('');
     }, []);
     const [searchQuery, setSearchQuery] = useState<string>('');
-    const [industries, setIndustries] = useState<string[]>(() => initialIndustries ?? []);
+    const [allIndustries, setAllIndustries] = useState<string[]>(() => initialIndustries ?? []);
+    const [industriesBySector, setIndustriesBySector] = useState<Record<string, string[]>>(() => initialIndustriesBySector ?? {});
+    const industries = selectedSector ? (industriesBySector[selectedSector] ?? []) : allIndustries;
     const [marketCapPreset, setMarketCapPreset] = useState<string>('all');
     const [trendConfirmed, setTrendConfirmed] = useState<boolean>(false);
     const [excludeEtfs, setExcludeEtfs] = useState<boolean>(false);
@@ -275,8 +279,11 @@ export function useScreener({
             if (seq !== reqSeq.current) return;
             setResults(data.results || []);
             setPagination(data.pagination || null);
-            if (Array.isArray(data.industries)) {
-                setIndustries(data.industries);
+            if (data.industriesBySector && typeof data.industriesBySector === 'object') {
+                setIndustriesBySector(data.industriesBySector);
+            }
+            if (!debouncedFilters.selectedSector && Array.isArray(data.industries) && data.industries.length > 0) {
+                setAllIndustries(data.industries);
             }
         } catch (error) {
             if (seq !== reqSeq.current) return;
@@ -470,7 +477,7 @@ export function useScreener({
             if (a?.min !== b?.min || a?.max !== b?.max) return false;
         }
         return true;
-    }, [scoreRanges, advanced, selectedSector, selectedIndustry, searchQuery, marketCapPreset, trendConfirmed, verdictFilters, metricRanges]);
+    }, [scoreRanges, advanced, selectedSector, selectedIndustry, marketCapPreset, trendConfirmed, verdictFilters, metricRanges]);
 
     // Sync filters → URL (replaceState: shareable, no history pollution).
     // Standalone /screener page only — the homepage embed lives under

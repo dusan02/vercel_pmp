@@ -41,6 +41,9 @@ export default async function ScreenerPage() {
   const initialData = Array.isArray(initial?.results) ? initial.results : undefined;
   const initialTotal = typeof initial?.pagination?.total === 'number' ? initial.pagination.total : undefined;
   const initialIndustries = Array.isArray(initial?.industries) ? initial.industries : undefined;
+  const initialIndustriesBySector = initial?.industriesBySector && typeof initial.industriesBySector === 'object'
+    ? (initial.industriesBySector as Record<string, string[]>)
+    : undefined;
 
   // CollectionPage + ItemList of the curated leaderboard screens (matches on-page links)
   const collectionSchema = {
@@ -91,6 +94,7 @@ export default async function ScreenerPage() {
   {...(initialData ? { initialData } : {})}
   {...(initialTotal !== undefined ? { initialTotal } : {})}
   {...(initialIndustries ? { initialIndustries } : {})}
+  {...(initialIndustriesBySector ? { initialIndustriesBySector } : {})}
 />
 
         {/* Curated leaderboard screens — internal links for the SEO pages */}

@@ -249,6 +249,8 @@ export function buildScreenerColumns(
           <div className="flex items-center gap-1.5 sm:gap-2">
             {compareSelection && (
               <input
+                id={`screener-compare-${r.symbol}`}
+                name={`compare-${r.symbol}`}
                 type="checkbox"
                 checked={checked}
                 disabled={disabled}
@@ -376,6 +378,7 @@ export function buildScreenerColumns(
     {
       key: 'overallScore',
       header: <>Overall {icon('overallScore')}</>,
+      ariaLabel: 'Overall Score',
       align: 'right',
       sortable: true,
       render: (r) => <ScoreCell v={r.overallScore} bold />,
@@ -383,6 +386,7 @@ export function buildScreenerColumns(
     {
       key: 'valuationScore',
       header: <>Value {icon('valuationScore')}</>,
+      ariaLabel: 'Valuation Score',
       align: 'right',
       sortable: true,
       render: (r) => <ScoreCell v={r.valuationScore} />,
@@ -390,6 +394,7 @@ export function buildScreenerColumns(
     {
       key: 'growthScore',
       header: <>Growth {icon('growthScore')}</>,
+      ariaLabel: 'Growth Score',
       align: 'right',
       sortable: true,
       render: (r) => <ScoreCell v={r.growthScore} />,
@@ -397,6 +402,7 @@ export function buildScreenerColumns(
     {
       key: 'profitabilityScore',
       header: <>Profit. {icon('profitabilityScore')}</>,
+      ariaLabel: 'Profitability Score',
       align: 'right',
       sortable: true,
       render: (r) => <ScoreCell v={r.profitabilityScore} />,
@@ -404,6 +410,7 @@ export function buildScreenerColumns(
     {
       key: 'healthScore',
       header: <>Health {icon('healthScore')}</>,
+      ariaLabel: 'Health Score',
       align: 'right',
       sortable: true,
       render: (r) => <ScoreCell v={r.healthScore} />,
@@ -411,6 +418,7 @@ export function buildScreenerColumns(
     {
       key: 'qualityScore',
       header: <>Quality {icon('qualityScore')}</>,
+      ariaLabel: 'Quality Score',
       align: 'right',
       sortable: true,
       render: (r) => <ScoreCell v={r.qualityScore} />,
@@ -418,6 +426,7 @@ export function buildScreenerColumns(
     {
       key: 'moatScore',
       header: <>Moat {icon('moatScore')}</>,
+      ariaLabel: 'Moat Score',
       align: 'right',
       sortable: true,
       render: (r) => <ScoreCell v={r.moatScore ?? null} />,
