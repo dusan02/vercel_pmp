@@ -76,6 +76,24 @@ interface AnalysisHeroProps {
 }
 
 
+/**
+ * Strip noisy SEC share-class suffixes ("Class A Common Stock", "Ordinary Shares",
+ * "American Depositary Shares", "par value ...") from the visible Hero headline
+ * while keeping the clean company name ("Meta Platforms, Inc.", "NVIDIA Corporation").
+ */
+export function formatHeroCompanyName(name: string): string {
+  let s = name.trim();
+  s = s.replace(/\s*American Depositary[\s\S]*$/i, '');
+  s = s.replace(/[\s,]+par value[\s\S]*$/i, '');
+  s = s.replace(/\s*\([^)]*(?:Share|Stock|Ordinary|Unit|Depositary|Class\s+[A-Z])[^)]*\)\s*/gi, ' ');
+  s = s.replace(
+    /[\s,]+(?:Class\s+[A-Z0-9]+\s+)?(?:(?:Common|Capital|Preferred)\s+(?:Stock|Units?|Shares?)|Ordinary\s+Shares?|Depositary\s+Shares?|Depositary\s+Units?)\s*$/i,
+    ''
+  );
+  s = s.replace(/[\s,]+$/, '').trim();
+  return s.length >= 2 ? s : name.trim();
+}
+
 export function AnalysisHero({
   ticker,
   companyName,
@@ -143,37 +161,47 @@ export function AnalysisHero({
     peHistory.max > peHistory.min &&
     !isPeDistorted(peHistory.current, peHistory.median);
 
+  const displayName = formatHeroCompanyName(companyName);
+
   return (
-    <div className="h-full flex flex-col justify-between min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] px-4 py-2.5 sm:px-5 sm:py-3">
-      <div>
+    <div className="h-full flex flex-col gap-3 min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] px-4 py-3 sm:px-5 sm:py-3.5">
       {/* Tier 1: Identity + Inline Quote (left) | Action CTAs (right) */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-x-4 gap-y-2.5">
-        <div className="flex items-center gap-3 min-w-0 flex-1">
-          <img
-            src={`/api/logo/${encodeURIComponent(ticker)}?s=64&prefer=icon`}
-            alt={`${companyName} (${ticker}) logo`}
-            width={40}
-            height={40}
-            className="rounded-md shrink-0 bg-gray-100 dark:bg-gray-800"
-            style={{ objectFit: 'contain' }}
-            loading="eager"
-          />
+      <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-x-4 gap-y-2.5">
+        <div className="flex items-start gap-3.5 min-w-0 flex-1">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 shrink-0 rounded-xl border border-gray-200/90 dark:border-gray-700/80 bg-white dark:bg-gray-800/90 p-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-center">
+            <img
+              src={`/api/logo/${encodeURIComponent(ticker)}?s=64&prefer=icon`}
+              alt={`${displayName} (${ticker}) logo`}
+              width={56}
+              height={56}
+              className="w-full h-full object-contain rounded-md"
+              loading="eager"
+            />
+          </div>
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-              <h1 className="text-lg sm:text-2xl font-bold text-gray-900 dark:text-white tracking-tight leading-tight">
-                {companyName}
-                <span className="ml-1.5 align-middle inline-flex items-center rounded-md bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 text-[0.58em] font-semibold tracking-wide text-gray-500 dark:text-gray-400">
-                  {ticker}
-                </span>
+            {/* Row 1: Clean company name + ticker badge on one tight line */}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h1
+                title={companyName !== displayName ? companyName : undefined}
+                className="text-lg sm:text-2xl font-bold text-gray-900 dark:text-white tracking-tight leading-tight"
+              >
+                {displayName}
               </h1>
+              <span className="inline-flex items-center rounded-md border border-gray-200/80 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 text-xs font-bold tracking-wide text-gray-700 dark:text-gray-200 shrink-0">
+                {ticker}
+              </span>
+            </div>
+
+            {/* Row 2: Price + % + Session badge + Sector / Industry inline */}
+            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
               {price != null && (
                 <div className="inline-flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                  <span className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white tabular-nums">
+                  <span className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white tabular-nums leading-none">
                     ${formatPrice(price)}
                   </span>
                   {displayPct != null && (
                     <span
-                      className={`text-sm sm:text-base font-bold tabular-nums ${
+                      className={`text-sm sm:text-base font-bold tabular-nums leading-none ${
                         displayPct > 0
                           ? 'text-green-600 dark:text-green-400'
                           : displayPct < 0
@@ -202,42 +230,41 @@ export function AnalysisHero({
                   )}
                 </div>
               )}
-            </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-gray-500 dark:text-gray-400">
               {(sector || industry) && (
-                <span>
+                <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  {price != null && (
+                    <span className="hidden sm:inline text-gray-300 dark:text-gray-700" aria-hidden="true">|</span>
+                  )}
                   {sector && (
-                    <>
-                      <Link
-                        href={`/screener?sector=${encodeURIComponent(sector)}`}
-                        className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
-                        title={`All ${sector} stocks in the screener`}
-                      >
-                        {sector}
-                      </Link>
-                    </>
+                    <Link
+                      href={`/screener?sector=${encodeURIComponent(sector)}`}
+                      className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                      title={`All ${sector} stocks in the screener`}
+                    >
+                      {sector}
+                    </Link>
                   )}
                   {industry && (
                     <>
-                      {sector ? ' · ' : ''}
+                      {sector && <span aria-hidden="true">·</span>}
                       <Link
                         href={`/screener?industry=${encodeURIComponent(industry)}`}
-                        className="text-blue-600 dark:text-blue-400 hover:underline"
+                        className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
                         title={`All ${industry} stocks in the screener`}
                       >
                         {industry}
                       </Link>
                     </>
                   )}
-                </span>
+                </div>
               )}
               {peHistory?.current != null && peHistory?.percentile != null && isPeDistorted(peHistory.current, peHistory.median) && (
-                <span className="text-amber-600 dark:text-amber-400 font-medium">
+                <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">
                   · P/E {formatPrice(peHistory.current)}× (TTM earnings depressed)
                 </span>
               )}
               {!hasPeRangeBar && peHistory?.current != null && peHistory?.percentile != null && !isPeDistorted(peHistory.current, peHistory.median) && (
-                <span>
+                <span className="text-xs text-gray-500 dark:text-gray-400">
                   · P/E {formatPrice(peHistory.current)}× ({formatOrdinal(peHistory.percentile)} pct)
                 </span>
               )}
@@ -245,7 +272,7 @@ export function AnalysisHero({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 max-w-full">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 max-w-full lg:pt-0.5">
           {showStockCv && (
             <a
               href={`https://stockcv.com/${ticker}`}
@@ -269,7 +296,7 @@ export function AnalysisHero({
 
       {/* Tier 2: Key stats strip + Analyst consensus on one horizontal band */}
       {(hasStats || priceTarget || recommendation) && (
-        <div className="mt-2 rounded-lg border border-gray-200/80 dark:border-gray-700/70 bg-gray-50/80 dark:bg-gray-800/60 px-3 py-1 flex flex-wrap items-center justify-between gap-x-5 gap-y-1 text-xs sm:text-sm">
+        <div className="rounded-lg border border-gray-200/80 dark:border-gray-700/70 bg-gray-50/80 dark:bg-gray-800/60 px-3 py-1.5 flex flex-wrap items-center justify-between gap-x-5 gap-y-1 text-xs sm:text-sm">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {overallScore != null && (
               <span
@@ -339,7 +366,7 @@ export function AnalysisHero({
 
       {/* Tier 3: Valuation & Balance-Sheet bars — two-up compact */}
       {((week52Low != null && week52High != null && price != null && price > 0) || cashVsDebt != null) && (
-        <div className="mt-2 grid w-full gap-x-6 gap-y-2 sm:grid-cols-2">
+        <div className="grid w-full gap-x-6 gap-y-2 sm:grid-cols-2">
             {peHistory != null && peHistory.current != null && peHistory.min != null && peHistory.max != null && peHistory.max > peHistory.min && !isPeDistorted(peHistory.current, peHistory.median) ? (
               (() => {
                 const min = peHistory.min!, max = peHistory.max!;
@@ -447,28 +474,35 @@ export function AnalysisHero({
             )}
         </div>
       )}
-      </div>
       {/* Integrated Company Overview, Screen Badges & Quick Deep-Dive Links Footer */}
       {(() => {
         const hasOverview = !!(description || headquarters || employees != null || websiteUrl);
         const websiteHref = websiteUrl
           ? (websiteUrl.startsWith('http://') || websiteUrl.startsWith('https://') ? websiteUrl : `https://${websiteUrl}`)
           : null;
-        const firstSentence = description?.match(/^[^.!?]+[.!?]/)?.[0].trim() ?? null;
-        const rest = firstSentence && description ? description.slice(firstSentence.length).trim() : (description ?? '');
+        // Show up to 2 concise sentences in the summary so the card stays informative with no empty whitespace gap
+        const sentenceMatches = description?.match(/[^.!?]+[.!?]+/g) ?? [];
+        const previewText =
+          sentenceMatches.length > 0
+            ? sentenceMatches.slice(0, 2).join(' ').trim()
+            : (description?.trim() ?? null);
+        const rest =
+          previewText && description && description.trim().length > previewText.length
+            ? description.trim().slice(previewText.length).trim()
+            : '';
         const hasMeta = !!(headquarters || employees != null || websiteHref);
         const expandable = !!rest || hasMeta;
 
         return (
-          <div className="mt-2.5 pt-2 border-t border-gray-100 dark:border-gray-800 flex flex-col gap-1.5">
+          <div className="pt-2.5 border-t border-gray-100 dark:border-gray-800 flex flex-col gap-2">
             {hasOverview && (
               <details className="group text-xs">
-                <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-start justify-between gap-2 text-gray-600 dark:text-gray-300 leading-snug">
+                <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-start justify-between gap-2 text-gray-600 dark:text-gray-300 leading-relaxed">
                   <span className="min-w-0 flex-1">
                     <span className="font-bold uppercase tracking-wider text-[10px] text-gray-400 dark:text-gray-500 mr-1.5">
                       About:
                     </span>
-                    {firstSentence ?? description ?? companyName}
+                    {previewText ?? companyName}
                     {expandable && (
                       <span className="ml-1.5 text-blue-600 dark:text-blue-400 font-medium group-open:hidden">
                         More ▾

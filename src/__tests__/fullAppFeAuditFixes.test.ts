@@ -19,6 +19,8 @@ const { ComparePairPicker } = require('@/components/ComparePairPicker');
 const { TrancheCalculatorWidget } = require('@/components/tradingIdeas/TrancheCalculatorWidget');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { FinancialStatementsTable } = require('@/components/company/analysis/FinancialStatementsTable');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { formatHeroCompanyName } = require('@/components/company/analysis/sections/AnalysisHero');
 
 function setInputValue(input: HTMLInputElement, value: string) {
   const nativeSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
@@ -252,6 +254,16 @@ describe('Full-app FE audit regression tests', () => {
       );
       expect(headerTexts.some((t) => t?.includes('Q4') && t?.includes('25'))).toBe(true);
       expect(headerTexts.filter((t) => t?.includes('Q4') && t?.includes('26')).length).toBe(1);
+    });
+  });
+
+  describe('formatHeroCompanyName', () => {
+    it('strips noisy SEC share-class suffixes while keeping clean legal company name', () => {
+      expect(formatHeroCompanyName('Meta Platforms, Inc. Class A Common Stock')).toBe('Meta Platforms, Inc.');
+      expect(formatHeroCompanyName('Alphabet Inc. Class C Capital Stock')).toBe('Alphabet Inc.');
+      expect(formatHeroCompanyName('Apple Inc. Common Stock')).toBe('Apple Inc.');
+      expect(formatHeroCompanyName('NVIDIA Corporation')).toBe('NVIDIA Corporation');
+      expect(formatHeroCompanyName('British American Tobacco p.l.c. American Depositary Shares (each representing one Ordinary Share)')).toBe('British American Tobacco p.l.c.');
     });
   });
 });
