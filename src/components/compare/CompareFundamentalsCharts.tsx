@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useComparePalette } from './ComparePaletteContext';
 
 export interface CompareAnnualPoint {
   year: number;
@@ -10,6 +11,8 @@ export interface CompareAnnualPoint {
   fcfB: number | null;
   niA: number | null;
   niB: number | null;
+  sbcA?: number | null;
+  sbcB?: number | null;
 }
 
 export interface CompareMarginBar {
@@ -27,7 +30,7 @@ interface CompareFundamentalsChartsProps {
   revCagrB: number | null;
 }
 
-type SeriesKind = 'rev' | 'fcf' | 'ni';
+type SeriesKind = 'rev' | 'fcf' | 'ni' | 'sbc';
 
 function fmtUsdShort(v: number | null): string {
   if (v == null || !Number.isFinite(v)) return '—';
@@ -47,9 +50,11 @@ export function CompareFundamentalsCharts({
   revCagrA,
   revCagrB,
 }: CompareFundamentalsChartsProps) {
+  const { colorA, colorB } = useComparePalette();
   const [kind, setKind] = useState<SeriesKind>('rev');
 
   const hasAnnual = annualSeries.length > 0;
+  const hasSbc = annualSeries.some((pt) => pt.sbcA != null || pt.sbcB != null);
   const hasMargins = marginBars.some((m) => m.valA != null || m.valB != null);
 
   if (!hasAnnual && !hasMargins) return null;
@@ -57,7 +62,8 @@ export function CompareFundamentalsCharts({
   const getVals = (pt: CompareAnnualPoint): [number | null, number | null] => {
     if (kind === 'rev') return [pt.revA, pt.revB];
     if (kind === 'fcf') return [pt.fcfA, pt.fcfB];
-    return [pt.niA, pt.niB];
+    if (kind === 'ni') return [pt.niA, pt.niB];
+    return [pt.sbcA ?? null, pt.sbcB ?? null];
   };
 
   const maxAbs = Math.max(
@@ -68,12 +74,25 @@ export function CompareFundamentalsCharts({
     })
   );
 
+  const seriesTabs: Array<readonly [SeriesKind, string]> = hasSbc
+    ? [
+        ['rev', 'Revenue'],
+        ['fcf', 'FCF'],
+        ['ni', 'Net Inc.'],
+        ['sbc', 'SBC'],
+      ]
+    : [
+        ['rev', 'Revenue'],
+        ['fcf', 'FCF'],
+        ['ni', 'Net Inc.'],
+      ];
+
   return (
     <section
       aria-label={`Visual financial comparison: ${symbolA} vs ${symbolB}`}
       className="grid grid-cols-1 lg:grid-cols-2 gap-4"
     >
-      {/* Left: 5-Year Annual Growth Bars (Revenue / FCF / Net Income) */}
+      {/* Left: 5-Year Annual Growth Bars (Revenue / FCF / Net Income / SBC) */}
       {hasAnnual && (
         <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/90 p-4 sm:p-5 flex flex-col justify-between">
           <div>
@@ -84,16 +103,18 @@ export function CompareFundamentalsCharts({
                     ? '5-Year Revenue Scale'
                     : kind === 'fcf'
                       ? '5-Year Free Cash Flow'
-                      : '5-Year Net Income'}
+                      : kind === 'ni'
+                        ? '5-Year Net Income'
+                        : '5-Year Stock-Based Comp (SBC)'}
                 </h2>
                 {kind === 'rev' && (revCagrA != null || revCagrB != null) && (
                   <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 tabular-nums">
                     CAGR:{' '}
-                    <span className="font-semibold text-blue-600 dark:text-blue-400">
+                    <span className="font-semibold" style={{ color: colorA.hex }}>
                       {symbolA} {revCagrA != null ? `${revCagrA >= 0 ? '+' : ''}${revCagrA.toFixed(1)}%` : '—'}
                     </span>
                     {' · '}
-                    <span className="font-semibold text-purple-600 dark:text-purple-400">
+                    <span className="font-semibold" style={{ color: colorB.hex }}>
                       {symbolB} {revCagrB != null ? `${revCagrB >= 0 ? '+' : ''}${revCagrB.toFixed(1)}%` : '—'}
                     </span>
                   </p>
@@ -101,11 +122,7 @@ export function CompareFundamentalsCharts({
               </div>
 
               <div className="inline-flex rounded-lg bg-gray-100 dark:bg-gray-900/70 p-0.5 text-[11px] font-semibold">
-                {([
-                  ['rev', 'Revenue'],
-                  ['fcf', 'FCF'],
-                  ['ni', 'Net Inc.'],
-                ] as const).map(([k, label]) => (
+                {seriesTabs.map(([k, label]) => (
                   <button
                     key={k}
                     type="button"
@@ -131,30 +148,36 @@ export function CompareFundamentalsCharts({
                   <div key={pt.year} className="h-full flex flex-col justify-end items-center">
                     <div className="w-full flex-1 flex items-end justify-center gap-1 sm:gap-1.5">
                       <div className="flex-1 max-w-[34px] h-full flex flex-col justify-end items-center">
-                        <span className="text-[9px] sm:text-[10px] font-bold text-blue-600 dark:text-blue-400 tabular-nums mb-1 whitespace-nowrap">
+                        <span
+                          className="text-[9px] sm:text-[10px] font-bold tabular-nums mb-1 whitespace-nowrap"
+                          style={{ color: colorA.hex }}
+                        >
                           {fmtUsdShort(vA)}
                         </span>
                         <div
-                          className={`w-full rounded-t-md transition-all ${
-                            vA != null && vA < 0
-                              ? 'bg-blue-300/70 dark:bg-blue-700/60 border border-dashed border-blue-500'
-                              : 'bg-blue-600 dark:bg-blue-500'
-                          }`}
-                          style={{ height: `${hA}%` }}
+                          className="w-full rounded-t-md transition-all"
+                          style={{
+                            height: `${hA}%`,
+                            backgroundColor: vA != null && vA < 0 ? colorA.fillRgba : colorA.hex,
+                            border: vA != null && vA < 0 ? `1px dashed ${colorA.hex}` : undefined,
+                          }}
                           title={`${symbolA} FY${pt.year}: ${fmtUsdShort(vA)}`}
                         />
                       </div>
                       <div className="flex-1 max-w-[34px] h-full flex flex-col justify-end items-center">
-                        <span className="text-[9px] sm:text-[10px] font-bold text-purple-600 dark:text-purple-400 tabular-nums mb-1 whitespace-nowrap">
+                        <span
+                          className="text-[9px] sm:text-[10px] font-bold tabular-nums mb-1 whitespace-nowrap"
+                          style={{ color: colorB.hex }}
+                        >
                           {fmtUsdShort(vB)}
                         </span>
                         <div
-                          className={`w-full rounded-t-md transition-all ${
-                            vB != null && vB < 0
-                              ? 'bg-purple-300/70 dark:bg-purple-700/60 border border-dashed border-purple-500'
-                              : 'bg-purple-600 dark:bg-purple-500'
-                          }`}
-                          style={{ height: `${hB}%` }}
+                          className="w-full rounded-t-md transition-all"
+                          style={{
+                            height: `${hB}%`,
+                            backgroundColor: vB != null && vB < 0 ? colorB.fillRgba : colorB.hex,
+                            border: vB != null && vB < 0 ? `1px dashed ${colorB.hex}` : undefined,
+                          }}
                           title={`${symbolB} FY${pt.year}: ${fmtUsdShort(vB)}`}
                         />
                       </div>
@@ -170,12 +193,12 @@ export function CompareFundamentalsCharts({
 
           <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-gray-700/70 flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400">
             <div className="flex items-center gap-3 font-semibold">
-              <span className="inline-flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
-                <span className="w-2.5 h-2.5 rounded-xs bg-blue-600 dark:bg-blue-500" />
+              <span className="inline-flex items-center gap-1.5" style={{ color: colorA.hex }}>
+                <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: colorA.hex }} />
                 {symbolA}
               </span>
-              <span className="inline-flex items-center gap-1.5 text-purple-600 dark:text-purple-400">
-                <span className="w-2.5 h-2.5 rounded-xs bg-purple-600 dark:bg-purple-500" />
+              <span className="inline-flex items-center gap-1.5" style={{ color: colorB.hex }}>
+                <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: colorB.hex }} />
                 {symbolB}
               </span>
             </div>
@@ -193,12 +216,12 @@ export function CompareFundamentalsCharts({
                 Margins &amp; Capital Efficiency (TTM)
               </h2>
               <div className="flex items-center gap-3 text-[11px] font-bold">
-                <span className="text-blue-600 dark:text-blue-400">{symbolA}</span>
-                <span className="text-purple-600 dark:text-purple-400">{symbolB}</span>
+                <span style={{ color: colorA.hex }}>{symbolA}</span>
+                <span style={{ color: colorB.hex }}>{symbolB}</span>
               </div>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {marginBars.map((row) => {
                 const maxVal = Math.max(
                   20,
@@ -216,21 +239,15 @@ export function CompareFundamentalsCharts({
                       <span className="font-semibold text-gray-700 dark:text-gray-300">{row.label}</span>
                       <div className="flex items-center gap-2 tabular-nums text-[11px]">
                         <span
-                          className={
-                            winA
-                              ? 'font-bold text-blue-600 dark:text-blue-400'
-                              : 'font-medium text-gray-600 dark:text-gray-400'
-                          }
+                          className={winA ? 'font-bold' : 'font-medium text-gray-600 dark:text-gray-400'}
+                          style={winA ? { color: colorA.hex } : undefined}
                         >
                           {symbolA} {row.valA != null ? `${row.valA.toFixed(1)}%` : 'N/A'}
                         </span>
                         <span className="text-gray-300 dark:text-gray-600">·</span>
                         <span
-                          className={
-                            winB
-                              ? 'font-bold text-purple-600 dark:text-purple-400'
-                              : 'font-medium text-gray-600 dark:text-gray-400'
-                          }
+                          className={winB ? 'font-bold' : 'font-medium text-gray-600 dark:text-gray-400'}
+                          style={winB ? { color: colorB.hex } : undefined}
                         >
                           {symbolB} {row.valB != null ? `${row.valB.toFixed(1)}%` : 'N/A'}
                         </span>
@@ -239,14 +256,14 @@ export function CompareFundamentalsCharts({
                     <div className="space-y-1">
                       <div className="h-2 w-full rounded-full bg-gray-100 dark:bg-gray-700/70 overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-blue-600 dark:bg-blue-500 transition-all"
-                          style={{ width: `${wA}%` }}
+                          className="h-full rounded-full transition-all"
+                          style={{ width: `${wA}%`, backgroundColor: colorA.hex }}
                         />
                       </div>
                       <div className="h-2 w-full rounded-full bg-gray-100 dark:bg-gray-700/70 overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-purple-600 dark:bg-purple-500 transition-all"
-                          style={{ width: `${wB}%` }}
+                          className="h-full rounded-full transition-all"
+                          style={{ width: `${wB}%`, backgroundColor: colorB.hex }}
                         />
                       </div>
                     </div>

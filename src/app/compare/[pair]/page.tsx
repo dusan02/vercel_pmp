@@ -16,10 +16,15 @@ import {
   pickMetricWinner,
   type WinnerSide,
 } from '@/lib/seo/comparePairs';
+import { formatOrdinal } from '@/lib/utils/format';
 import { AnalysisStockSearch } from '@/components/AnalysisStockSearch';
 import { ComparePairPicker } from '@/components/ComparePairPicker';
 import { StandaloneHeader } from '@/components/StandaloneHeader';
 import { TrackPageEvent } from '@/components/analytics/TrackPageEvent';
+import {
+  CompareAccentCard,
+  ComparePaletteProvider,
+} from '@/components/compare/ComparePaletteContext';
 import { ComparePerformanceChart } from '@/components/compare/ComparePerformanceChart';
 import { CompareRadarChart, type ComparePillarSet } from '@/components/compare/CompareRadarChart';
 import {
@@ -260,10 +265,36 @@ export default async function CompareStocksPage({ params }: PageProps) {
   const roicA = mA?.roic ?? mA?.finnhub?.roic ?? null;
   const roicB = mB?.roic ?? mB?.finnhub?.roic ?? null;
 
+  // Forensic & capital allocation metrics derived from TTM statements
+  const safeRatio = (num: number | null | undefined, den: number | null | undefined) =>
+    num != null && den != null && den > 0 ? num / den : null;
+
+  const trueFcfMarginA =
+    mA?.ttm?.operatingCashFlow != null && mA?.ttm?.capex != null
+      ? safeRatio(mA.ttm.operatingCashFlow - Math.abs(mA.ttm.capex) - (mA.ttm.sbc ?? 0), mA.ttm.revenue)
+      : null;
+  const trueFcfMarginB =
+    mB?.ttm?.operatingCashFlow != null && mB?.ttm?.capex != null
+      ? safeRatio(mB.ttm.operatingCashFlow - Math.abs(mB.ttm.capex) - (mB.ttm.sbc ?? 0), mB.ttm.revenue)
+      : null;
+
+  const sbcRevA = safeRatio(mA?.ttm?.sbc, mA?.ttm?.revenue);
+  const sbcRevB = safeRatio(mB?.ttm?.sbc, mB?.ttm?.revenue);
+  const capexRevA = mA?.ttm?.capex != null ? safeRatio(Math.abs(mA.ttm.capex), mA.ttm.revenue) : null;
+  const capexRevB = mB?.ttm?.capex != null ? safeRatio(Math.abs(mB.ttm.capex), mB.ttm.revenue) : null;
+  const capexOcfA = mA?.ttm?.capex != null ? safeRatio(Math.abs(mA.ttm.capex), mA.ttm.operatingCashFlow) : null;
+  const capexOcfB = mB?.ttm?.capex != null ? safeRatio(Math.abs(mB.ttm.capex), mB.ttm.operatingCashFlow) : null;
+
+  const fmtPctile = (p: number | null | undefined) =>
+    p != null && Number.isFinite(p) ? `${formatOrdinal(Math.round(p))} pct` : 'N/A';
+
+  const pegA = mA?.finnhub?.pegRatio != null && mA.finnhub.pegRatio > 0 ? mA.finnhub.pegRatio : null;
+  const pegB = mB?.finnhub?.pegRatio != null && mB.finnhub.pegRatio > 0 ? mB.finnhub.pegRatio : null;
+
   const sections: Array<{ title: string; subtitle: string; rows: CompareRow[] }> = [
     {
       title: 'Valuation',
-      subtitle: 'Lower multiples and higher FCF yield generally indicate a cheaper entry price.',
+      subtitle: 'Lower multiples, lower historical P/E percentile, and higher FCF yield generally indicate a cheaper entry price.',
       rows: [
         {
           label: 'P/E Ratio (TTM)',
@@ -272,10 +303,22 @@ export default async function CompareStocksPage({ params }: PageProps) {
           winner: pickMetricWinner(mA?.metrics?.currentPe, mB?.metrics?.currentPe, { lowerIsBetter: true, positiveOnly: true }),
         },
         {
+          label: 'P/E vs. Own 5Y History',
+          valA: fmtPctile(mA?.pePercentile),
+          valB: fmtPctile(mB?.pePercentile),
+          winner: pickMetricWinner(mA?.pePercentile, mB?.pePercentile, { lowerIsBetter: true }),
+        },
+        {
           label: 'Forward P/E',
           valA: fmtMult(mA?.metrics?.forwardPe),
           valB: fmtMult(mB?.metrics?.forwardPe),
           winner: pickMetricWinner(mA?.metrics?.forwardPe, mB?.metrics?.forwardPe, { lowerIsBetter: true, positiveOnly: true }),
+        },
+        {
+          label: 'PEG Ratio (Consensus)',
+          valA: fmtNum(pegA, 2),
+          valB: fmtNum(pegB, 2),
+          winner: pickMetricWinner(pegA, pegB, { lowerIsBetter: true, positiveOnly: true }),
         },
         {
           label: 'Price / Free Cash Flow',
@@ -306,7 +349,7 @@ export default async function CompareStocksPage({ params }: PageProps) {
     },
     {
       title: 'Growth & Profitability',
-      subtitle: 'TTM margins and multi-year compounding rates from SEC XBRL filings.',
+      subtitle: 'TTM margins, cash conversion, and multi-year compounding rates from SEC XBRL filings.',
       rows: [
         {
           label: 'Revenue (TTM)',
@@ -327,6 +370,18 @@ export default async function CompareStocksPage({ params }: PageProps) {
           valA: fmtPct(mA?.netIncomeCagr, false),
           valB: fmtPct(mB?.netIncomeCagr, false),
           winner: pickMetricWinner(mA?.netIncomeCagr, mB?.netIncomeCagr),
+        },
+        {
+          label: 'EPS CAGR (5Y)',
+          valA: fmtPct(mA?.epsCagr5y, false),
+          valB: fmtPct(mB?.epsCagr5y, false),
+          winner: pickMetricWinner(mA?.epsCagr5y, mB?.epsCagr5y),
+        },
+        {
+          label: 'Forward Implied EPS Growth',
+          valA: fmtSignedPct(mA?.metrics?.forwardImpliedGrowth),
+          valB: fmtSignedPct(mB?.metrics?.forwardImpliedGrowth),
+          winner: pickMetricWinner(mA?.metrics?.forwardImpliedGrowth, mB?.metrics?.forwardImpliedGrowth),
         },
         {
           label: 'Gross Margin',
@@ -353,6 +408,24 @@ export default async function CompareStocksPage({ params }: PageProps) {
           winner: pickMetricWinner(mA?.metrics?.fcfMargin, mB?.metrics?.fcfMargin),
         },
         {
+          label: 'True FCF Margin (ex. SBC)',
+          valA: fmtPct(trueFcfMarginA),
+          valB: fmtPct(trueFcfMarginB),
+          winner: pickMetricWinner(trueFcfMarginA, trueFcfMarginB),
+        },
+        {
+          label: 'FCF Conversion (FCF / NI)',
+          valA: fmtPct(mA?.fcfConversion),
+          valB: fmtPct(mB?.fcfConversion),
+          winner: pickMetricWinner(mA?.fcfConversion, mB?.fcfConversion),
+        },
+        {
+          label: 'Margin Stability (EBIT σ)',
+          valA: fmtPct(mA?.marginStability),
+          valB: fmtPct(mB?.marginStability),
+          winner: pickMetricWinner(mA?.marginStability, mB?.marginStability, { lowerIsBetter: true }),
+        },
+        {
           label: 'ROIC',
           // roicA/roicB are percentages (e.g. 23.1 = 23.1%)
           valA: fmtPct(roicA, false),
@@ -364,6 +437,54 @@ export default async function CompareStocksPage({ params }: PageProps) {
           valA: fmtPct(roeA),
           valB: fmtPct(roeB),
           winner: pickMetricWinner(roeA, roeB),
+        },
+      ],
+    },
+    {
+      title: 'Shareholder Yield & Capital Allocation',
+      subtitle: 'Buybacks vs. dilution, stock-based compensation drag, CapEx intensity, and dividends.',
+      rows: [
+        {
+          label: '5Y Share Count Change',
+          valA: fmtSignedPct(mA?.balanceSheet?.dilution5y),
+          valB: fmtSignedPct(mB?.balanceSheet?.dilution5y),
+          winner: pickMetricWinner(mA?.balanceSheet?.dilution5y, mB?.balanceSheet?.dilution5y, { lowerIsBetter: true }),
+        },
+        {
+          label: 'SBC / Revenue (TTM)',
+          valA: fmtPct(sbcRevA),
+          valB: fmtPct(sbcRevB),
+          winner: pickMetricWinner(sbcRevA, sbcRevB, { lowerIsBetter: true }),
+        },
+        {
+          label: 'SBC / Net Income',
+          valA: fmtPct(mA?.balanceSheet?.sbcRatio, false),
+          valB: fmtPct(mB?.balanceSheet?.sbcRatio, false),
+          winner: pickMetricWinner(mA?.balanceSheet?.sbcRatio, mB?.balanceSheet?.sbcRatio, { lowerIsBetter: true, positiveOnly: true }),
+        },
+        {
+          label: 'CapEx / Revenue',
+          valA: fmtPct(capexRevA),
+          valB: fmtPct(capexRevB),
+          winner: pickMetricWinner(capexRevA, capexRevB, { lowerIsBetter: true }),
+        },
+        {
+          label: 'CapEx / Operating Cash Flow',
+          valA: fmtPct(capexOcfA),
+          valB: fmtPct(capexOcfB),
+          winner: pickMetricWinner(capexOcfA, capexOcfB, { lowerIsBetter: true }),
+        },
+        {
+          label: 'Dividend Yield',
+          valA: mA?.finnhub?.dividendYield != null ? `${mA.finnhub.dividendYield.toFixed(2)}%` : 'N/A',
+          valB: mB?.finnhub?.dividendYield != null ? `${mB.finnhub.dividendYield.toFixed(2)}%` : 'N/A',
+          winner: pickMetricWinner(mA?.finnhub?.dividendYield, mB?.finnhub?.dividendYield),
+        },
+        {
+          label: 'Payout Ratio',
+          valA: mA?.finnhub?.payoutRatio != null ? `${mA.finnhub.payoutRatio.toFixed(1)}%` : 'N/A',
+          valB: mB?.finnhub?.payoutRatio != null ? `${mB.finnhub.payoutRatio.toFixed(1)}%` : 'N/A',
+          winner: pickMetricWinner(mA?.finnhub?.payoutRatio, mB?.finnhub?.payoutRatio, { lowerIsBetter: true, positiveOnly: true }),
         },
       ],
     },
@@ -417,7 +538,7 @@ export default async function CompareStocksPage({ params }: PageProps) {
     },
     {
       title: 'PreMarketPrice Pillar Scores',
-      subtitle: 'Composite 0–100 fundamental ratings across five core pillars.',
+      subtitle: 'Composite 0–100 fundamental ratings across six pillars (5 core + Moat).',
       rows: [
         {
           label: 'Overall Score',
@@ -539,19 +660,19 @@ export default async function CompareStocksPage({ params }: PageProps) {
   const pillarsA = extractPillars(mA);
   const pillarsB = extractPillars(mB);
 
-  // Build last 5 annual fiscal years for Revenue / FCF / Net Income comparison bars
-  const fyMapA = new Map<number, { rev: number | null; fcf: number | null; ni: number | null }>();
-  const fyMapB = new Map<number, { rev: number | null; fcf: number | null; ni: number | null }>();
+  // Build last 5 annual fiscal years for Revenue / FCF / Net Income / SBC comparison bars
+  const fyMapA = new Map<number, { rev: number | null; fcf: number | null; ni: number | null; sbc: number | null }>();
+  const fyMapB = new Map<number, { rev: number | null; fcf: number | null; ni: number | null; sbc: number | null }>();
   for (const s of mA?.statements ?? []) {
     if (s.fiscalPeriod === 'FY' && !fyMapA.has(s.fiscalYear)) {
       const fcf = s.operatingCashFlow != null && s.capex != null ? s.operatingCashFlow - Math.abs(s.capex) : null;
-      fyMapA.set(s.fiscalYear, { rev: s.revenue ?? null, fcf, ni: s.netIncome ?? null });
+      fyMapA.set(s.fiscalYear, { rev: s.revenue ?? null, fcf, ni: s.netIncome ?? null, sbc: s.sbc != null ? Math.abs(s.sbc) : null });
     }
   }
   for (const s of mB?.statements ?? []) {
     if (s.fiscalPeriod === 'FY' && !fyMapB.has(s.fiscalYear)) {
       const fcf = s.operatingCashFlow != null && s.capex != null ? s.operatingCashFlow - Math.abs(s.capex) : null;
-      fyMapB.set(s.fiscalYear, { rev: s.revenue ?? null, fcf, ni: s.netIncome ?? null });
+      fyMapB.set(s.fiscalYear, { rev: s.revenue ?? null, fcf, ni: s.netIncome ?? null, sbc: s.sbc != null ? Math.abs(s.sbc) : null });
     }
   }
   const allYears = Array.from(new Set([...fyMapA.keys(), ...fyMapB.keys()])).sort((x, y) => x - y);
@@ -564,6 +685,8 @@ export default async function CompareStocksPage({ params }: PageProps) {
     fcfB: fyMapB.get(year)?.fcf ?? null,
     niA: fyMapA.get(year)?.ni ?? null,
     niB: fyMapB.get(year)?.ni ?? null,
+    sbcA: fyMapA.get(year)?.sbc ?? null,
+    sbcB: fyMapB.get(year)?.sbc ?? null,
   }));
 
   const marginBars: CompareMarginBar[] = [
@@ -571,6 +694,7 @@ export default async function CompareStocksPage({ params }: PageProps) {
     { label: 'Operating Margin', valA: opMarginA != null ? opMarginA * 100 : null, valB: opMarginB != null ? opMarginB * 100 : null },
     { label: 'Net Margin', valA: netMarginA != null ? netMarginA * 100 : null, valB: netMarginB != null ? netMarginB * 100 : null },
     { label: 'FCF Margin', valA: mA?.metrics?.fcfMargin != null ? mA.metrics.fcfMargin * 100 : null, valB: mB?.metrics?.fcfMargin != null ? mB.metrics.fcfMargin * 100 : null },
+    { label: 'True FCF Margin (ex. SBC)', valA: trueFcfMarginA != null ? trueFcfMarginA * 100 : null, valB: trueFcfMarginB != null ? trueFcfMarginB * 100 : null },
     { label: 'ROIC', valA: roicA, valB: roicB },
     { label: 'ROE', valA: roeA != null ? roeA * 100 : null, valB: roeB != null ? roeB * 100 : null },
   ];
@@ -622,6 +746,7 @@ export default async function CompareStocksPage({ params }: PageProps) {
             </div>
           </header>
 
+          <ComparePaletteProvider>
           {/* Side-by-side Hero Cards */}
           <section className="grid grid-cols-1 md:grid-cols-2 gap-4" aria-label="Stock overview">
             {[sideA, sideB].map((side, idx) => {
@@ -629,18 +754,7 @@ export default async function CompareStocksPage({ params }: PageProps) {
               const wins = idx === 0 ? winsA : winsB;
               const isLeader = idx === 0 ? winsA > winsB : winsB > winsA;
               return (
-                <div
-                  key={side.symbol}
-                  className={`rounded-xl border border-t-[3px] p-4 sm:p-5 bg-white dark:bg-gray-800/90 ${
-                    idx === 0
-                      ? 'border-t-blue-600 dark:border-t-blue-500'
-                      : 'border-t-purple-600 dark:border-t-purple-500'
-                  } ${
-                    isLeader
-                      ? 'border-emerald-300 dark:border-emerald-700/70'
-                      : 'border-gray-200 dark:border-gray-700'
-                  }`}
-                >
+                <CompareAccentCard key={side.symbol} side={idx === 0 ? 'a' : 'b'} isLeader={isLeader}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -709,7 +823,7 @@ export default async function CompareStocksPage({ params }: PageProps) {
                       Full {side.symbol} Analysis →
                     </Link>
                   </div>
-                </div>
+                </CompareAccentCard>
               );
             })}
           </section>
@@ -734,7 +848,7 @@ export default async function CompareStocksPage({ params }: PageProps) {
             )}
           </div>
 
-          {/* Visual Comparison Row 2: 5-Year Annual Revenue/FCF Bars + Margins & ROIC Bars */}
+          {/* Visual Comparison Row 2: 5-Year Annual Revenue/FCF/SBC Bars + Margins & ROIC Bars */}
           <CompareFundamentalsCharts
             symbolA={sideA.symbol}
             symbolB={sideB.symbol}
@@ -743,6 +857,7 @@ export default async function CompareStocksPage({ params }: PageProps) {
             revCagrA={mA?.revenueCagr ?? null}
             revCagrB={mB?.revenueCagr ?? null}
           />
+          </ComparePaletteProvider>
 
           {/* Executive Scorecard Summary */}
           <section className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/90 p-4 sm:p-5">

@@ -1,4 +1,7 @@
+'use client';
+
 import React from 'react';
+import { CompareColorChip, useComparePalette } from './ComparePaletteContext';
 
 export interface ComparePillarSet {
   valuation: number | null;
@@ -76,6 +79,7 @@ export function CompareRadarChart({
   pillarsA,
   pillarsB,
 }: CompareRadarChartProps) {
+  const { colorA, colorB } = useComparePalette();
   const hasA = hasAnyScore(pillarsA);
   const hasB = hasAnyScore(pillarsB);
 
@@ -99,15 +103,9 @@ export function CompareRadarChart({
           <h2 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
             6-Pillar Radar Overlay
           </h2>
-          <div className="flex items-center gap-3 text-[11px] font-bold">
-            <span className="inline-flex items-center gap-1.5 text-blue-600 dark:text-blue-400" title={nameA}>
-              <span className="w-2.5 h-2.5 rounded-full bg-blue-600 dark:bg-blue-400" aria-hidden="true" />
-              {symbolA}
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-purple-600 dark:text-purple-400" title={nameB}>
-              <span className="w-2.5 h-2.5 rounded-full bg-purple-600 dark:bg-purple-400" aria-hidden="true" />
-              {symbolB}
-            </span>
+          <div className="flex items-center gap-1" title="Click a ticker to customize chart colors">
+            <CompareColorChip side="a" symbol={symbolA} name={nameA} />
+            <CompareColorChip side="b" symbol={symbolB} name={nameB} />
           </div>
         </div>
 
@@ -157,12 +155,12 @@ export function CompareRadarChart({
             </text>
           ))}
 
-          {/* Company B polygon (drawn first so Company A border sits cleanly on top) */}
+          {/* Company B polygon */}
           {pathB && (
             <path
               d={pathB}
-              fill="rgba(147, 51, 234, 0.16)"
-              stroke="#9333ea"
+              fill={colorB.fillRgba}
+              stroke={colorB.hex}
               strokeWidth={2}
               strokeLinejoin="round"
             />
@@ -172,8 +170,8 @@ export function CompareRadarChart({
           {pathA && (
             <path
               d={pathA}
-              fill="rgba(37, 99, 235, 0.16)"
-              stroke="#2563eb"
+              fill={colorA.fillRgba}
+              stroke={colorA.hex}
               strokeWidth={2}
               strokeLinejoin="round"
             />
@@ -189,7 +187,7 @@ export function CompareRadarChart({
                   cx={x}
                   cy={y}
                   r={3}
-                  fill="#9333ea"
+                  fill={colorB.hex}
                   className="stroke-white dark:stroke-gray-900"
                   strokeWidth={1.2}
                 >
@@ -207,7 +205,7 @@ export function CompareRadarChart({
                   cx={x}
                   cy={y}
                   r={3}
-                  fill="#2563eb"
+                  fill={colorA.hex}
                   className="stroke-white dark:stroke-gray-900"
                   strokeWidth={1.2}
                 >
@@ -240,11 +238,11 @@ export function CompareRadarChart({
                   textAnchor={anchor}
                   className="text-[10px] font-bold tabular-nums"
                 >
-                  <tspan className="fill-blue-600 dark:fill-blue-400">
+                  <tspan fill={colorA.hex}>
                     {scoreA != null ? Math.round(scoreA) : '—'}
                   </tspan>
                   <tspan className="fill-gray-400 dark:fill-gray-500"> vs </tspan>
-                  <tspan className="fill-purple-600 dark:fill-purple-400">
+                  <tspan fill={colorB.hex}>
                     {scoreB != null ? Math.round(scoreB) : '—'}
                   </tspan>
                 </text>
@@ -270,14 +268,20 @@ export function CompareRadarChart({
               <div className="flex-1 flex items-center gap-1.5">
                 <div className="flex-1 h-1.5 rounded-full bg-gray-100 dark:bg-gray-700/80 overflow-hidden flex justify-end">
                   <div
-                    className="h-full rounded-full bg-blue-500 dark:bg-blue-400"
-                    style={{ width: `${Math.max(0, Math.min(100, rA ?? 0))}%` }}
+                    className="h-full rounded-full transition-colors"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, rA ?? 0))}%`,
+                      backgroundColor: colorA.hex,
+                    }}
                   />
                 </div>
                 <div className="flex-1 h-1.5 rounded-full bg-gray-100 dark:bg-gray-700/80 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-purple-500 dark:bg-purple-400"
-                    style={{ width: `${Math.max(0, Math.min(100, rB ?? 0))}%` }}
+                    className="h-full rounded-full transition-colors"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, rB ?? 0))}%`,
+                      backgroundColor: colorB.hex,
+                    }}
                   />
                 </div>
               </div>
@@ -285,9 +289,9 @@ export function CompareRadarChart({
                 {diff == null ? (
                   <span className="text-gray-400">—</span>
                 ) : diff > 0 ? (
-                  <span className="text-blue-600 dark:text-blue-400">{symbolA} +{diff}</span>
+                  <span style={{ color: colorA.hex }}>{symbolA} +{diff}</span>
                 ) : diff < 0 ? (
-                  <span className="text-purple-600 dark:text-purple-400">{symbolB} +{Math.abs(diff)}</span>
+                  <span style={{ color: colorB.hex }}>{symbolB} +{Math.abs(diff)}</span>
                 ) : (
                   <span className="text-gray-400">Tie</span>
                 )}

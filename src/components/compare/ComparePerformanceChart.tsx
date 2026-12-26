@@ -11,12 +11,15 @@ import {
   CartesianGrid,
   ReferenceLine,
 } from 'recharts';
+import { CompareColorChip, useComparePalette } from './ComparePaletteContext';
 
 interface RawCandle {
   t: number;
   c: number;
   pe?: number | null;
   ps?: number | null;
+  evEbit?: number | null;
+  fcfYield?: number | null;
 }
 
 interface ComparePerformanceChartProps {
@@ -27,7 +30,7 @@ interface ComparePerformanceChartProps {
 }
 
 type PeriodKey = '3M' | '6M' | 'YTD' | '1Y' | '3Y' | '5Y' | 'ALL';
-type ChartMode = 'perf' | 'pe' | 'ps';
+type ChartMode = 'perf' | 'pe' | 'ps' | 'evEbit' | 'fcfYield';
 
 const PERIODS: PeriodKey[] = ['3M', '6M', 'YTD', '1Y', '3Y', '5Y', 'ALL'];
 const HORIZON_STRIP: Array<{ key: Exclude<PeriodKey, 'ALL'>; label: string }> = [
@@ -78,10 +81,12 @@ function fmtSignedPct(v: number | null | undefined): string {
   return `${n >= 0 ? '+' : ''}${n.toFixed(1)}%`;
 }
 
-/**
- * Aligns two weekly candle series onto shared calendar week buckets (UTC Monday)
- * so both stocks compare cleanly across identical dates.
- */
+function fmtDollarGrowth(retPct: number | null): string | null {
+  if (retPct == null || !Number.isFinite(retPct)) return null;
+  const val = Math.max(0, 10000 * (1 + retPct / 100));
+  return `$${Math.round(val).toLocaleString('en-US')}`;
+}
+
 function weekKey(ts: number): number {
   const d = new Date(ts);
   const day = d.getUTCDay();
@@ -94,7 +99,6 @@ function computeReturnPct(candles: RawCandle[], period: Exclude<PeriodKey, 'ALL'
   const last = candles[candles.length - 1]!;
   if (!last.c || last.c <= 0) return null;
   const cutoff = cutoffForPeriod(period, last.t);
-  // Require the series to cover at least 85% of the requested horizon
   if (candles[0]!.t > cutoff + 45 * MS_DAY) return null;
   const base = candles.find((c) => c.t >= cutoff && c.c > 0);
   if (!base || base.t === last.t || base.c <= 0) return null;
@@ -107,6 +111,7 @@ export function ComparePerformanceChart({
   nameA,
   nameB,
 }: ComparePerformanceChartProps) {
+  const { colorA, colorB } = useComparePalette();
   const [candlesA, setCandlesA] = useState<RawCandle[]>([]);
   const [candlesB, setCandlesB] = useState<RawCandle[]>([]);
   const [loading, setLoading] = useState(true);
@@ -153,8 +158,15 @@ export function ComparePerformanceChart({
     () => candlesA.some((c) => c.ps != null && c.ps > 0) && candlesB.some((c) => c.ps != null && c.ps > 0),
     [candlesA, candlesB]
   );
+  const hasEvEbitData = useMemo(
+    () => candlesA.some((c) => c.evEbit != null && c.evEbit > 0) && candlesB.some((c) => c.evEbit != null && c.evEbit > 0),
+    [candlesA, candlesB]
+  );
+  const hasFcfYieldData = useMemo(
+    () => candlesA.some((c) => c.fcfYield != null) && candlesB.some((c) => c.fcfYield != null),
+    [candlesA, candlesB]
+  );
 
-  // Build aligned time series for the active period and mode
   const { series, latestA, latestB, showYear } = useMemo(() => {
     const mapA = new Map<number, RawCandle>();
     const mapB = new Map<number, RawCandle>();
@@ -192,9 +204,15 @@ export function ComparePerformanceChart({
       } else if (mode === 'pe') {
         valA = a.pe != null && a.pe > 0 && a.pe < 250 ? Number(a.pe.toFixed(2)) : null;
         valB = b.pe != null && b.pe > 0 && b.pe < 250 ? Number(b.pe.toFixed(2)) : null;
-      } else {
+      } else if (mode === 'ps') {
         valA = a.ps != null && a.ps > 0 && a.ps < 150 ? Number(a.ps.toFixed(2)) : null;
         valB = b.ps != null && b.ps > 0 && b.ps < 150 ? Number(b.ps.toFixed(2)) : null;
+      } else if (mode === 'evEbit') {
+        valA = a.evEbit != null && a.evEbit > 0 && a.evEbit < 250 ? Number(a.evEbit.toFixed(2)) : null;
+        valB = b.evEbit != null && b.evEbit > 0 && b.evEbit < 250 ? Number(b.evEbit.toFixed(2)) : null;
+      } else {
+        valA = a.fcfYield != null && a.fcfYield > -0.5 && a.fcfYield < 0.5 ? Number((a.fcfYield * 100).toFixed(2)) : null;
+        valB = b.fcfYield != null && b.fcfYield > -0.5 && b.fcfYield < 0.5 ? Number((b.fcfYield * 100).toFixed(2)) : null;
       }
 
       return {
@@ -229,6 +247,26 @@ export function ComparePerformanceChart({
   );
 
   const spread = latestA != null && latestB != null ? latestA - latestB : null;
+  const growth10kA = mode === 'perf' ? fmtDollarGrowth(latestA) : null;
+  const growth10kB = mode === 'perf' ? fmtDollarGrowth(latestB) : null;
+
+  const formatMetricVal = (v: number | null) => {
+    if (v == null) return '—';
+    if (mode === 'perf') return fmtSignedPct(v);
+    if (mode === 'fcfYield') return `${v.toFixed(1)}%`;
+    return `${v.toFixed(1)}×`;
+  };
+
+  const titleLabel =
+    mode === 'perf'
+      ? `Stock Performance (${period})`
+      : mode === 'pe'
+        ? `Historical P/E Multiple (${period})`
+        : mode === 'ps'
+          ? `Historical P/S Multiple (${period})`
+          : mode === 'evEbit'
+            ? `Historical EV/EBIT (${period})`
+            : `Historical FCF Yield (${period})`;
 
   return (
     <section
@@ -237,55 +275,47 @@ export function ComparePerformanceChart({
     >
       <div>
         {/* Header: Title + Mode Switch + Period Pills */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 mb-3">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {mode === 'perf'
-                  ? `Stock Performance (${period})`
-                  : mode === 'pe'
-                    ? `Historical P/E Multiple (${period})`
-                    : `Historical P/S Multiple (${period})`}
+                {titleLabel}
               </h2>
               {spread != null && mode === 'perf' && (
                 <span
-                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums ${
-                    spread >= 0
-                      ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
-                      : 'bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300'
-                  }`}
+                  className="text-[11px] font-bold px-2 py-0.5 rounded-full tabular-nums"
+                  style={{
+                    backgroundColor: spread >= 0 ? colorA.softBg : colorB.softBg,
+                    color: spread >= 0 ? colorA.hex : colorB.hex,
+                  }}
                 >
                   {spread >= 0 ? symbolA : symbolB} +{Math.abs(spread).toFixed(1)}pp
                 </span>
               )}
             </div>
 
-            {/* Live headline values */}
-            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-bold tabular-nums">
-              <span className="inline-flex items-center gap-1.5 text-blue-600 dark:text-blue-400" title={nameA}>
-                <span className="w-2.5 h-2.5 rounded-full bg-blue-600 dark:bg-blue-400" aria-hidden="true" />
-                {symbolA}:{' '}
-                {latestA == null
-                  ? '—'
-                  : mode === 'perf'
-                    ? fmtSignedPct(latestA)
-                    : `${latestA.toFixed(1)}×`}
+            {/* Live headline values + clickable color chips */}
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold tabular-nums">
+              <span className="inline-flex items-center gap-0.5">
+                <CompareColorChip side="a" symbol={symbolA} name={nameA} />
+                <span style={{ color: colorA.hex }}>{formatMetricVal(latestA)}</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 text-purple-600 dark:text-purple-400" title={nameB}>
-                <span className="w-2.5 h-2.5 rounded-full bg-purple-600 dark:bg-purple-400" aria-hidden="true" />
-                {symbolB}:{' '}
-                {latestB == null
-                  ? '—'
-                  : mode === 'perf'
-                    ? fmtSignedPct(latestB)
-                    : `${latestB.toFixed(1)}×`}
+              <span className="inline-flex items-center gap-0.5">
+                <CompareColorChip side="b" symbol={symbolB} name={nameB} />
+                <span style={{ color: colorB.hex }}>{formatMetricVal(latestB)}</span>
               </span>
+              {growth10kA && growth10kB && (
+                <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
+                  $10k → <strong style={{ color: colorA.hex }}>{growth10kA}</strong> vs{' '}
+                  <strong style={{ color: colorB.hex }}>{growth10kB}</strong>
+                </span>
+              )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {/* Metric mode segmented toggle */}
-            <div className="inline-flex rounded-lg bg-gray-100 dark:bg-gray-900/70 p-0.5 text-[11px] font-semibold">
+            <div className="inline-flex flex-wrap rounded-lg bg-gray-100 dark:bg-gray-900/70 p-0.5 text-[11px] font-semibold">
               <button
                 type="button"
                 onClick={() => setMode('perf')}
@@ -323,6 +353,32 @@ export function ComparePerformanceChart({
                   P/S
                 </button>
               )}
+              {hasEvEbitData && (
+                <button
+                  type="button"
+                  onClick={() => setMode('evEbit')}
+                  className={`px-2 py-1 rounded-md transition-colors ${
+                    mode === 'evEbit'
+                      ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-xs'
+                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                  }`}
+                >
+                  EV/EBIT
+                </button>
+              )}
+              {hasFcfYieldData && (
+                <button
+                  type="button"
+                  onClick={() => setMode('fcfYield')}
+                  className={`px-2 py-1 rounded-md transition-colors ${
+                    mode === 'fcfYield'
+                      ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-xs'
+                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                  }`}
+                >
+                  FCF %
+                </button>
+              )}
             </div>
 
             {/* Period selector */}
@@ -334,7 +390,7 @@ export function ComparePerformanceChart({
                   onClick={() => setPeriod(p)}
                   className={`px-2 py-1 rounded-md transition-colors ${
                     period === p
-                      ? 'bg-blue-600 text-white shadow-xs'
+                      ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 shadow-xs'
                       : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                   }`}
                 >
@@ -372,14 +428,18 @@ export function ComparePerformanceChart({
                 <YAxis
                   orientation="right"
                   tickFormatter={(v: number) =>
-                    mode === 'perf' ? `${v >= 0 ? '+' : ''}${Math.round(v)}%` : `${v.toFixed(0)}×`
+                    mode === 'perf'
+                      ? `${v >= 0 ? '+' : ''}${Math.round(v)}%`
+                      : mode === 'fcfYield'
+                        ? `${v.toFixed(0)}%`
+                        : `${v.toFixed(0)}×`
                   }
                   tick={{ fontSize: 11, fill: '#94a3b8' }}
                   tickLine={false}
                   axisLine={false}
                   width={48}
                 />
-                {mode === 'perf' && (
+                {(mode === 'perf' || mode === 'fcfYield') && (
                   <ReferenceLine y={0} stroke="#94a3b8" strokeDasharray="4 4" strokeWidth={1} />
                 )}
                 <Tooltip
@@ -402,23 +462,19 @@ export function ComparePerformanceChart({
                         </div>
                         <div className="space-y-1 tabular-nums">
                           <div className="flex items-center justify-between gap-4">
-                            <span className="font-bold text-blue-600 dark:text-blue-400">{symbolA}</span>
+                            <span className="font-bold" style={{ color: colorA.hex }}>{symbolA}</span>
                             <span className="font-bold text-gray-900 dark:text-white">
                               {mode === 'perf'
                                 ? `${fmtSignedPct(row.valA)} ($${row.priceA.toFixed(2)})`
-                                : row.valA != null
-                                  ? `${row.valA.toFixed(1)}×`
-                                  : '—'}
+                                : formatMetricVal(row.valA)}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-4">
-                            <span className="font-bold text-purple-600 dark:text-purple-400">{symbolB}</span>
+                            <span className="font-bold" style={{ color: colorB.hex }}>{symbolB}</span>
                             <span className="font-bold text-gray-900 dark:text-white">
                               {mode === 'perf'
                                 ? `${fmtSignedPct(row.valB)} ($${row.priceB.toFixed(2)})`
-                                : row.valB != null
-                                  ? `${row.valB.toFixed(1)}×`
-                                  : '—'}
+                                : formatMetricVal(row.valB)}
                             </span>
                           </div>
                           {diff != null && mode === 'perf' && (
@@ -438,10 +494,10 @@ export function ComparePerformanceChart({
                   type="monotone"
                   dataKey="valA"
                   name={symbolA}
-                  stroke="#2563eb"
+                  stroke={colorA.hex}
                   strokeWidth={2.2}
                   dot={false}
-                  activeDot={{ r: 4, fill: '#2563eb' }}
+                  activeDot={{ r: 4, fill: colorA.hex }}
                   connectNulls
                   isAnimationActive={false}
                 />
@@ -449,10 +505,10 @@ export function ComparePerformanceChart({
                   type="monotone"
                   dataKey="valB"
                   name={symbolB}
-                  stroke="#9333ea"
+                  stroke={colorB.hex}
                   strokeWidth={2.2}
                   dot={false}
-                  activeDot={{ r: 4, fill: '#9333ea' }}
+                  activeDot={{ r: 4, fill: colorB.hex }}
                   connectNulls
                   isAnimationActive={false}
                 />
@@ -464,11 +520,11 @@ export function ComparePerformanceChart({
 
       {/* Multi-Horizon Return Comparison Strip */}
       <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700/70">
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
           {horizons.map((h) => {
             const winA = h.retA != null && h.retB != null && h.retA > h.retB + 0.05;
             const winB = h.retA != null && h.retB != null && h.retB > h.retA + 0.05;
-            const isSelected = period === h.key;
+            const isSelected = period === h.key && mode === 'perf';
             return (
               <button
                 key={h.key}
@@ -477,10 +533,10 @@ export function ComparePerformanceChart({
                   setMode('perf');
                   setPeriod(h.key);
                 }}
-                className={`rounded-lg border px-2 py-1.5 text-left transition-colors ${
-                  isSelected && mode === 'perf'
-                    ? 'border-blue-400 dark:border-blue-600 bg-blue-50/50 dark:bg-blue-950/30'
-                    : 'border-gray-200/80 dark:border-gray-700/70 bg-gray-50/60 dark:bg-gray-900/30 hover:border-gray-300 dark:hover:border-gray-600'
+                className={`rounded-lg border px-2.5 py-1.5 text-left transition-colors ${
+                  isSelected
+                    ? 'border-gray-900 dark:border-gray-300 bg-gray-50 dark:bg-gray-900/60'
+                    : 'border-gray-200/80 dark:border-gray-700/70 bg-gray-50/50 dark:bg-gray-900/30 hover:border-gray-300 dark:hover:border-gray-600'
                 }`}
               >
                 <div className="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
@@ -488,25 +544,25 @@ export function ComparePerformanceChart({
                 </div>
                 <div className="space-y-0.5 text-[11px] tabular-nums">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-blue-600 dark:text-blue-400 font-semibold">{symbolA}</span>
+                    <span className="font-semibold" style={{ color: colorA.hex }}>{symbolA}</span>
                     <span
-                      className={`font-bold ${
+                      className={
                         winA
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-gray-700 dark:text-gray-300'
-                      }`}
+                          ? 'font-bold text-gray-900 dark:text-white underline decoration-emerald-500 decoration-2 underline-offset-2'
+                          : 'font-semibold text-gray-600 dark:text-gray-400'
+                      }
                     >
                       {fmtSignedPct(h.retA)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-purple-600 dark:text-purple-400 font-semibold">{symbolB}</span>
+                    <span className="font-semibold" style={{ color: colorB.hex }}>{symbolB}</span>
                     <span
-                      className={`font-bold ${
+                      className={
                         winB
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-gray-700 dark:text-gray-300'
-                      }`}
+                          ? 'font-bold text-gray-900 dark:text-white underline decoration-emerald-500 decoration-2 underline-offset-2'
+                          : 'font-semibold text-gray-600 dark:text-gray-400'
+                      }
                     >
                       {fmtSignedPct(h.retB)}
                     </span>

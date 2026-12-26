@@ -25,6 +25,8 @@ const { formatHeroCompanyName } = require('@/components/company/analysis/section
 const { CompareRadarChart } = require('@/components/compare/CompareRadarChart');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { CompareFundamentalsCharts } = require('@/components/compare/CompareFundamentalsCharts');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { ComparePaletteProvider } = require('@/components/compare/ComparePaletteContext');
 
 function setInputValue(input: HTMLInputElement, value: string) {
   const nativeSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
@@ -272,26 +274,54 @@ describe('Full-app FE audit regression tests', () => {
   });
 
   describe('CompareRadarChart & CompareFundamentalsCharts', () => {
-    it('renders two overlaid 6-pillar radar polygons and all 6 axes including Moat', () => {
+    beforeEach(() => {
+      window.localStorage.clear();
+    });
+
+    it('defaults to Green & Orange, persists user color picks in localStorage, and overlays 6 axes including Moat', () => {
       act(() => {
         root.render(
-          React.createElement(CompareRadarChart, {
-            symbolA: 'GOOGL',
-            symbolB: 'MSFT',
-            nameA: 'Alphabet',
-            nameB: 'Microsoft',
-            pillarsA: { valuation: 59, growth: 77, profitability: 94, health: 99, quality: 71, moat: 94 },
-            pillarsB: { valuation: 41, growth: 72, profitability: 96, health: 91, quality: 88, moat: 98 },
-          })
+          React.createElement(
+            ComparePaletteProvider,
+            null,
+            React.createElement(CompareRadarChart, {
+              symbolA: 'AMD',
+              symbolB: 'NVDA',
+              nameA: 'AMD',
+              nameB: 'Nvidia',
+              pillarsA: { valuation: 23, growth: 61, profitability: 66, health: 99, quality: 83, moat: 49 },
+              pillarsB: { valuation: 84, growth: 83, profitability: 100, health: 99, quality: 58, moat: 96 },
+            })
+          )
         );
       });
 
       const paths = container.querySelectorAll('svg path');
       expect(paths.length).toBe(2);
+      // Default colors: Green (#16a34a) for A, Orange (#ea580c) for B
+      expect(paths[0]?.getAttribute('stroke')).toBe('#ea580c');
+      expect(paths[1]?.getAttribute('stroke')).toBe('#16a34a');
       expect(container.textContent).toContain('6-Pillar Radar Overlay');
       expect(container.textContent).toContain('Moat');
-      expect(container.textContent).toContain('GOOGL +18');
-      expect(container.textContent).toContain('MSFT +17');
+      expect(container.textContent).toContain('NVDA +61');
+      expect(container.textContent).toContain('AMD +25');
+
+      // Open palette on AMD chip and pick Blue
+      const amdChip = container.querySelector('button[aria-label*="Change color for AMD"]') as HTMLButtonElement;
+      expect(amdChip).not.toBeNull();
+      act(() => {
+        amdChip.click();
+      });
+      const blueOpt = container.querySelector('button[aria-label="Set AMD color to Blue"]') as HTMLButtonElement;
+      expect(blueOpt).not.toBeNull();
+      act(() => {
+        blueOpt.click();
+      });
+      expect(container.querySelectorAll('svg path')[1]?.getAttribute('stroke')).toBe('#2563eb');
+      expect(window.localStorage.setItem).toHaveBeenCalledWith(
+        'pmp_compare_colors_v1',
+        JSON.stringify({ a: 'blue', b: 'orange' })
+      );
     });
 
     it('renders 5-year revenue/FCF bars and switches series cleanly', () => {
