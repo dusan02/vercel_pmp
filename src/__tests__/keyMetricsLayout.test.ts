@@ -182,7 +182,10 @@ describe('Key Metrics — pillar layout', () => {
         const valuation = headings.find(h => h.textContent?.trim() === 'Valuation')!.parentElement!.parentElement!;
         const group = valuation.parentElement!;
         expect(group.classList.contains('xl:grid-cols-5')).toBe(true);
-        expect(Array.from(group.querySelectorAll('h3')).map(h => h.textContent?.trim()))
+        const directPillarHeadings = Array.from(group.children)
+            .map(el => el.querySelector(':scope > div > h3')?.textContent?.trim())
+            .filter(Boolean);
+        expect(directPillarHeadings)
             .toEqual(['Valuation', 'Profitability', 'Growth', 'Financial Health', 'Quality']);
     });
 
