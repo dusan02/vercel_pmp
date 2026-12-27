@@ -2,6 +2,7 @@ import { prisma } from '@/lib/db/prisma';
 import { applySplitAdjustments, applyPostSplitAdjustment } from '@/lib/utils/splitAdjustment';
 import { isSuspiciousShareCount } from '@/lib/utils/shareCount';
 import { dedupeShareClasses } from '@/lib/companyNames';
+import { NON_PUBLIC_EQUITY_EXCLUSION_SYMBOLS } from '@/lib/universe/assetClassification';
 import { derivePillarInputs, derivePillarsAsOf } from '@/services/analysis/pillarInputs';
 import { sanitizeCashAndEquivalents, deriveEffectiveTotalLiabilities } from '@/services/analysis/financialsExtraction';
 
@@ -46,7 +47,11 @@ export async function fetchPeers(
     if (!sector) return [];
     // Over-fetch so share-class dedup (GOOG/GOOGL, BRK.A/BRK.B) still leaves 4
     const peerTickers = await prisma.ticker.findMany({
-        where: { sector, symbol: { not: symbol } },
+        where: {
+            sector,
+            assetType: 'STOCK',
+            symbol: { notIn: [symbol, ...NON_PUBLIC_EQUITY_EXCLUSION_SYMBOLS] },
+        },
         select: { symbol: true, name: true },
         take: 10,
         orderBy: { lastMarketCap: 'desc' },

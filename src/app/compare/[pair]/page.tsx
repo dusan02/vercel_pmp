@@ -4,7 +4,8 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { prisma } from '@/lib/db/prisma';
 import { computeMetrics, fetchPeers, TICKER_SELECT } from '@/services/analysisCompute';
 import { getAnalysisQuote } from '@/lib/analysis/pageData';
-import { getCompanyName } from '@/lib/companyNames';
+import { getCompanyName, dedupeShareClasses } from '@/lib/companyNames';
+import { isPublicEquity } from '@/lib/universe/assetClassification';
 import { generateBreadcrumbSchema, generatePageMetadata, shortName } from '@/lib/seo/metadata';
 import {
   buildCompareFaq,
@@ -625,15 +626,25 @@ export default async function CompareStocksPage({ params }: PageProps) {
     }
   }
 
-  // Related comparison links built from both tickers' sector peers
+  // Related comparison links built from both tickers' sector peers (public equities only,
+  // excluding private/pre-IPO instruments like ANT/SPCX and sibling share classes like GOOGL vs GOOG).
   const relatedMap = new Map<string, { slug: string; a: string; b: string }>();
+  const validPeerFor = (anchorSym: string, anchorName: string, otherSym: string, cand: string) => {
+    if (cand === anchorSym || cand === otherSym) return false;
+    if (!isPublicEquity({ symbol: cand })) return false;
+    const deduped = dedupeShareClasses(
+      [{ symbol: anchorSym, name: anchorName }, { symbol: cand, name: getCompanyName(cand) }],
+      2,
+    );
+    return deduped.some((d) => d.symbol === cand);
+  };
   for (const p of sideA.peers) {
-    if (p === sideB.symbol || p === sideA.symbol) continue;
+    if (!validPeerFor(sideA.symbol, sideA.name, sideB.symbol, p)) continue;
     const slug = buildCompareSlug(sideA.symbol, p);
     if (!relatedMap.has(slug)) relatedMap.set(slug, { slug, a: sideA.symbol, b: p });
   }
   for (const p of sideB.peers) {
-    if (p === sideA.symbol || p === sideB.symbol) continue;
+    if (!validPeerFor(sideB.symbol, sideB.name, sideA.symbol, p)) continue;
     const slug = buildCompareSlug(sideB.symbol, p);
     if (!relatedMap.has(slug)) relatedMap.set(slug, { slug, a: sideB.symbol, b: p });
   }

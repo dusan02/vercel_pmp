@@ -1,6 +1,10 @@
 import { prisma } from '@/lib/db/prisma';
 import { getCachedData, setCachedData } from '@/lib/redis/operations';
 import { downsampleSeries, RANGE_FILTERS, SCORE_FILTERS, ADVANCED_FILTERS, ANALYSIS_SORT_FIELDS, VERDICT_FILTERS, VERDICT_PARAM_VALUES, MARKET_CAP_PRESETS, parseScreenerSearch } from '@/lib/utils/screener';
+import {
+    NON_PUBLIC_EQUITY_EXCLUSION_SYMBOLS,
+    PRIVATE_PRE_IPO_SYMBOLS,
+} from '@/lib/universe/assetClassification';
 import { computeTrendSignal, type TrendSignal } from '@/lib/analysis/trendSignal';
 import { getTrendQualifiedSymbols } from '@/lib/analysis/trendUniverse';
 
@@ -196,8 +200,16 @@ export async function runScreener(searchParams: URLSearchParams): Promise<Record
     try {
         // ── Base query: Ticker (ALL active stocks with a price and market cap) ──
         const tickerWhere: any = { lastPrice: { gt: 0 }, lastMarketCap: { gt: 0 } };
-        if (excludeEtfs) tickerWhere.assetType = 'STOCK';
         const andClauses: any[] = [];
+        if (excludeEtfs) {
+            tickerWhere.assetType = 'STOCK';
+            andClauses.push({ symbol: { notIn: [...NON_PUBLIC_EQUITY_EXCLUSION_SYMBOLS] } });
+        } else if (!q) {
+            // Private/pre-IPO tickers (ANT, SPCX) never appear in default public screener rankings
+            // unless explicitly searched by symbol/name.
+            andClauses.push({ assetType: { notIn: ['PRIVATE', 'PRIVATE_PRE_IPO'] } });
+            andClauses.push({ symbol: { notIn: Array.from(PRIVATE_PRE_IPO_SYMBOLS) } });
+        }
         if (sector) tickerWhere.sector = sector;
         if (industry) tickerWhere.industry = industry;
         if (q) {

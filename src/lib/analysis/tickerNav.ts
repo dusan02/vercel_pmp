@@ -13,6 +13,7 @@
  */
 import { prisma } from '@/lib/db/prisma';
 import { BoundedTtlLruCache } from '@/lib/cache/boundedLruCache';
+import { NON_PUBLIC_EQUITY_EXCLUSION_SYMBOLS } from '@/lib/universe/assetClassification';
 
 export type NavDimension = 'market_cap' | 'sector' | 'industry';
 
@@ -44,7 +45,12 @@ export interface TickerNavSeed {
 
 const EMPTY: NavModeResult = { available: false, label: null, prev: null, next: null };
 
-const ELIGIBLE = { analysisCache: { isNot: null }, lastMarketCap: { gt: 0 } } as const;
+const ELIGIBLE = {
+    analysisCache: { isNot: null },
+    lastMarketCap: { gt: 0 },
+    assetType: 'STOCK',
+    symbol: { notIn: [...NON_PUBLIC_EQUITY_EXCLUSION_SYMBOLS] },
+} as const;
 
 /** The row immediately before `symbol` in (mcap DESC, symbol ASC) order. */
 function prevNeighbor(symbol: string, mcap: number, extraWhere: object) {

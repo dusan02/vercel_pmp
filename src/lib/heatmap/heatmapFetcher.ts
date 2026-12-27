@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db/prisma';
+import { NON_PUBLIC_EQUITY_EXCLUSION_SYMBOLS } from '@/lib/universe/assetClassification';
 import { SessionPrice, DailyRef } from '@prisma/client';
 import { resolveTickerIdentity } from '@/lib/utils/tickerIdentity';
 import { getCacheKey } from '@/lib/redis/keys';
@@ -66,7 +67,11 @@ export async function fetchTickers(maxTickers: number): Promise<{
   tickerSymbols: string[];
 }> {
   const tickers = await prisma.ticker.findMany({
-    where: { inHeatmap: true, assetType: 'STOCK', symbol: { notIn: ['GOOG', 'BRK.A'] } },
+    where: {
+      inHeatmap: true,
+      assetType: 'STOCK',
+      symbol: { notIn: ['GOOG', 'BRK.A', ...NON_PUBLIC_EQUITY_EXCLUSION_SYMBOLS] },
+    },
     select: {
       symbol: true,
       name: true,
