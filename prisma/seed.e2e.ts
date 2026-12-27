@@ -34,6 +34,7 @@ const E2E_TICKERS: SeedTickerSpec[] = [
   { symbol: 'PG', name: 'The Procter & Gamble Company', sector: 'Consumer Defensive', industry: 'Household & Personal Products', price: 171.2, changePct: 0.29, marketCapB: 403, sharesM: 2354, volume: 5_600_000, peRatio: 26.5 },
   { symbol: 'JNJ', name: 'Johnson & Johnson', sector: 'Healthcare', industry: 'Drug Manufacturers - General', price: 154.9, changePct: -0.34, marketCapB: 373, sharesM: 2408, volume: 6_700_000, peRatio: 16.8 },
   { symbol: 'CAT', name: 'Caterpillar Inc.', sector: 'Industrials', industry: 'Farm & Heavy Construction Machinery', price: 392.5, changePct: 1.64, marketCapB: 190, sharesM: 484, volume: 2_600_000, peRatio: 18.1 },
+  { symbol: 'BRK.B', name: 'BERKSHIRE HATHAWAY Class B', sector: 'Financial Services', industry: 'Fire, Marine & Casualty Insurance', price: 587.65, changePct: 0.38, marketCapB: 1258, sharesM: 2141, volume: 4_100_000, peRatio: 16.2 },
 ];
 
 /** Return UTC midnight for the most recent weekday (Mon–Fri) <= refDate. */
