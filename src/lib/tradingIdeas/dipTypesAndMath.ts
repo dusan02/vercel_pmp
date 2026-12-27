@@ -652,6 +652,8 @@ export interface SemaforEvaluation {
 export interface TrancheLevelPlan {
   trancheNumber: 1 | 2 | 3;
   weightPct: number; // 28, 28, 44
+  /** Accurate short UI tag — '200W' only when T3 actually targets weeklySma200, else 'Deep Sup' */
+  shortLabel?: '50W' | 'Sup' | '200W' | 'Deep Sup';
   labelSk: string;
   triggerConditionSk: string;
   masterTriggerPrice: number;

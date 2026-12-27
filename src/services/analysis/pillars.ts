@@ -225,7 +225,8 @@ function valuationThirdLeg(i: PillarInputs): PillarLeg {
     if (!profitable) {
         return leg('psRatio', 'P/S (no earnings)', i.psRatio, score(i.psRatio, PS, V_MISSING), fmtX(i.psRatio));
     }
-    const pe = i.forwardPe != null && i.forwardPe > 0 ? i.forwardPe : i.currentPe!;
+    const useFwd = i.forwardPe != null && i.forwardPe > 0;
+    const pe = useFwd ? i.forwardPe! : i.currentPe!;
     const g = pegGrowth(i);
     if (g == null) {
         return leg('peg', 'PEG (PMP: P/E ÷ growth)', null, V_MISSING, 'n/a');
@@ -233,7 +234,7 @@ function valuationThirdLeg(i: PillarInputs): PillarLeg {
     const div = Math.max(g, PEG_GROWTH_FLOOR);
     const peg = pe / div;
     return leg('peg', 'PEG (PMP: P/E ÷ growth)', peg, interpolate(peg, PEG),
-        `${peg.toFixed(2)} · ${pe.toFixed(1)}× ÷ ${g < PEG_GROWTH_FLOOR ? `${PEG_GROWTH_FLOOR}% floor` : `${g.toFixed(0)}%`}`);
+        `${peg.toFixed(2)} · ${useFwd ? 'Fwd ' : 'TTM '}${pe.toFixed(1)}× ÷ ${g < PEG_GROWTH_FLOOR ? `${PEG_GROWTH_FLOOR}% floor` : `${g.toFixed(0)}%`}`);
 }
 
 /** Beneish leg with the hyper-growth guard (see BENEISH_GROWTH_GUARD_PCT). */

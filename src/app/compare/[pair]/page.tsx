@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { prisma } from '@/lib/db/prisma';
 import { computeMetrics, fetchPeers, TICKER_SELECT } from '@/services/analysisCompute';
+import { getAnalysisQuote } from '@/lib/analysis/pageData';
 import { getCompanyName } from '@/lib/companyNames';
 import { generateBreadcrumbSchema, generatePageMetadata, shortName } from '@/lib/seo/metadata';
 import {
@@ -60,16 +61,29 @@ interface SideData {
 }
 
 async function loadSide(symbol: string): Promise<SideData | null> {
-  const ticker = await prisma.ticker.findUnique({
-    where: { symbol },
-    select: TICKER_SELECT,
-  });
+  const [ticker, lastClosedRef] = await Promise.all([
+    prisma.ticker.findUnique({
+      where: { symbol },
+      select: TICKER_SELECT,
+    }),
+    prisma.dailyRef.findFirst({
+      where: { symbol, regularClose: { not: null, gt: 0 } },
+      orderBy: { date: 'desc' },
+      select: { previousClose: true, regularClose: true },
+    }),
+  ]);
   if (!ticker) return null;
 
   const [metrics, peers] = await Promise.all([
     computeMetrics(symbol, ticker),
-    fetchPeers(symbol, ticker.sector ?? null),
+    fetchPeers(symbol, ticker.sector ?? null, ticker.name ?? null),
   ]);
+
+  const quote = getAnalysisQuote({
+    lastPrice: ticker.lastPrice ?? null,
+    lastChangePct: ticker.lastChangePct ?? null,
+    lastClosedRef,
+  });
 
   const fullName = ticker.name || getCompanyName(symbol);
   return {
@@ -78,8 +92,8 @@ async function loadSide(symbol: string): Promise<SideData | null> {
     short: shortName(fullName),
     sector: ticker.sector ?? null,
     industry: ticker.industry ?? null,
-    price: ticker.lastPrice ?? null,
-    changePct: ticker.lastChangePct ?? null,
+    price: quote.price ?? ticker.lastPrice ?? null,
+    changePct: quote.changePct ?? ticker.lastChangePct ?? null,
     marketCapB: ticker.lastMarketCap ?? null,
     metrics,
     peers,
@@ -252,14 +266,19 @@ export default async function CompareStocksPage({ params }: PageProps) {
         ? mB.finnhub.netMargin / 100
         : null;
 
+  // Own TTM ROE first (matching Hero & KeyMetricsTable), Finnhub fallback only when unavailable.
   const roeA =
     mA?.balanceSheet?.totalEquity != null && mA.balanceSheet.totalEquity <= 0
       ? null
-      : (mA?.finnhub?.roe != null ? mA.finnhub.roe / 100 : null);
+      : mA?.ttm?.netIncome != null && mA?.balanceSheet?.totalEquity != null && mA.balanceSheet.totalEquity > 0
+        ? mA.ttm.netIncome / mA.balanceSheet.totalEquity
+        : (mA?.finnhub?.roe != null ? mA.finnhub.roe / 100 : null);
   const roeB =
     mB?.balanceSheet?.totalEquity != null && mB.balanceSheet.totalEquity <= 0
       ? null
-      : (mB?.finnhub?.roe != null ? mB.finnhub.roe / 100 : null);
+      : mB?.ttm?.netIncome != null && mB?.balanceSheet?.totalEquity != null && mB.balanceSheet.totalEquity > 0
+        ? mB.ttm.netIncome / mB.balanceSheet.totalEquity
+        : (mB?.finnhub?.roe != null ? mB.finnhub.roe / 100 : null);
 
   // Both AnalysisCache.roic and FinnhubMetrics.roic are stored as percentages (e.g. 23.1 = 23.1%)
   const roicA = mA?.roic ?? mA?.finnhub?.roic ?? null;

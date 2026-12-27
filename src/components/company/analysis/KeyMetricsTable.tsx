@@ -181,18 +181,44 @@ export function buildMetrics(data: AnalysisData) {
         pfcf = fh.priceFreeCashFlow;
         pfcfSource = 'finnhub';
     }
+    // Canonical own-statement EV/Sales, Cash/Share, Book Value/Share (same
+    // snapshot & share-count basis as P/S, P/B, and Balance Sheet).
+    // Guard Finnhub per-share fallbacks against Class A/B unit leaks (>20x share price).
+    const shareCountForPs = bs?.sharesOutstanding != null && bs.sharesOutstanding > 0
+        ? bs.sharesOutstanding
+        : (data.ticker?.sharesOutstanding != null && data.ticker.sharesOutstanding > 0
+            ? data.ticker.sharesOutstanding
+            : null);
+    const livePriceForGuard = data.ticker?.lastPrice ?? null;
+    const isSanePerShare = (v: number | null | undefined) =>
+        v != null && Number.isFinite(v) && (livePriceForGuard == null || livePriceForGuard <= 0 || Math.abs(v) <= livePriceForGuard * 20);
+
+    const ourEvNow = mcap != null && bs?.netDebt != null ? mcap + bs.netDebt : null;
+    const ourEvSales = m?.evSales ?? (ourEvNow != null && ourEvNow > 0 && ttmRev != null && ttmRev > 0 ? ourEvNow / ttmRev : null);
+    const evSales = ourEvSales ?? (ttmRev == null ? (fh?.evSales ?? null) : null);
+
+    const ourCps = m?.cashPerShare ?? (bs?.cash != null && shareCountForPs != null ? bs.cash / shareCountForPs : null);
+    const cps = ourCps ?? (isSanePerShare(fh?.cashPerShare) ? fh!.cashPerShare! : null);
+
+    const ourBvps = m?.bookValuePerShare ?? (bs?.totalEquity != null && shareCountForPs != null ? bs.totalEquity / shareCountForPs : null);
+    const bvps = ourBvps ?? (isSanePerShare(fh?.bookValuePerShare) ? fh!.bookValuePerShare! : null);
+
     // Finnhub-only fields — no own-statement source, shown as fetched
     // (percent-basis fields get /100 so they share the decimal convention
     // used by pct(); ratio/$ fields display raw)
-    const evSales = fh?.evSales ?? null;
     const divY = fh?.dividendYield ?? null;
     const payout = fh?.payoutRatio ?? null;
     const beta = fh?.beta ?? null;
     const roa = fh?.roa != null ? fh.roa / 100 : null;
     const quick = fh?.quickRatio ?? null;
     const aturn = fh?.assetTurnover ?? null;
-    const cps = fh?.cashPerShare ?? null;
-    const bvps = fh?.bookValuePerShare ?? null;
+
+    // Unified PEG: prefer PMP's own Valuation-pillar PEG so Key Metrics and the
+    // Valuation score breakdown show one consistent number; fall back to guarded
+    // Finnhub PEG only when the pillar leg is unavailable.
+    const pillarPegVal = data.pillars?.valuation.legs.find(l => l.key === 'peg')?.value ?? null;
+    const displayPeg = pillarPegVal ?? peg;
+    const pegIsPmp = pillarPegVal != null;
     // epsCagr5y reaches the payload only inside the pillars legs (computeMetrics
     // feeds it to the radar but doesn't export it top-level) — read the leg
     // value so this table shows exactly what the radar scored.
@@ -228,13 +254,43 @@ export function buildMetrics(data: AnalysisData) {
             `${pfcfSource === 'finnhub' ? 'Price / Free Cash Flow per share (Finnhub fallback — own TTM FCF unavailable)' : 'Market Cap / TTM Free Cash Flow (own statements) — same basis as FCF yield'}. N/A when FCF ≤ 0${capexTip}`,
         ),
         def('FCF Yield', pct(fcfY), fcfY == null ? 'neutral' : fcfY > 0.05 ? 'good' : fcfY < 0 ? 'bad' : 'warn', fcfY == null ? '-' : fcfY > 0.05 ? 'Value' : fcfY < 0 ? 'Negative' : 'Low', `${m?.fcfYieldSource === 'finnhub' ? 'Inverse of Finnhub P/FCF (own TTM FCF unavailable)' : m?.fcfYieldSource === 'history' ? 'Latest stored TTM FCF / Market Cap' : 'TTM (OCF − CapEx) / Market Cap'}${histTip(vh?.fcfYield, '%')}${capexTip}`),
-        def('P/S (TTM)', psRatio != null ? `${psRatio.toFixed(2)}x` : 'N/A', psRatio == null ? 'neutral' : psRatio < 2 ? 'good' : psRatio <= 5 ? 'neutral' : psRatio <= 10 ? 'warn' : 'bad', psRatio == null ? '-' : psRatio < 2 ? 'Cheap' : psRatio <= 5 ? 'Fair' : 'Expensive', `Price / TTM Revenue (own statements)${histTip(vh?.ps, 'x')}`),
+        (() => {
+            // Never grade a stock "Cheap" on P/S when it sits at/above the 75th
+            // percentile of its own 5-year P/S history (e.g. low-margin retailers
+            // like WMT at 1.34x = 91st percentile).
+            const psHistHigh = vh?.ps?.percentile != null && vh.ps.percentile >= 75;
+            const psStatus: StatusType = psRatio == null
+                ? 'neutral'
+                : psHistHigh
+                    ? 'warn'
+                    : psRatio < 2 ? 'good' : psRatio <= 5 ? 'neutral' : psRatio <= 10 ? 'warn' : 'bad';
+            const psLabel = psRatio == null
+                ? '-'
+                : psHistHigh
+                    ? 'Hist. high'
+                    : psRatio < 2 ? 'Cheap' : psRatio <= 5 ? 'Fair' : 'Expensive';
+            return def('P/S (TTM)', psRatio != null ? `${psRatio.toFixed(2)}x` : 'N/A', psStatus, psLabel, `Price / TTM Revenue (own statements)${histTip(vh?.ps, 'x')}`);
+        })(),
         def(evLabel, evEbitda != null ? `${evEbitda.toFixed(1)}x` : 'N/A', evEbitda == null ? 'neutral' : evEbitda < 12 ? 'good' : evEbitda <= 18 ? 'neutral' : evEbitda <= 25 ? 'warn' : 'bad', evEbitda == null ? '-' : evEbitda < 12 ? 'Cheap' : evEbitda <= 18 ? 'Fair' : 'Expensive', `Enterprise value / ${evEbit != null ? 'TTM EBIT (D&A not in our data)' : 'EBITDA (Finnhub)'} — capital-structure neutral${histTip(vh?.evEbit, 'x')}`),
-        def('EV/Sales', evSales != null ? `${evSales.toFixed(1)}x` : 'N/A', evSales == null ? 'neutral' : evSales < 2 ? 'good' : evSales <= 5 ? 'neutral' : evSales <= 10 ? 'warn' : 'bad', evSales == null ? '-' : evSales < 2 ? 'Cheap' : evSales <= 5 ? 'Fair' : evSales <= 10 ? 'Expensive' : 'Very expensive', 'Enterprise Value / TTM Revenue (Finnhub) — capital-structure neutral sales multiple'),
+        def('EV/Sales', evSales != null ? `${evSales.toFixed(2)}x` : 'N/A', evSales == null ? 'neutral' : evSales < 2 ? 'good' : evSales <= 5 ? 'neutral' : evSales <= 10 ? 'warn' : 'bad', evSales == null ? '-' : evSales < 2 ? 'Cheap' : evSales <= 5 ? 'Fair' : evSales <= 10 ? 'Expensive' : 'Very expensive', ourEvSales != null ? 'Enterprise Value / TTM Revenue (own statements — same dataset as P/S)' : 'Enterprise Value / TTM Revenue (Finnhub fallback)'),
         def('Forward P/E', fpe != null ? `${fpe.toFixed(1)}x` : 'N/A', fpe == null ? 'neutral' : fpe < 15 ? 'good' : fpe <= 25 ? 'neutral' : fpe <= 35 ? 'warn' : 'bad', fpe == null ? '-' : fpe < 15 ? 'Cheap' : fpe <= 25 ? 'Fair' : 'Expensive', 'Price / next-year EPS estimate — shows whether the TTM multiple is rich or just front-loading growth'),
         def('P/B Ratio', pbRatio != null ? mul(pbRatio) : (hasNegEquity ? 'Neg. Equity' : 'N/A'), pbRatio == null ? (hasNegEquity ? 'warn' : 'neutral') : pbRatio < 3 ? 'good' : pbRatio < 8 ? 'warn' : 'bad', pbRatio == null ? (hasNegEquity ? 'Buybacks' : '-') : pbRatio < 3 ? 'Fair' : pbRatio < 8 ? 'Expensive' : 'Very expensive', 'Price to Book Value. Neg. equity = heavy buybacks'),
-        def('PEG Ratio', peg != null ? `${peg.toFixed(2)}` : 'N/A', peg == null ? 'neutral' : peg < 1 ? 'good' : peg <= 2 ? 'neutral' : peg <= 3 ? 'warn' : 'bad', peg == null ? '-' : peg < 1 ? 'Cheap' : peg <= 2 ? 'Fair' : 'Expensive', 'Finnhub consensus PEG (Finnhub P/E ÷ consensus growth; suppressed when Finnhub P/E diverges >2× from our TTM P/E). The Valuation pillar scores PMP’s own PEG using median growth capped at 40%.'),
-        def('Dividend Yield', divY != null ? `${divY.toFixed(2)}%` : 'N/A', divY == null ? 'neutral' : divY <= 0 ? 'neutral' : divY < 6 ? 'good' : 'warn', divY == null ? '-' : divY <= 0 ? 'None' : divY < 6 ? 'Pays' : 'High', 'TTM dividend yield (Finnhub) — annual dividends / price. None = no dividend; very high yield can signal distress'),
+        def(
+            'PEG Ratio',
+            displayPeg != null ? `${displayPeg.toFixed(2)}` : 'N/A',
+            displayPeg == null ? 'neutral' : displayPeg < 1 ? 'good' : displayPeg <= 2 ? 'neutral' : displayPeg <= 3 ? 'warn' : 'bad',
+            displayPeg == null ? '-' : displayPeg < 1 ? 'Cheap' : displayPeg <= 2 ? 'Fair' : 'Expensive',
+            pegIsPmp
+                ? `PMP PEG (Forward/TTM P/E ÷ median growth capped at 40% — matches Valuation pillar)${peg != null ? `. Finnhub consensus PEG: ${peg.toFixed(2)}` : ''}`
+                : 'Finnhub consensus PEG (Finnhub P/E ÷ consensus growth; suppressed when Finnhub P/E diverges >2× from our TTM P/E)',
+        ),
+        def(
+            'Dividend Yield',
+            divY != null ? `${divY.toFixed(2)}%` : 'N/A',
+            divY == null || divY <= 0 ? 'neutral' : divY < 1.5 ? 'neutral' : divY < 6 ? 'good' : 'warn',
+            divY == null ? '-' : divY <= 0 ? 'None' : divY < 1.5 ? 'Nominal' : divY < 6 ? 'Pays' : 'High',
+            'TTM dividend yield (Finnhub) — annual dividends / price. Nominal (<1.5%) is informational; very high yield can signal distress',
+        ),
         def('Payout Ratio', payout != null ? `${payout.toFixed(1)}%` : 'N/A', payout == null ? 'neutral' : payout < 0 || payout > 90 ? 'bad' : payout <= 60 ? 'good' : 'warn', payout == null ? '-' : payout < 0 || payout > 90 ? 'Unsustainable' : payout <= 60 ? 'Safe' : 'High', 'Dividends / Net Income (Finnhub) — share of earnings paid out; >90% or negative = unsustainable'),
     ];
 
@@ -249,8 +305,8 @@ export function buildMetrics(data: AnalysisData) {
     const niPs = m?.currentEps ?? fh?.netIncomePerShare ?? null;
     const perShare: MetricCardDef[] = [
         def('EPS (TTM)', niPs != null && Number.isFinite(niPs) ? `$${niPs.toFixed(2)}` : 'N/A', 'neutral', '-', m?.currentEps != null ? 'Derived TTM EPS (own TTM net income / basic shares — may differ from SEC diluted EPS when convertibles exist); same earnings basis as P/E' : 'TTM net income per share (Finnhub fallback)'),
-        def('Cash / Share', cps != null ? `$${cps.toFixed(2)}` : 'N/A', 'neutral', '-', 'Cash & short-term investments per share (Finnhub)'),
-        def('Book Value / Share', bvps != null ? `$${bvps.toFixed(2)}` : 'N/A', bvps == null ? 'neutral' : bvps < 0 ? 'warn' : 'neutral', bvps == null ? '-' : bvps < 0 ? 'Negative' : '-', "Shareholders' equity per share (Finnhub). Negative = accumulated losses / heavy buybacks"),
+        def('Cash / Share', cps != null ? `$${cps.toFixed(2)}` : 'N/A', 'neutral', '-', ourCps != null ? 'Cash & short-term investments per share (own SEC balance sheet / shares)' : 'Cash & short-term investments per share (Finnhub fallback)'),
+        def('Book Value / Share', bvps != null ? `$${bvps.toFixed(2)}` : 'N/A', bvps == null ? 'neutral' : bvps < 0 ? 'warn' : 'neutral', bvps == null ? '-' : bvps < 0 ? 'Negative' : '-', ourBvps != null ? "Shareholders' equity per share (own SEC balance sheet / shares — same basis as P/B)" : "Shareholders' equity per share (Finnhub fallback). Negative = accumulated losses / heavy buybacks"),
     ];
 
     const growth: MetricCardDef[] = [

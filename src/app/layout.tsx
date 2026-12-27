@@ -5,6 +5,7 @@ import './globals.css'
 import '../styles/mobile-optimizations.css'
 import ErrorBoundaryWrapper from '@/components/ErrorBoundaryWrapper'
 import ScrollToTopButton from '@/components/ScrollToTopButton'
+import ReportIssueButton from '@/components/ReportIssueButton'
 import { Providers } from './providers'
 import { AuthProvider } from '@/components/AuthProvider'
 import { GAListener } from '@/components/GAListener'
@@ -267,6 +268,7 @@ export default function RootLayout({
             <Footer />
             <GlobalBottomNav />
             <ScrollToTopButton />
+            <ReportIssueButton />
             <ZhLanguageHint />
           </AuthProvider>
         </Providers>

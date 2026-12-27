@@ -1,5 +1,5 @@
 import { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { generateCompanyMetadata, generateBreadcrumbSchema } from '@/lib/seo/metadata';
@@ -22,7 +22,8 @@ import {
   raceWithTimeout,
 } from '@/lib/analysis/pageData';
 import { buildStockSchema } from '@/lib/seo/analysisSchemas';
-import { buildCompareSlug } from '@/lib/seo/comparePairs';
+import { buildCompareSlug, getCuratedPeers } from '@/lib/seo/comparePairs';
+import { dedupeShareClasses } from '@/lib/companyNames';
 import { RecentTickersBar } from '@/components/RecentTickersBar';
 import { buildFlowPeriods, type StatementRow } from '@/components/company/analysis/sections/FinancialFlowsSection';
 import { AnalysisHero } from '@/components/company/analysis/sections/AnalysisHero';
@@ -41,7 +42,7 @@ import { computeStockFearGreed } from '@/lib/analysis/stockSentiment';
 import { shortCompanyName } from '@/lib/analysis/marketProfileMath';
 import { PriceHistorySection } from '@/components/company/analysis/sections/PriceHistorySection';
 import { getCandlesPayload } from '@/lib/analysis/candlesData';
-import { KeyMetricsTable } from '@/components/company/analysis/KeyMetricsTable';
+import { KeyMetricsSection } from '@/components/company/analysis/KeyMetricsSection';
 import ShareButtons from '@/components/ShareButtons';
 import { AnalysisStockSearch } from '@/components/AnalysisStockSearch';
 import { PmpVerdict } from '@/components/company/analysis/sections/PmpVerdict';
@@ -117,12 +118,36 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return metadata;
 }
 
+/**
+ * Resolve dot/hyphen share-class aliases (e.g. BRK-B or BRKB -> BRK.B) when
+ * exact lookup misses, so visitors typing Yahoo/Google Finance ticker formats
+ * land cleanly on the canonical analysis URL instead of a 404.
+ */
+async function resolveCanonicalAlias(rawUpper: string): Promise<string | null> {
+  const candidates: string[] = [];
+  if (rawUpper.includes('-')) {
+    candidates.push(rawUpper.replace(/-/g, '.'));
+  } else if (/^[A-Z]{2,4}[AB]$/.test(rawUpper)) {
+    candidates.push(`${rawUpper.slice(0, -1)}.${rawUpper.slice(-1)}`);
+  }
+  for (const cand of candidates) {
+    if (cand === rawUpper) continue;
+    const hit = await getTickerData(cand);
+    if (hit) return cand;
+  }
+  return null;
+}
+
 export default async function AnalysisPage({ params }: PageProps) {
   const { ticker } = await params;
   const tickerUpper = ticker.toUpperCase();
   const data = await getTickerData(tickerUpper);
 
   if (!data) {
+    const canonical = await resolveCanonicalAlias(tickerUpper);
+    if (canonical) {
+      permanentRedirect(`/analysis/${canonical}`);
+    }
     notFound();
   }
 
@@ -323,30 +348,51 @@ export default async function AnalysisPage({ params }: PageProps) {
   // hide StockCV links on ETFs and 0-statement OTC stocks so we never link to 404s.
   const showStockCv = !isEtf && (flowStatements.length > 0 || (analysisData?.statements?.length ?? 0) > 0);
 
-  // Top 3 direct rival comparison links for 1-click discovery into /compare/[pair]
+  // Top 3 direct rival comparison links for 1-click discovery into /compare/[pair].
+  // Prioritize curated peers -> analysisData.peers -> industry/sector peers
+  // (never fall back to `relatedOpps.groups` daily movers like RPD/GRAB/ANT,
+  // and always dedupe sibling share classes like BRK.A vs BRK.B).
   const rawPeerSyms: string[] = [];
   if (!isEtf) {
+    const candidateObjs: Array<{ symbol: string; name: string | null }> = [
+      { symbol: tickerUpper, name: companyName },
+    ];
+    const seen = new Set<string>([tickerUpper]);
+    const pushCand = (sym: string | null | undefined, name: string | null = null) => {
+      if (!sym) return;
+      const up = sym.toUpperCase();
+      if (seen.has(up)) return;
+      seen.add(up);
+      candidateObjs.push({ symbol: up, name });
+    };
+    for (const sym of getCuratedPeers(tickerUpper)) pushCand(sym);
     for (const p of analysisData?.peers ?? []) {
       const sym = typeof p === 'string' ? p : (p as { symbol?: string } | null)?.symbol;
-      if (sym && sym !== tickerUpper && !rawPeerSyms.includes(sym)) rawPeerSyms.push(sym);
-      if (rawPeerSyms.length >= 3) break;
+      pushCand(sym);
     }
-    if (rawPeerSyms.length < 3) {
-      for (const grp of relatedOpps.groups) {
-        for (const it of grp.items) {
-          if (it.symbol && it.symbol !== tickerUpper && !rawPeerSyms.includes(it.symbol)) {
-            rawPeerSyms.push(it.symbol);
-          }
-          if (rawPeerSyms.length >= 3) break;
-        }
-        if (rawPeerSyms.length >= 3) break;
-      }
-    }
+    for (const s of similarTickers?.industry ?? []) pushCand(s.symbol, s.name);
+    for (const s of similarTickers?.sector ?? []) pushCand(s.symbol, s.name);
+
+    const deduped = dedupeShareClasses(candidateObjs, 4).filter((x) => x.symbol !== tickerUpper);
+    for (const d of deduped.slice(0, 3)) rawPeerSyms.push(d.symbol);
   }
   const comparePeers = rawPeerSyms.map((peerSym) => ({
     ticker: peerSym,
     href: `/compare/${buildCompareSlug(tickerUpper, peerSym)}`,
   }));
+
+  // Unified Revenue YoY: prefer own TTM YoY when computable (matching Key Metrics strip),
+  // falling back to Finnhub revenueGrowth only when statements lack prior-year comparison.
+  const ownRevYoY: number | null = (() => {
+    const stmts = (analysisData?.statements ?? []) as Array<{ fiscalPeriod?: string; fiscalYear?: number; revenue?: number | null }>;
+    const fys = stmts
+      .filter((s) => s.fiscalPeriod === 'FY' && s.revenue != null && s.revenue > 0)
+      .sort((a, b) => (b.fiscalYear ?? 0) - (a.fiscalYear ?? 0));
+    if (fys.length >= 2 && fys[0]?.revenue && fys[1]?.revenue) {
+      return ((fys[0].revenue - fys[1].revenue) / fys[1].revenue) * 100;
+    }
+    return null;
+  })();
 
   const insiderBuys90d = !isEtf ? insiderActivity.filter((tx) => tx.transactionCode === 'P').length : 0;
   const insiderSells90d = !isEtf ? insiderActivity.filter((tx) => tx.transactionCode === 'S').length : 0;
@@ -518,7 +564,7 @@ export default async function AnalysisPage({ params }: PageProps) {
                   peYears={analysisData?.valuationHistoryStats?.pe?.years ?? null}
                   psPercentile={analysisData?.valuationHistoryStats?.ps?.percentile ?? null}
                   forwardPe={analysisData?.finnhubMetrics?.forwardPe ?? data?.finnhubMetrics?.forwardPe ?? null}
-                  revenueGrowthYoY={analysisData?.finnhubMetrics?.revenueGrowth ?? data?.finnhubMetrics?.revenueGrowth ?? null}
+                  revenueGrowthYoY={ownRevYoY ?? analysisData?.finnhubMetrics?.revenueGrowth ?? data?.finnhubMetrics?.revenueGrowth ?? null}
                   revenueCagr={analysisData?.revenueCagr ?? cachedAc?.revenueCagr ?? null}
                   changePct={displayChangePct}
                   moversReason={data?.moversReason ?? null}
@@ -600,12 +646,12 @@ export default async function AnalysisPage({ params }: PageProps) {
             </div>
           )}
 
-          {/* ROW 3: Key Metrics — pure fundamental scorecard right below Price Chart */}
-          {!isEtf && analysisData && (
+          {/* ROW 3: Key Metrics — pure fundamental scorecard right below Price Chart (client fallback if SSR timed out) */}
+          {!isEtf && (
             <div id="key-metrics" data-section-role="investor" className="mb-6 scroll-mt-16">
-              <KeyMetricsTable
-                data={analysisData}
+              <KeyMetricsSection
                 ticker={tickerUpper}
+                initialData={analysisData}
                 insiderTransactions={data.finnhubInsiderTransactions}
                 insiderActivity={insiderActivity}
                 positioning={positioning}
@@ -639,6 +685,7 @@ export default async function AnalysisPage({ params }: PageProps) {
                   key={tickerUpper}
                   ticker={tickerUpper}
                   initialAnalysisData={analysisData}
+                  currentPrice={displayPrice}
                   initialHistoryData={historyData}
                   flowPeriods={flowPeriods}
                   hasEarnings={hasEarningsTab}

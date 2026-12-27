@@ -32,6 +32,8 @@ export type WorkspaceTab =
 export interface FinancialResearchWorkspaceProps {
   ticker: string;
   initialAnalysisData: AnalysisData | null;
+  /** Unified headline price from getAnalysisQuote() so Manual Scenario matches Hero */
+  currentPrice?: number | null;
   initialHistoryData?: unknown;
   flowPeriods?: FlowPeriods | null | undefined;
   earningsSlot?: React.ReactNode;
@@ -73,6 +75,7 @@ const HASH_TO_TAB: Record<string, WorkspaceTab> = {
 export function FinancialResearchWorkspace({
   ticker,
   initialAnalysisData,
+  currentPrice: propCurrentPrice = null,
   initialHistoryData,
   flowPeriods,
   earningsSlot,
@@ -598,7 +601,8 @@ export function FinancialResearchWorkspace({
               currentPe={effectiveData.metrics.currentPe || 0}
               currentPrice={Math.max(
                 0,
-                effectiveData.ticker?.lastPrice ||
+                propCurrentPrice ||
+                  effectiveData.ticker?.lastPrice ||
                   effectiveData.ticker?.latestPrevClose ||
                   (effectiveData.metrics.currentEps || 0) * (effectiveData.metrics.currentPe || 0),
               )}

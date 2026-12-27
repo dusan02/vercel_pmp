@@ -208,6 +208,9 @@ export interface PillarDerivation {
     currentEps: number | null;
     currentPs: number | null;
     currentEvEbit: number | null;
+    currentEvSales: number | null;
+    cashPerShare: number | null;
+    bookValuePerShare: number | null;
     currentFcfYield: number | null;
     evNow: number | null;
     netDebt: number | null;
@@ -455,6 +458,12 @@ export function derivePillarInputs(args: DerivePillarInputsArgs): PillarDerivati
         : null;
     const currentEvEbit = (evNow !== null && evNow > 0 && ttmEbit !== null && ttmEbit > 0)
         ? evNow / ttmEbit : null;
+    const currentEvSales = (evNow !== null && evNow > 0 && ttmRevenue !== null && ttmRevenue > 0)
+        ? evNow / ttmRevenue : null;
+    const cashPerShare = (effectiveCash !== null && currentShareCount !== null && currentShareCount > 0)
+        ? effectiveCash / currentShareCount : null;
+    const bookValuePerShare = (bsStmt?.totalEquity != null && currentShareCount !== null && currentShareCount > 0)
+        ? bsStmt.totalEquity / currentShareCount : null;
     const currentFcfYield = (ttmFcf !== null && mcapNow !== null && mcapNow > 0)
         ? ttmFcf / mcapNow : null;
 
@@ -541,13 +550,17 @@ export function derivePillarInputs(args: DerivePillarInputsArgs): PillarDerivati
     let revenueCagr: number | null = null;
     let netIncomeCagr: number | null = null;
     const latestAnnual = annualStmts[0] || null;
+    // True 5-year compounding span (fiscalYear - 5, e.g. FY21 -> FY26 = 5 years)
+    // matching FinancialStatementsTable; falls back cleanly to 4Y / oldest row
+    // when fewer than 6 annual filings exist.
     const stmt5yAgoAnnual = (latestAnnual?.fiscalYear != null
-        ? annualStmts.find(s => s.fiscalYear === latestAnnual.fiscalYear! - 4)
-        : null) || annualStmts[4] || annualStmts[annualStmts.length - 1] || null;
+        ? (annualStmts.find(s => s.fiscalYear === latestAnnual.fiscalYear! - 5)
+            ?? annualStmts.find(s => s.fiscalYear === latestAnnual.fiscalYear! - 4))
+        : null) || annualStmts[5] || annualStmts[4] || annualStmts[annualStmts.length - 1] || null;
     const fyDiff = (latestAnnual?.fiscalYear != null && stmt5yAgoAnnual?.fiscalYear != null)
         ? latestAnnual.fiscalYear - stmt5yAgoAnnual.fiscalYear
         : 0;
-    const yearsBack = fyDiff > 0 ? fyDiff : (annualStmts.length >= 5 ? 4 : (annualStmts.length - 1));
+    const yearsBack = fyDiff > 0 ? fyDiff : (annualStmts.length >= 6 ? 5 : (annualStmts.length - 1));
 
     if (latestAnnual && stmt5yAgoAnnual && yearsBack > 0) {
         // Require meaningful base-year scale (>= $10M revenue, >= $1M net
@@ -770,7 +783,7 @@ export function derivePillarInputs(args: DerivePillarInputsArgs): PillarDerivati
         roic: pillarRoic, insufficientData,
         latestStmt, bsStmt, annualStmts, ttm, moatDerived,
         currentPrice, marketCap, mcapNow, currentShareCount,
-        currentPe, peRatioBasis, currentEps, currentPs, currentEvEbit, currentFcfYield,
+        currentPe, peRatioBasis, currentEps, currentPs, currentEvEbit, currentEvSales, cashPerShare, bookValuePerShare, currentFcfYield,
         evNow, netDebt, forwardPe, forwardImpliedGrowth, investedCapital,
         latestValuation, valuationHistoryStats,
     };

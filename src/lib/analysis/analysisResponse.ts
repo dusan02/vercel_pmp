@@ -49,8 +49,8 @@ export async function getAnalysisResponse(
     const primary = await computeMetrics(symbol, tickerRecord);
     if (!primary) return null;
 
-    // 4. Fetch peers
-    const peers = await fetchPeers(symbol, tickerRecord?.sector ?? null);
+    // 4. Fetch peers (pass selfName so sibling share classes like BRK.A are deduped out)
+    const peers = await fetchPeers(symbol, tickerRecord?.sector ?? null, tickerRecord?.name ?? null);
 
     // 5. If compare requested, fetch secondary analysis
     if (compareSymbol) {

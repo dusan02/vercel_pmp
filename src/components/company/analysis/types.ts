@@ -80,6 +80,12 @@ export interface AnalysisMetrics {
     psRatio: number | null;
     /** Own TTM EV/EBIT — D&A not in our data, so EBIT not EBITDA. */
     evEbit: number | null;
+    /** Own TTM EV/Sales ((mcap + netDebt) / TTM revenue) — same dataset as P/S. */
+    evSales?: number | null;
+    /** Own XBRL cash & ST investments per share (cash / current shares). */
+    cashPerShare?: number | null;
+    /** Own XBRL book value per share (total equity / current shares). */
+    bookValuePerShare?: number | null;
     forwardPe: number | null;
     forwardEps: number | null;
     forwardImpliedGrowth: number | null;
@@ -116,6 +122,7 @@ export interface TickerInfo {
     headquarters: string | null;
     lastPriceUpdated: string | null;
     latestPrevClose: number | null;
+    sharesOutstanding?: number | null;
 }
 
 // ── Balance sheet summary ───────────────────────────────────────────────────

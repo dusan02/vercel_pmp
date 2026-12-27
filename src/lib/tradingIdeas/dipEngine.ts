@@ -259,8 +259,10 @@ export function buildTranchePricePlan(params: {
 
   const wsma200 = masterBaseline.weeklySma200;
   let masterT3Price = masterT2Price * 0.86;
+  let t3Uses200W = false;
   if (wsma200 && wsma200 < masterT2Price * 0.96 && wsma200 > masterT2Price * 0.70) {
     masterT3Price = wsma200;
+    t3Uses200W = true;
   }
 
   const projectToSlave = (mTarget: number): number => {
@@ -297,6 +299,7 @@ export function buildTranchePricePlan(params: {
     {
       trancheNumber: 1,
       weightPct: 28,
+      shortLabel: '50W',
       labelSk: 'Tranche 1 (28% Capital · 1st Capitulation Wave)',
       triggerConditionSk: 'Daily RSI ≤ 26–27 (Left 2% tail, Z ≤ -2.1σ) · below Weekly SMA 50',
       masterTriggerPrice: Number(masterT1Price.toFixed(2)),
@@ -308,6 +311,7 @@ export function buildTranchePricePlan(params: {
     {
       trancheNumber: 2,
       weightPct: 28,
+      shortLabel: 'Sup',
       labelSk: 'Tranche 2 (28% Capital · Structural Support)',
       triggerConditionSk: 'Further ~14% drop on Master to horizontal support (Daily RSI 22–24, Z ≤ -2.4σ)',
       masterTriggerPrice: Number(masterT2Price.toFixed(2)),
@@ -319,8 +323,11 @@ export function buildTranchePricePlan(params: {
     {
       trancheNumber: 3,
       weightPct: 44,
+      shortLabel: t3Uses200W ? '200W' : 'Deep Sup',
       labelSk: 'Tranche 3 (44% Capital · Iron Reserve)',
-      triggerConditionSk: 'Master touches Weekly SMA 200 (Generational bottom · Daily RSI 18–21, Weekly RSI ≤ 30)',
+      triggerConditionSk: t3Uses200W
+        ? 'Master touches Weekly SMA 200 (Generational bottom · Daily RSI 18–21, Weekly RSI ≤ 30)'
+        : 'Deep structural capitulation (~14% below T2 support · Daily RSI 18–21, Weekly RSI ≤ 30)',
       masterTriggerPrice: Number(masterT3Price.toFixed(2)),
       masterDropFromCurrentPct: pctDiff(masterT3Price, masterPrice),
       slaveEntryPrice: slaveT3,

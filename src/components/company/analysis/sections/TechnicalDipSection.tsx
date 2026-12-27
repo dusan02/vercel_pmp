@@ -193,7 +193,7 @@ export function TechnicalDipSection({ ticker, initialItem = null, wide = false }
               className="rounded-lg bg-gray-50 dark:bg-gray-800/50 px-2 py-2 border border-gray-200/70 dark:border-gray-700/60"
             >
               <div className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 whitespace-nowrap truncate">
-                T{lvl.trancheNumber} <span className="hidden sm:inline">({lvl.weightPct}%) </span>· {lvl.trancheNumber === 3 ? '200W' : lvl.trancheNumber === 1 ? '50W' : 'Sup'}
+                T{lvl.trancheNumber} <span className="hidden sm:inline">({lvl.weightPct}%) </span>· {lvl.shortLabel ?? (lvl.trancheNumber === 1 ? '50W' : lvl.trancheNumber === 2 ? 'Sup' : 'Deep Sup')}
               </div>
               <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1 text-xs font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
                 <span className="whitespace-nowrap">${lvl.slaveEntryPrice.toFixed(2)}</span>

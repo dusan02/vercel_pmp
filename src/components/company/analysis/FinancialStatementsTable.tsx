@@ -277,8 +277,13 @@ function computeFiveYearTrend(
     };
   }
 
-  if (startVal <= 0 || endVal <= 0) return null;
-  const cagr = (Math.pow(endVal / startVal, 1 / years) - 1) * 100;
+  // Outflow rows displayed as negative (e.g. Capital Expenditures) share a
+  // negative sign on both endpoints — compute growth rate on their magnitudes
+  // rather than returning null. Mixed-sign endpoints remain null (N/M).
+  const bothPositive = startVal > 0 && endVal > 0;
+  const bothNegative = startVal < 0 && endVal < 0;
+  if (!bothPositive && !bothNegative) return null;
+  const cagr = (Math.pow(Math.abs(endVal) / Math.abs(startVal), 1 / years) - 1) * 100;
   if (!Number.isFinite(cagr) || Math.abs(cagr) > 500) return null;
   const good = row.lowerIsBetter ? cagr < -1 : cagr > 1;
   const bad = row.lowerIsBetter ? cagr > 1 : cagr < -1;

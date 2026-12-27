@@ -111,6 +111,32 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(redirectUrl, 301);
   }
 
+  // Canonicalize dot-ticker aliases (/analysis/BRK-B, /analysis/BRKB → /analysis/BRK.B)
+  // at the edge with HTTP 308 BEFORE Next.js Streaming Suspense (`loading.tsx`) flushes HTTP 200
+  // and before ISR permanentRedirect() can emit duplicate Location headers in Next 16.
+  const DOT_TICKER_ALIASES: Readonly<Record<string, string>> = {
+    'BRK-B': 'BRK.B',
+    BRKB: 'BRK.B',
+    'BRK-A': 'BRK.A',
+    BRKA: 'BRK.A',
+    'BF-B': 'BF.B',
+    BFB: 'BF.B',
+    'HEI-A': 'HEI.A',
+    HEIA: 'HEI.A',
+    'MOG-A': 'MOG.A',
+    MOGA: 'MOG.A',
+  };
+  const analysisAliasMatch = pathname.match(/^\/analysis\/([A-Za-z0-9._-]+)$/);
+  if (analysisAliasMatch?.[1]) {
+    const canonicalTicker = DOT_TICKER_ALIASES[analysisAliasMatch[1].toUpperCase()];
+    if (canonicalTicker) {
+      return NextResponse.redirect(
+        new URL(`/analysis/${canonicalTicker}${request.nextUrl.search}`, request.url),
+        308,
+      );
+    }
+  }
+
   // Canonicalize /compare/B-vs-A → /compare/a-vs-b at the edge BEFORE Next.js ISR runs.
   // Calling permanentRedirect() inside an ISR page emits a duplicate `Location` header
   // on cache MISS in Next 16, which browsers join into `/compare/a-vs-b, /compare/a-vs-b` (404).

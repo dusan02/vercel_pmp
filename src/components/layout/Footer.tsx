@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { openFeedbackModal } from '@/components/ReportIssueButton';
 
 const SECTION_DESCRIPTIONS: Record<string, string> = {
   heatmap:   'See the entire US market in one view. Color-coded tiles reveal pre-market winners and losers by sector — instantly spot where momentum is building.',
@@ -153,6 +154,15 @@ export function Footer() {
               {isZh ? '需要帮助或有任何建议？' : 'Need help or have suggestions?'}
             </p>
             <ul className="space-y-2">
+              <li>
+                <button
+                  type="button"
+                  onClick={openFeedbackModal}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline transition-colors cursor-pointer"
+                >
+                  {isZh ? '报告错误 / 数据问题' : 'Report a bug or data issue'}
+                </button>
+              </li>
               <li>
                 <a
                   href="mailto:support@premarketprice.com"

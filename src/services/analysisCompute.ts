@@ -35,18 +35,26 @@ export const TICKER_SELECT = {
 } as const;
 
 /**
- * Fetch sector peers for a given ticker.
+ * Fetch sector peers for a given ticker, excluding sibling share classes of the
+ * analyzed company itself (e.g. BRK.A when analyzing BRK.B, GOOGL when GOOG).
  */
-export async function fetchPeers(symbol: string, sector: string | null): Promise<string[]> {
+export async function fetchPeers(
+    symbol: string,
+    sector: string | null,
+    selfName: string | null = null,
+): Promise<string[]> {
     if (!sector) return [];
     // Over-fetch so share-class dedup (GOOG/GOOGL, BRK.A/BRK.B) still leaves 4
     const peerTickers = await prisma.ticker.findMany({
         where: { sector, symbol: { not: symbol } },
         select: { symbol: true, name: true },
-        take: 8,
+        take: 10,
         orderBy: { lastMarketCap: 'desc' },
     });
-    return dedupeShareClasses(peerTickers, 4).map(t => t.symbol);
+    return dedupeShareClasses([{ symbol, name: selfName }, ...peerTickers], 5)
+        .filter((t) => t.symbol !== symbol)
+        .slice(0, 4)
+        .map((t) => t.symbol);
 }
 
 // Helper: compute metrics for a single symbol
@@ -349,6 +357,9 @@ export async function computeMetrics(symbol: string, tickerRecord?: any) {
             peBasis: d.peRatioBasis,
             psRatio: currentPs,
             evEbit: currentEvEbit,
+            evSales: d.currentEvSales,
+            cashPerShare: d.cashPerShare,
+            bookValuePerShare: d.bookValuePerShare,
             forwardPe,
             forwardEps,
             forwardImpliedGrowth,
