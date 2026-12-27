@@ -17,6 +17,7 @@
  */
 
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import {
   assertCompatibleShareBasis,
@@ -467,38 +468,194 @@ export function buildBackupAndRollbackProcedure(
   return { backupCommand, rollbackCommand, rollbackSql };
 }
 
+export interface SqliteDryRunRow extends DryRunRow {
+  rowId: string | null;
+  missingRow: boolean;
+}
+
+/**
+ * Evaluates (and optionally applies in a single transaction) the authorized
+ * STAGE1B_REPAIR_PLAN directly against a SQLite database file.
+ * Default `apply = false` opens the database in strict `{ readonly: true }` mode.
+ */
+export function runSqliteRepair(
+  dbPath: string,
+  options: { apply: boolean },
+): { rows: SqliteDryRunRow[]; appliedCount: number; missingCount: number } {
+  // Lazy CJS require (works in both ESM tsx and CJS Jest) so unit tests never touch SQLite bindings.
+  const req = createRequire(path.join(process.cwd(), 'package.json'));
+  const Database = req('better-sqlite3');
+  const db = new Database(dbPath, { readonly: !options.apply });
+
+  try {
+    const stmtSelect = db.prepare(
+      'SELECT id, sharesOutstanding, netPPE, capex, interestExpense FROM FinancialStatement WHERE symbol = ? AND period = ? AND fiscalYear = ? LIMIT 1',
+    );
+    const ecSelectAll = db.prepare(
+      'SELECT id, date, epsEstimate, epsActual FROM EarningsCalendar WHERE ticker = ? ORDER BY date DESC',
+    );
+
+    const rows: SqliteDryRunRow[] = [];
+    const pendingOps: Array<{ table: 'FinancialStatement' | 'EarningsCalendar'; id: string; field: string; value: number }> = [];
+
+    const ecCache = new Map<string, Array<{ id: string; dateStr: string; epsEstimate: number | null; epsActual: number | null }>>();
+    const loadEc = (sym: string) => {
+      if (!ecCache.has(sym)) {
+        const raw = ecSelectAll.all(sym) as Array<{ id: string; date: number | string; epsEstimate: number | null; epsActual: number | null }>;
+        ecCache.set(
+          sym,
+          raw.map((r) => ({
+            id: r.id,
+            dateStr:
+              typeof r.date === 'number'
+                ? new Date(r.date).toISOString().slice(0, 10)
+                : String(r.date).slice(0, 10),
+            epsEstimate: r.epsEstimate,
+            epsActual: r.epsActual,
+          })),
+        );
+      }
+      return ecCache.get(sym)!;
+    };
+
+    for (const item of STAGE1B_REPAIR_PLAN) {
+      if (item.table === 'FinancialStatement') {
+        const existing = stmtSelect.get(item.symbol, item.period, item.fiscalYear) as Record<string, any> | undefined;
+        const after = resolveStatementRepairValue(item);
+        const before: number | null = existing ? (existing[item.field] ?? null) : null;
+        const missingRow = !existing;
+        const wouldChange =
+          !missingRow &&
+          (before == null || Math.abs(before - after) / Math.max(1, Math.abs(after)) > 0.001);
+        rows.push({
+          rowId: existing?.id ?? null,
+          missingRow,
+          table: item.table,
+          symbol: item.symbol,
+          period: `${item.period} ${item.fiscalYear} (${item.periodEnd})`,
+          field: item.field,
+          before,
+          after,
+          wouldChange,
+          unit: item.unit,
+          source: item.secSource,
+          reason: item.reason,
+        });
+        if (wouldChange && existing?.id) {
+          pendingOps.push({ table: 'FinancialStatement', id: existing.id, field: item.field, value: after });
+        }
+      } else {
+        const ec = loadEc(item.symbol).find((e) => e.dateStr === item.quarterDate);
+        for (const f of item.fields) {
+          const before: number | null = ec ? (ec[f] ?? null) : null;
+          const norm = normalizeDualClassEps(item.symbol, before);
+          const after = norm ? norm.value : null;
+          const missingRow = !ec;
+          const wouldChange = !missingRow && Boolean(norm?.converted) && after != null;
+          rows.push({
+            rowId: ec?.id ?? null,
+            missingRow,
+            table: item.table,
+            symbol: item.symbol,
+            period: item.quarterDate,
+            field: f,
+            before,
+            after,
+            wouldChange,
+            unit: item.unit,
+            source: item.secSource,
+            reason: item.reason,
+          });
+          if (wouldChange && ec?.id && after != null) {
+            pendingOps.push({ table: 'EarningsCalendar', id: ec.id, field: f, value: after });
+          }
+        }
+      }
+    }
+
+    const ALLOWED_FS_FIELDS = new Set(['sharesOutstanding', 'netPPE', 'capex', 'interestExpense']);
+    const ALLOWED_EC_FIELDS = new Set(['epsEstimate', 'epsActual']);
+
+    let appliedCount = 0;
+    if (options.apply && pendingOps.length > 0) {
+      const tx = db.transaction(() => {
+        for (const op of pendingOps) {
+          if (op.table === 'FinancialStatement') {
+            if (!ALLOWED_FS_FIELDS.has(op.field)) throw new Error(`Disallowed FS field: ${op.field}`);
+            const info = db
+              .prepare(`UPDATE FinancialStatement SET ${op.field} = ?, updatedAt = ? WHERE id = ?`)
+              .run(op.value, Date.now(), op.id);
+            appliedCount += info.changes;
+          } else {
+            if (!ALLOWED_EC_FIELDS.has(op.field)) throw new Error(`Disallowed EC field: ${op.field}`);
+            const info = db
+              .prepare(`UPDATE EarningsCalendar SET ${op.field} = ?, updatedAt = ? WHERE id = ?`)
+              .run(op.value, Date.now(), op.id);
+            appliedCount += info.changes;
+          }
+        }
+      });
+      tx();
+    }
+
+    return {
+      rows,
+      appliedCount,
+      missingCount: rows.filter((r) => r.missingRow).length,
+    };
+  } finally {
+    db.close();
+  }
+}
+
 async function main() {
-  const args = new Set(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const args = new Set(argv);
   const applyRequested = args.has('--apply');
   const confirmRequested = args.has('--confirm-stage1b');
+  const dbArg = argv.find((a) => a.startsWith('--db='));
+  const dbPath = dbArg ? dbArg.slice('--db='.length) : null;
 
   if (applyRequested && !confirmRequested) {
     console.error('Refusing --apply without explicit --confirm-stage1b flag.');
     process.exit(1);
   }
 
-  if (args.has('--fixtures') || !applyRequested) {
-    const fixturesDir = path.resolve(
-      process.cwd(),
-      'src/__tests__/fixtures/golden7',
-    );
-    const rows = runFixtureDryRun(fixturesDir);
-    const changing = rows.filter((r) => r.wouldChange);
+  if (dbPath) {
+    const modeLabel = applyRequested ? 'APPLY' : 'DRY-RUN | READ-ONLY';
+    const res = runSqliteRepair(dbPath, { apply: applyRequested });
+    const changing = res.rows.filter((r) => r.wouldChange);
     console.log(
-      `[STAGE 1B DRY-RUN | READ-ONLY] Evaluated ${rows.length} candidate field updates; ${changing.length} would change, ${rows.length - changing.length} already clean (idempotent).`,
+      `[STAGE 1B ${modeLabel}] DB=${dbPath} | Evaluated=${res.rows.length} | ${applyRequested ? 'Applied' : 'WouldChange'}=${applyRequested ? res.appliedCount : changing.length} | Skipped=${res.rows.length - changing.length - res.missingCount} | MissingRows=${res.missingCount}`,
     );
-    for (const r of rows) {
+    for (const r of res.rows) {
+      const tag = r.missingRow ? 'MISS  ' : r.wouldChange ? (applyRequested ? 'APPLIED' : 'UPDATE') : 'SKIP  ';
       console.log(
-        `  ${r.wouldChange ? 'UPDATE' : 'SKIP  '} | ${r.table} | ${r.symbol} | ${r.period} | ${r.field}: ${r.before ?? 'NULL'} -> ${r.after} (${r.unit})`,
+        `  ${tag} | ${r.table} | ${r.symbol} | ${r.period} | ${r.field}: ${r.before ?? 'NULL'} -> ${r.after} (${r.unit}) [id=${r.rowId ?? 'NONE'}]`,
       );
     }
     return;
   }
 
-  // Apply path is intentionally gated behind explicit approval (not executed in Stage 1B prep).
-  throw new Error(
-    'Stage 1B --apply is locked until explicit user approval of the dry-run report.',
+  if (applyRequested) {
+    console.error('Refusing --apply without explicit --db=<sqlite-path>.');
+    process.exit(1);
+  }
+
+  const fixturesDir = path.resolve(
+    process.cwd(),
+    'src/__tests__/fixtures/golden7',
   );
+  const rows = runFixtureDryRun(fixturesDir);
+  const changing = rows.filter((r) => r.wouldChange);
+  console.log(
+    `[STAGE 1B DRY-RUN | FIXTURES | READ-ONLY] Evaluated ${rows.length} candidate field updates; ${changing.length} would change, ${rows.length - changing.length} already clean (idempotent).`,
+  );
+  for (const r of rows) {
+    console.log(
+      `  ${r.wouldChange ? 'UPDATE' : 'SKIP  '} | ${r.table} | ${r.symbol} | ${r.period} | ${r.field}: ${r.before ?? 'NULL'} -> ${r.after} (${r.unit})`,
+    );
+  }
 }
 
 const isDirectCli =
