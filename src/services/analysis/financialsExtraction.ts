@@ -1,3 +1,9 @@
+import {
+    DUAL_CLASS_EQUIVALENCE,
+    normalizeDualClassShareCount,
+    type ShareCountBasis,
+} from '@/lib/analysis/shareClassNormalization';
+
 /**
  * Finnhub XBRL extraction module.
  * Extracts and normalizes financial statement metrics from Finnhub report objects.
@@ -168,6 +174,8 @@ export interface ExtractedFinancials {
     balanceDerived: boolean;
     balanceDiff: number;
     sharesOutstanding: number | null;
+    /** Accounting basis of extracted sharesOutstanding (weighted_avg_diluted preferred for EPS). */
+    shareCountBasis?: ShareCountBasis | null;
     sbc: number | null;
     interestExpense: number | null;
     interestExpenseAccrual: number | null;
@@ -177,6 +185,8 @@ export interface ExtractedFinancials {
 }
 
 export interface ExtractionOptions {
+    /** Optional canonical ticker symbol (enables explicit dual-class share normalization, e.g. BRK.B 1:1500). */
+    symbol?: string | null;
     trustedShares?: number | null;
     /**
      * Set to true ONLY when caller has verified compatible dates, units, contexts, and dimensions.
@@ -215,6 +225,7 @@ export function extractFinancialsFromReport(report: any, options: ExtractionOpti
             balanceDerived: false,
             balanceDiff: 0,
             sharesOutstanding: null,
+            shareCountBasis: null,
             sbc: null,
             interestExpense: null,
             interestExpenseAccrual: null,
@@ -531,16 +542,38 @@ export function extractFinancialsFromReport(report: any, options: ExtractionOpti
         'RetainedEarningsAccumulatedDeficit',
     ]);
 
-    // ── 8. Shares Outstanding ──
-    let sharesOutstandingRaw = extract(report, 'bs', [
-        'dei_EntityCommonStockSharesOutstanding',
-        'EntityCommonStockSharesOutstanding',
-    ]) ?? extract(report, 'ic', [
+    // ── 8. Shares Outstanding (prefer weighted_avg_diluted for Income/EPS parity) ──
+    // FinancialStatement.sharesOutstanding is consumed as the denominator for
+    // EPS = NetIncome / Shares and historical P/E. Therefore we MUST prefer
+    // Income Statement weighted-average diluted shares over Balance Sheet
+    // period-end shares, and record the exact ShareCountBasis.
+    let shareCountBasis: ShareCountBasis | null = null;
+    let sharesOutstandingRaw = extract(report, 'ic', [
         'us-gaap_WeightedAverageNumberOfDilutedSharesOutstanding',
-        'us-gaap_WeightedAverageNumberOfSharesOutstandingBasic',
         'WeightedAverageNumberOfDilutedSharesOutstanding',
-        'WeightedAverageNumberOfSharesOutstandingBasic',
+        'us-gaap_WeightedAverageNumberOfShareOutstandingBasicAndDiluted',
+        'WeightedAverageNumberOfShareOutstandingBasicAndDiluted',
     ]);
+    if (sharesOutstandingRaw !== null && sharesOutstandingRaw > 0) {
+        shareCountBasis = 'weighted_avg_diluted';
+    } else {
+        sharesOutstandingRaw = extract(report, 'ic', [
+            'us-gaap_WeightedAverageNumberOfSharesOutstandingBasic',
+            'WeightedAverageNumberOfSharesOutstandingBasic',
+        ]);
+        if (sharesOutstandingRaw !== null && sharesOutstandingRaw > 0) {
+            shareCountBasis = 'weighted_avg_basic';
+        }
+    }
+    if (sharesOutstandingRaw === null || sharesOutstandingRaw <= 0) {
+        sharesOutstandingRaw = extract(report, 'bs', [
+            'dei_EntityCommonStockSharesOutstanding',
+            'EntityCommonStockSharesOutstanding',
+        ]);
+        if (sharesOutstandingRaw !== null && sharesOutstandingRaw > 0) {
+            shareCountBasis = 'period_end';
+        }
+    }
 
     const trustedShares = options.trustedShares ?? null;
     if (sharesOutstandingRaw === null || sharesOutstandingRaw <= 0) {
@@ -553,16 +586,41 @@ export function extractFinancialsFromReport(report: any, options: ExtractionOpti
         const isTruncatedIntEps = eps !== null && Number.isInteger(eps) && Math.abs(eps) <= 20;
         if (eps && eps !== 0 && !isTruncatedIntEps && netIncome !== null && netIncome !== 0) {
             const derived = Math.abs(netIncome / eps);
-            const SPLIT_MULTS = [1, 2, 3, 4, 5, 7, 8, 10, 15, 20, 25, 50];
+            // Common real-world split factors only (removed 25x/50x that previously accepted
+            // GOOG FY16-17 summed-multi-class-EPS half-counts as fake 25:1 splits).
+            const SPLIT_MULTS = [1, 2, 3, 4, 5, 7, 10, 20];
             const matchesTrusted = trustedShares == null
-                || SPLIT_MULTS.some(m => Math.abs((derived * m) / trustedShares - 1) <= 0.4);
-            sharesOutstandingRaw = matchesTrusted ? derived : null;
+                || SPLIT_MULTS.some(m => Math.abs((derived * m) / trustedShares - 1) <= 0.35);
+            if (matchesTrusted) {
+                sharesOutstandingRaw = derived;
+                shareCountBasis = 'weighted_avg_diluted';
+            }
         }
     }
 
-    const sharesOutstanding = (sharesOutstandingRaw !== null && sharesOutstandingRaw > 0)
+    let sharesOutstanding = (sharesOutstandingRaw !== null && sharesOutstandingRaw > 0)
         ? (sharesOutstandingRaw < 10000 ? sharesOutstandingRaw * 1_000_000 : sharesOutstandingRaw)
         : null;
+
+    // Central dual-class share normalization (e.g. BRK.B Class A -> Class B 1:1500)
+    // strictly preserving the extracted ShareCountBasis.
+    const symUpper = options.symbol?.toUpperCase() ?? null;
+    const dualSpec = symUpper ? DUAL_CLASS_EQUIVALENCE[symUpper] : undefined;
+    if (dualSpec && sharesOutstanding !== null && shareCountBasis !== null) {
+        if (sharesOutstanding <= dualSpec.referenceClassMaxShares) {
+            sharesOutstanding = normalizeDualClassShareCount(
+                {
+                    symbol: dualSpec.canonicalSymbol,
+                    value: sharesOutstanding,
+                    basis: shareCountBasis,
+                    shareClass: dualSpec.referenceClass,
+                    periodEnd: 'report',
+                    source: 'extractFinancialsFromReport',
+                },
+                shareCountBasis,
+            ).value;
+        }
+    }
 
     // ── 9. SBC (normalized to positive magnitude) ──
     const sbcRaw = extract(report, 'cf', [
@@ -667,10 +725,12 @@ export function extractFinancialsFromReport(report: any, options: ExtractionOpti
     }
     cashAndEquivalents = sanitizeCashAndEquivalents(cashAndEquivalents, currentAssets, totalAssets);
 
-    // ── 13. Net PPE ──
+    // ── 13. Net PPE (includes ASC 842 combined PP&E + finance lease ROU tag used by MU, META, etc.) ──
     const netPPE = extract(report, 'bs', [
         'us-gaap_PropertyPlantAndEquipmentNet',
         'PropertyPlantAndEquipmentNet',
+        'us-gaap_PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization',
+        'PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization',
     ]);
 
     return {
@@ -697,6 +757,7 @@ export function extractFinancialsFromReport(report: any, options: ExtractionOpti
         balanceDerived,
         balanceDiff,
         sharesOutstanding,
+        shareCountBasis,
         sbc,
         interestExpense,
         interestExpenseAccrual,

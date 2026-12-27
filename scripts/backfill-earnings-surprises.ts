@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { prisma } from '../src/lib/db/prisma';
+import { normalizeDualClassEps } from '../src/lib/analysis/shareClassNormalization';
 import { filterStatementsByViewMode } from '../src/lib/utils/chartUtils';
 import type { FinancialStatement as UiFinancialStatement } from '../src/components/company/analysis/types';
 
@@ -191,9 +192,12 @@ async function main() {
           (ec) => Math.abs(ec.date.getTime() - periodDate.getTime()) <= 45 * MS_DAY,
         );
 
+        const normEst = normalizeDualClassEps(symbol, q.estimate ?? null)?.value ?? null;
+        const normAct = normalizeDualClassEps(symbol, q.actual ?? null)?.value ?? null;
+
         if (nearby) {
-          const needsEst = nearby.epsEstimate == null && q.estimate != null;
-          const needsAct = nearby.epsActual == null && q.actual != null;
+          const needsEst = nearby.epsEstimate == null && normEst != null;
+          const needsAct = nearby.epsActual == null && normAct != null;
           const needsSurp = nearby.epsSurprisePercent == null && surprisePct != null;
           const needsRev = nearby.revenueActual == null && revenueActual != null;
           if (needsEst || needsAct || needsSurp || needsRev) {
@@ -201,8 +205,8 @@ async function main() {
               await prisma.earningsCalendar.update({
                 where: { id: nearby.id },
                 data: {
-                  ...(needsEst ? { epsEstimate: q.estimate! } : {}),
-                  ...(needsAct ? { epsActual: q.actual! } : {}),
+                  ...(needsEst ? { epsEstimate: normEst! } : {}),
+                  ...(needsAct ? { epsActual: normAct! } : {}),
                   ...(needsSurp ? { epsSurprisePercent: surprisePct! } : {}),
                   ...(needsRev ? { revenueActual: revenueActual! } : {}),
                 },
@@ -223,16 +227,16 @@ async function main() {
               companyName: name,
               date: periodDate,
               time: 'finnhub',
-              epsEstimate: q.estimate ?? null,
-              epsActual: q.actual ?? null,
+              epsEstimate: normEst,
+              epsActual: normAct,
               revenueEstimate: null,
               revenueActual,
               epsSurprisePercent: surprisePct,
               revenueSurprisePercent: null,
             },
             update: {
-              epsEstimate: q.estimate ?? null,
-              epsActual: q.actual ?? null,
+              epsEstimate: normEst,
+              epsActual: normAct,
               epsSurprisePercent: surprisePct,
               ...(revenueActual != null ? { revenueActual } : {}),
             },

@@ -475,7 +475,7 @@ export async function syncFinancials(symbol: string): Promise<void> {
                 const fiscalPeriod = timeframe === 'annual' ? 'FY' : `Q${quarter}`;
                 if (timeframe === 'quarterly' && !quarter) continue; // Skip invalid quarterly
 
-                const extracted = extractFinancialsFromReport(report, { trustedShares });
+                const extracted = extractFinancialsFromReport(report, { symbol, trustedShares });
                 const {
                     revenue, netIncome, netIncomeCommon, grossProfit, ebit, ebitIsReported,
                     operatingCashFlow, capex, totalAssets, totalLiabilities,

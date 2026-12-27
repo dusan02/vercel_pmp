@@ -405,8 +405,8 @@ describe('INV-5 — Sector & business-model applicability (bank vs investment_ho
 // INV-6: XBRL Extraction Completeness (MU ASC 842 PP&E, NVDA CapEx, MSFT Interest)
 // ============================================================================
 describe('INV-6 — XBRL extraction completeness & tag coverage', () => {
-  it.failing(
-    '[BASELINE_FAIL] [INTEGRATION] MU PP&E (ASC 842): extractFinancialsFromReport must extract PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization',
+  it(
+    '[PASS] [INTEGRATION] MU & META PP&E (ASC 842): extractFinancialsFromReport extracts PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization',
     () => {
       const mockMicronFy26Report = {
         bs: [

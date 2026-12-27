@@ -4,6 +4,7 @@ import { checkEarningsForOurTickers } from '@/lib/clients/yahooFinanceScraper';
 import { prisma } from '@/lib/db/prisma';
 import { del } from '@/lib/redis/operations';
 import { verifyCronAuth, verifyCronAuthOptional, withCronLock } from '@/lib/utils/cronAuth';
+import { normalizeDualClassEps } from '@/lib/analysis/shareClassNormalization';
 
 const FINNHUB_KEY = process.env.FINNHUB_API_KEY || process.env.FINNHUB_TOKEN;
 
@@ -86,9 +87,11 @@ async function fetchEarningsFromFinnhub(date: string): Promise<EarningsData[]> {
     const earningsCalendar = data.earningsCalendar ?? [];
 
     const earningsData: EarningsData[] = earningsCalendar.map((e: any) => {
+      const epsEstimate = normalizeDualClassEps(e.symbol, e.epsEstimate ?? null)?.value;
+      const epsActual = normalizeDualClassEps(e.symbol, e.epsActual ?? null)?.value;
       let epsSurprisePercent: number | undefined = undefined;
-      if (e.epsActual != null && e.epsEstimate != null && e.epsEstimate !== 0) {
-        epsSurprisePercent = ((e.epsActual - e.epsEstimate) / Math.abs(e.epsEstimate)) * 100;
+      if (epsActual != null && epsEstimate != null && epsEstimate !== 0) {
+        epsSurprisePercent = ((epsActual - epsEstimate) / Math.abs(epsEstimate)) * 100;
       }
       let revenueSurprisePercent: number | undefined = undefined;
       if (e.revenueActual != null && e.revenueEstimate != null && e.revenueEstimate !== 0) {
@@ -98,8 +101,8 @@ async function fetchEarningsFromFinnhub(date: string): Promise<EarningsData[]> {
         ticker: e.symbol,
         companyName: e.company ?? e.symbol,
         time: e.hour === 'bmo' ? 'bmo' : e.hour === 'amc' ? 'amc' : e.hour === 'dmh' ? 'dmh' : 'tbd',
-        epsEstimate: e.epsEstimate ?? undefined,
-        epsActual: e.epsActual ?? undefined,
+        epsEstimate,
+        epsActual,
         revenueEstimate: e.revenueEstimate ?? undefined,
         revenueActual: e.revenueActual ?? undefined,
         epsSurprisePercent,

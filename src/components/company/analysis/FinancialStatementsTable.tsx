@@ -232,11 +232,11 @@ function RowSparkline({ values, lowerIsBetter = false }: { values: Array<number 
   );
 }
 
-/** Compute 5Y CAGR (for $/perShare/shares) or 5Y delta in pp (for % ratios) over annual columns. */
-function computeFiveYearTrend(
-  row: MetricRowDef,
+/** Compute true annualized 5Y CAGR (for $/perShare/shares) or 5Y delta in pp (for % ratios) over annual columns. */
+export function computeFiveYearTrend(
+  row: Pick<MetricRowDef, 'unit' | 'lowerIsBetter' | 'getValue'>,
   columns: FinancialStatement[],
-): { text: string; tone?: 'pos' | 'neg' } | null {
+): { text: string; tone?: 'pos' | 'neg'; title?: string } | null {
   if (columns.length < 3) return null;
   const endStmt = columns[columns.length - 1]!;
   const endVal = row.getValue(endStmt);
@@ -262,17 +262,21 @@ function computeFiveYearTrend(
     const bad = row.lowerIsBetter ? pp > 0.2 : pp < -0.2;
     return {
       text: `${pp >= 0 ? '+' : ''}${pp.toFixed(1)}pp`,
+      title: `${years}Y absolute margin change (percentage points)`,
       ...(good ? { tone: 'pos' as const } : bad ? { tone: 'neg' as const } : {}),
     };
   }
 
   if (row.unit === 'shares') {
     if (startVal <= 0 || endVal <= 0) return null;
-    const chg = ((endVal - startVal) / startVal) * 100;
-    const good = chg < -1;
-    const bad = chg > 1;
+    const cagr = (Math.pow(endVal / startVal, 1 / years) - 1) * 100;
+    const totalChg = ((endVal - startVal) / startVal) * 100;
+    if (!Number.isFinite(cagr)) return null;
+    const good = cagr < -0.2;
+    const bad = cagr > 0.2;
     return {
-      text: `${chg >= 0 ? '+' : ''}${chg.toFixed(1)}%`,
+      text: `${cagr >= 0 ? '+' : ''}${cagr.toFixed(1)}%`,
+      title: `${years}Y annualized share count CAGR (${totalChg >= 0 ? '+' : ''}${totalChg.toFixed(1)}% cumulative ${years}Y change)`,
       ...(good ? { tone: 'pos' as const } : bad ? { tone: 'neg' as const } : {}),
     };
   }
@@ -289,6 +293,7 @@ function computeFiveYearTrend(
   const bad = row.lowerIsBetter ? cagr > 1 : cagr < -1;
   return {
     text: `${cagr >= 0 ? '+' : ''}${cagr.toFixed(1)}%`,
+    title: `${years}Y compound annual growth rate (FY${startStmt.fiscalYear}–FY${endStmt.fiscalYear})`,
     ...(good ? { tone: 'pos' as const } : bad ? { tone: 'neg' as const } : {}),
   };
 }
@@ -573,10 +578,14 @@ export function FinancialStatementsTable({
                   );
                 })}
                 {showTrendCols && (
-                  <th scope="col" className="px-2 sm:px-2.5 py-2 text-right font-semibold whitespace-nowrap border-l border-gray-200/70 dark:border-gray-700/70">
-                    <div>{kind === 'shares' ? '5Y Δ' : '5Y CAGR'}</div>
+                  <th
+                    scope="col"
+                    title="5-year compound annual growth rate (percentage-point delta for margin ratios)"
+                    className="px-2 sm:px-2.5 py-2 text-right font-semibold whitespace-nowrap border-l border-gray-200/70 dark:border-gray-700/70"
+                  >
+                    <div>5Y CAGR</div>
                     <div className="text-[9px] font-normal normal-case tracking-normal text-gray-400 dark:text-gray-500">
-                      trend
+                      ann. / pp
                     </div>
                   </th>
                 )}
