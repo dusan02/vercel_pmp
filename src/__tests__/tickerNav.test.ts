@@ -15,21 +15,23 @@ interface Row {
     sector: string | null;
     industry: string | null;
     hasCache: boolean;
+    assetType?: string;
 }
 
 const ROWS: Row[] = [
-    { symbol: 'AAPL', name: 'Apple', lastMarketCap: 3800, sector: 'Technology', industry: 'Consumer Electronics', hasCache: true },
-    { symbol: 'MSFT', name: 'Microsoft', lastMarketCap: 3600, sector: 'Technology', industry: 'Software—Infrastructure', hasCache: true },
-    { symbol: 'NVDA', name: 'Nvidia', lastMarketCap: 3400, sector: 'Technology', industry: 'Semiconductors', hasCache: true },
-    { symbol: 'META', name: 'Meta', lastMarketCap: 1700, sector: 'Communication Services', industry: 'Internet Content', hasCache: true },
-    { symbol: 'SHOP', name: 'Shopify', lastMarketCap: 140, sector: 'Technology', industry: 'Software—Application', hasCache: true },
-    { symbol: 'MELI', name: 'MercadoLibre', lastMarketCap: 120, sector: 'Consumer Cyclical', industry: 'Internet Retail', hasCache: true },
-    { symbol: 'SE', name: 'Sea', lastMarketCap: 110, sector: 'Consumer Cyclical', industry: 'Internet Retail', hasCache: true },
-    { symbol: 'TIE', name: 'TieCorp', lastMarketCap: 100, sector: 'Technology', industry: 'Software—Application', hasCache: true },
-    { symbol: 'ZETA', name: 'Zeta', lastMarketCap: 100, sector: 'Technology', industry: 'Software—Application', hasCache: true }, // cap tie with TIE
-    { symbol: 'SOLO', name: 'SoloCo', lastMarketCap: 50, sector: 'Utilities', industry: 'Renewable Utilities', hasCache: true },
-    { symbol: 'SPY', name: 'SPDR ETF', lastMarketCap: 999, sector: null, industry: null, hasCache: false }, // ETF — excluded
-    { symbol: 'GONE', name: 'NoCap Co', lastMarketCap: null, sector: 'Technology', industry: 'Semiconductors', hasCache: true },
+    { symbol: 'AAPL', name: 'Apple', lastMarketCap: 3800, sector: 'Technology', industry: 'Consumer Electronics', hasCache: true, assetType: 'STOCK' },
+    { symbol: 'MSFT', name: 'Microsoft', lastMarketCap: 3600, sector: 'Technology', industry: 'Software—Infrastructure', hasCache: true, assetType: 'STOCK' },
+    { symbol: 'NVDA', name: 'Nvidia', lastMarketCap: 3400, sector: 'Technology', industry: 'Semiconductors', hasCache: true, assetType: 'STOCK' },
+    { symbol: 'ANT', name: 'Anthropic, PBC', lastMarketCap: 2066, sector: 'Technology', industry: 'Software—Application', hasCache: true, assetType: 'STOCK' }, // private — must be excluded!
+    { symbol: 'META', name: 'Meta', lastMarketCap: 1700, sector: 'Communication Services', industry: 'Internet Content', hasCache: true, assetType: 'STOCK' },
+    { symbol: 'SHOP', name: 'Shopify', lastMarketCap: 140, sector: 'Technology', industry: 'Software—Application', hasCache: true, assetType: 'STOCK' },
+    { symbol: 'MELI', name: 'MercadoLibre', lastMarketCap: 120, sector: 'Consumer Cyclical', industry: 'Internet Retail', hasCache: true, assetType: 'STOCK' },
+    { symbol: 'SE', name: 'Sea', lastMarketCap: 110, sector: 'Consumer Cyclical', industry: 'Internet Retail', hasCache: true, assetType: 'STOCK' },
+    { symbol: 'TIE', name: 'TieCorp', lastMarketCap: 100, sector: 'Technology', industry: 'Software—Application', hasCache: true, assetType: 'STOCK' },
+    { symbol: 'ZETA', name: 'Zeta', lastMarketCap: 100, sector: 'Technology', industry: 'Software—Application', hasCache: true, assetType: 'STOCK' }, // cap tie with TIE
+    { symbol: 'SOLO', name: 'SoloCo', lastMarketCap: 50, sector: 'Utilities', industry: 'Renewable Utilities', hasCache: true, assetType: 'STOCK' },
+    { symbol: 'SPY', name: 'SPDR ETF', lastMarketCap: 999, sector: null, industry: null, hasCache: false, assetType: 'ETF' }, // ETF — excluded
+    { symbol: 'GONE', name: 'NoCap Co', lastMarketCap: null, sector: 'Technology', industry: 'Semiconductors', hasCache: true, assetType: 'STOCK' },
 ];
 
 function val(row: Row, field: string): unknown {
@@ -44,6 +46,8 @@ function matchCond(row: Row, cond: any): boolean {
         const rv = val(row, k);
         if (v && typeof v === 'object') {
             if ('isNot' in v) return v.isNot === null ? rv !== null : rv !== v.isNot;
+            if ('notIn' in v && Array.isArray(v.notIn)) return !v.notIn.includes(rv);
+            if ('in' in v && Array.isArray(v.in)) return v.in.includes(rv);
             if ('gt' in v) return typeof rv === 'string' ? rv > v.gt : typeof rv === 'number' && rv > v.gt;
             if ('lt' in v) return typeof rv === 'string' ? rv < v.lt : typeof rv === 'number' && rv < v.lt;
             return rv === v;

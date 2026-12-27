@@ -4,6 +4,11 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { prisma } from '@/lib/db/prisma';
 import { computeMetrics, fetchPeers, TICKER_SELECT } from '@/services/analysisCompute';
 import { getAnalysisQuote } from '@/lib/analysis/pageData';
+import {
+  computeSharedEndDate,
+  computeTrailingReturnPct,
+  type DatedClosePoint,
+} from '@/lib/analysis/trailingReturn';
 import { getCompanyName, dedupeShareClasses } from '@/lib/companyNames';
 import { isPublicEquity } from '@/lib/universe/assetClassification';
 import { generateBreadcrumbSchema, generatePageMetadata, shortName } from '@/lib/seo/metadata';
@@ -59,10 +64,12 @@ interface SideData {
   marketCapB: number | null;
   metrics: Awaited<ReturnType<typeof computeMetrics>>;
   peers: string[];
+  recentCloses: DatedClosePoint[];
 }
 
 async function loadSide(symbol: string): Promise<SideData | null> {
-  const [ticker, lastClosedRef] = await Promise.all([
+  const cutoff1y = new Date(Date.now() - 400 * 24 * 60 * 60 * 1000);
+  const [ticker, lastClosedRef, recentValRows] = await Promise.all([
     prisma.ticker.findUnique({
       where: { symbol },
       select: TICKER_SELECT,
@@ -71,6 +78,11 @@ async function loadSide(symbol: string): Promise<SideData | null> {
       where: { symbol, regularClose: { not: null, gt: 0 } },
       orderBy: { date: 'desc' },
       select: { previousClose: true, regularClose: true },
+    }),
+    prisma.dailyValuationHistory.findMany({
+      where: { symbol, date: { gte: cutoff1y }, closePrice: { not: null, gt: 0 } },
+      orderBy: { date: 'asc' },
+      select: { date: true, closePrice: true },
     }),
   ]);
   if (!ticker) return null;
@@ -98,6 +110,7 @@ async function loadSide(symbol: string): Promise<SideData | null> {
     marketCapB: ticker.lastMarketCap ?? null,
     metrics,
     peers,
+    recentCloses: recentValRows.map((r) => ({ t: r.date.getTime(), c: r.closePrice! })),
   };
 }
 
@@ -604,9 +617,16 @@ export default async function CompareStocksPage({ params }: PageProps) {
         },
         {
           label: '1Y Stock Performance',
-          valA: fmtSignedPct(mA?.perf1y),
-          valB: fmtSignedPct(mB?.perf1y),
-          winner: pickMetricWinner(mA?.perf1y, mB?.perf1y),
+          ...(() => {
+            const sharedEnd = computeSharedEndDate(sideA.recentCloses, sideB.recentCloses);
+            const p1yA = computeTrailingReturnPct(sideA.recentCloses, '1Y', sharedEnd) ?? mA?.perf1y ?? null;
+            const p1yB = computeTrailingReturnPct(sideB.recentCloses, '1Y', sharedEnd) ?? mB?.perf1y ?? null;
+            return {
+              valA: fmtSignedPct(p1yA),
+              valB: fmtSignedPct(p1yB),
+              winner: pickMetricWinner(p1yA, p1yB),
+            };
+          })(),
         },
       ],
     },

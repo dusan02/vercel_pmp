@@ -42,21 +42,17 @@ const HORIZON_STRIP: Array<{ key: Exclude<PeriodKey, 'ALL'>; label: string }> = 
   { key: '5Y', label: '5Y' },
 ];
 
+import {
+  computeSharedEndDate,
+  computeTrailingReturnPct,
+  cutoffForTrailingPeriod,
+} from '@/lib/analysis/trailingReturn';
+
 const MS_DAY = 24 * 60 * 60 * 1000;
 
 function cutoffForPeriod(period: PeriodKey, latestTs: number): number {
   if (period === 'ALL') return 0;
-  if (period === 'YTD') {
-    const d = new Date(latestTs);
-    return Date.UTC(d.getUTCFullYear(), 0, 1);
-  }
-  const days =
-    period === '3M' ? 91
-      : period === '6M' ? 182
-        : period === '1Y' ? 365
-          : period === '3Y' ? 365 * 3
-            : 365 * 5;
-  return latestTs - days * MS_DAY;
+  return cutoffForTrailingPeriod(period, latestTs);
 }
 
 function fmtDateShort(ts: number, showYear: boolean): string {
@@ -94,15 +90,12 @@ function weekKey(ts: number): number {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - diffToMon);
 }
 
-function computeReturnPct(candles: RawCandle[], period: Exclude<PeriodKey, 'ALL'>): number | null {
-  if (candles.length < 2) return null;
-  const last = candles[candles.length - 1]!;
-  if (!last.c || last.c <= 0) return null;
-  const cutoff = cutoffForPeriod(period, last.t);
-  if (candles[0]!.t > cutoff + 45 * MS_DAY) return null;
-  const base = candles.find((c) => c.t >= cutoff && c.c > 0);
-  if (!base || base.t === last.t || base.c <= 0) return null;
-  return ((last.c - base.c) / base.c) * 100;
+function computeReturnPct(
+  candles: RawCandle[],
+  period: Exclude<PeriodKey, 'ALL'>,
+  asOfTs?: number | null,
+): number | null {
+  return computeTrailingReturnPct(candles, period, asOfTs);
 }
 
 export function ComparePerformanceChart({
@@ -236,15 +229,14 @@ export function ComparePerformanceChart({
     };
   }, [candlesA, candlesB, period, mode]);
 
-  const horizons = useMemo(
-    () =>
-      HORIZON_STRIP.map((h) => ({
-        ...h,
-        retA: computeReturnPct(candlesA, h.key),
-        retB: computeReturnPct(candlesB, h.key),
-      })),
-    [candlesA, candlesB]
-  );
+  const horizons = useMemo(() => {
+    const sharedEnd = computeSharedEndDate(candlesA, candlesB);
+    return HORIZON_STRIP.map((h) => ({
+      ...h,
+      retA: computeReturnPct(candlesA, h.key, sharedEnd),
+      retB: computeReturnPct(candlesB, h.key, sharedEnd),
+    }));
+  }, [candlesA, candlesB]);
 
   const spread = latestA != null && latestB != null ? latestA - latestB : null;
   const growth10kA = mode === 'perf' ? fmtDollarGrowth(latestA) : null;

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/prisma';
 import { getFinnhubClient } from '@/lib/clients/finnhubClient';
 import { getProjectTickers } from '@/data/defaultTickers';
+import { NON_PUBLIC_EQUITY_EXCLUSION_SYMBOLS } from '@/lib/universe/assetClassification';
+import { filterEligibleRecapMovers } from '@/lib/analysis/trailingReturn';
 
 function toETDateString(date: Date): string {
   return date.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); // "2026-05-30"
@@ -35,15 +37,29 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const dateStr = toETDateString(new Date());
+    // Resolve actual latest US trading session date from DailyRef so weekend/holiday
+    // runs don't stamp a closed Saturday/Sunday date onto Thursday's session movers.
+    const latestSessionRef = await prisma.dailyRef.findFirst({
+      orderBy: { date: 'desc' },
+      select: { date: true },
+    });
+    const dateStr = latestSessionRef?.date
+      ? toETDateString(latestSessionRef.date)
+      : toETDateString(new Date());
 
-    // 1. Fetch stock data from DB (Ticker table)
-    type RawTicker = { symbol: string; name: string | null; lastPrice: number | null; lastChangePct: number | null; lastMarketCap: number | null; lastMarketCapDiff: number | null };
+    // 1. Fetch eligible public equity stock data from DB (excludes $0-mcap junk, ETFs, and private/pre-IPO)
+    type RawTicker = { symbol: string; name: string | null; assetType: string | null; lastPrice: number | null; lastChangePct: number | null; lastMarketCap: number | null; lastMarketCapDiff: number | null };
     const tickers: RawTicker[] = await prisma.ticker.findMany({
-      where: { lastPrice: { gt: 0 } },
+      where: {
+        lastPrice: { gt: 0 },
+        lastMarketCap: { gt: 0 },
+        assetType: 'STOCK',
+        symbol: { notIn: [...NON_PUBLIC_EQUITY_EXCLUSION_SYMBOLS] },
+      },
       select: {
         symbol: true,
         name: true,
+        assetType: true,
         lastPrice: true,
         lastChangePct: true,
         lastMarketCap: true,
@@ -55,16 +71,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No ticker data available' }, { status: 404 });
     }
 
-    const stocks: TickerSnapshot[] = tickers
-      .filter((t: RawTicker) => t.lastChangePct !== null && t.lastChangePct !== 0)
-      .map((t: RawTicker) => ({
+    const stocks: TickerSnapshot[] = filterEligibleRecapMovers(
+      tickers.map((t: RawTicker) => ({
         ticker: t.symbol,
         name: t.name,
+        assetType: t.assetType,
         price: t.lastPrice ?? 0,
         percentChange: t.lastChangePct ?? 0,
         marketCapDiff: t.lastMarketCapDiff ?? 0,
         marketCap: t.lastMarketCap ?? 0,
-      }));
+      })),
+    );
 
     const totalStocks = stocks.length;
     const gainers = stocks.filter(s => s.percentChange > 0).length;

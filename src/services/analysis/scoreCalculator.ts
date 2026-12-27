@@ -2,6 +2,7 @@ import { prisma } from '@/lib/db/prisma';
 import { NotificationService } from '../notificationService';
 import { applySplitAdjustments, applyPostSplitAdjustment } from '@/lib/utils/splitAdjustment';
 import { classifyVerdict } from '@/lib/analysis/verdict';
+import { computeTrailingReturnPct } from '@/lib/analysis/trailingReturn';
 import { derivePillarInputs, formatPePercentile } from './pillarInputs';
 
 // Re-exported for the consistency tests (moved to pillarInputs).
@@ -61,32 +62,12 @@ export async function calculateScores(symbol: string, opts: CalculateScoresOptio
     const sma50Pct = smaDistPct(50);
     const sma200Pct = smaDistPct(200);
 
-    const perfBackPct = (bars: number): number | null => {
-        if (nPx <= bars || lastClose == null) return null;
-        const base = closes[nPx - 1 - bars]!;
-        return base > 0 ? ((lastClose / base) - 1) * 100 : null;
-    };
-    const perf1m = perfBackPct(21);
-    const perf3m = perfBackPct(63);
-    const perf6m = perfBackPct(126);
-    const perf1y = perfBackPct(252);
-    let perfYtd: number | null = null;
-    if (nPx >= 2 && lastClose != null) {
-        const curYear = priceAsc[nPx - 1]!.date.getUTCFullYear();
-        // Last close of prior calendar year (or first close of current year if newly listed)
-        let ytdBase: number | null = null;
-        for (let i = nPx - 1; i >= 0; i--) {
-            if (priceAsc[i]!.date.getUTCFullYear() < curYear) {
-                ytdBase = priceAsc[i]!.closePrice!;
-                break;
-            }
-        }
-        if (ytdBase == null) {
-            const firstCurYear = priceAsc.find(r => r.date.getUTCFullYear() === curYear);
-            if (firstCurYear) ytdBase = firstCurYear.closePrice!;
-        }
-        if (ytdBase != null && ytdBase > 0) perfYtd = ((lastClose / ytdBase) - 1) * 100;
-    }
+    const datedPoints = priceAsc.map((r) => ({ t: r.date.getTime(), c: r.closePrice! }));
+    const perf1m = computeTrailingReturnPct(datedPoints, '1M');
+    const perf3m = computeTrailingReturnPct(datedPoints, '3M');
+    const perf6m = computeTrailingReturnPct(datedPoints, '6M');
+    const perf1y = computeTrailingReturnPct(datedPoints, '1Y');
+    const perfYtd = computeTrailingReturnPct(datedPoints, 'YTD');
 
     // Statements bounded to the 10Y window — same scope the read path
     // (computeMetrics) works on, so write-path and read-path derivations see

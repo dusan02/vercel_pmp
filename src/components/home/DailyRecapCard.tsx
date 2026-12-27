@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { event } from '@/lib/ga';
+import { filterEligibleRecapMovers } from '@/lib/analysis/trailingReturn';
 
 export interface RecapTicker {
   ticker: string;
@@ -80,8 +81,8 @@ export function DailyRecapCard({ recap }: { recap: DailyRecapData | null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const up = (data?.gainers ?? []).slice(0, 3);
-  const down = (data?.losers ?? []).slice(0, 3);
+  const up = filterEligibleRecapMovers(data?.gainers ?? []).slice(0, 3);
+  const down = filterEligibleRecapMovers(data?.losers ?? []).slice(0, 3);
   if (!data || !data.date || (up.length === 0 && down.length === 0)) return null;
 
   const m = data.bigMover;
