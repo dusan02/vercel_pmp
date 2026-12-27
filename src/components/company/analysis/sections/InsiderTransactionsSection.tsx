@@ -62,6 +62,8 @@ export function computeInsiderRowMetrics(tx: InsiderTransactionData): InsiderRow
 
 interface InsiderTransactionsSectionProps {
   transactions: InsiderTransactionData[];
+  /** Tighter 6-column layout when paired side-by-side with Short Interest */
+  compact?: boolean;
 }
 
 // SEC Form 4 transaction codes → human label + direction.
@@ -101,28 +103,53 @@ const fmtStakePct = (pct: number): string => {
   return `${sign}${pct.toFixed(2)}%`;
 };
 
-function TransactionsTable({ transactions, label }: InsiderTransactionsSectionProps & { label: string }) {
+const fmtShortTradeDate = (iso: string): string => {
+  const d = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit', timeZone: 'UTC' });
+};
+
+function TransactionsTable({
+  transactions,
+  label,
+  compact = false,
+}: InsiderTransactionsSectionProps & { label: string }) {
   return (
     <table className="pmp-clean-table w-full table-fixed text-left">
       <caption className="sr-only">{label}</caption>
       <colgroup>
-        <col className="w-[34%] md:w-[13%]" />
-        <col className="hidden md:table-column md:w-[21%]" />
-        <col className="w-[34%] md:w-[20%]" />
-        <col className="w-[32%] md:w-[11%]" />
-        <col className="hidden md:table-column md:w-[13%]" />
-        <col className="hidden md:table-column md:w-[12%]" />
-        <col className="hidden lg:table-column lg:w-[10%]" />
+        {compact ? (
+          <>
+            <col className="w-[33%] md:w-[14%]" />
+            <col className="hidden md:table-column md:w-[24%]" />
+            <col className="w-[35%] md:w-[23%]" />
+            <col className="w-[32%] md:w-[12%]" />
+            <col className="hidden md:table-column md:w-[14%]" />
+            <col className="hidden md:table-column md:w-[13%]" />
+          </>
+        ) : (
+          <>
+            <col className="w-[34%] md:w-[13%]" />
+            <col className="hidden md:table-column md:w-[21%]" />
+            <col className="w-[34%] md:w-[20%]" />
+            <col className="w-[32%] md:w-[11%]" />
+            <col className="hidden md:table-column md:w-[13%]" />
+            <col className="hidden md:table-column md:w-[12%]" />
+            <col className="hidden lg:table-column lg:w-[10%]" />
+          </>
+        )}
       </colgroup>
       <thead className="bg-gray-50 dark:bg-gray-900/40 text-[11px] text-gray-500 dark:text-gray-400">
         <tr className="border-b border-gray-100 dark:border-gray-700">
-          <th scope="col" className="px-2.5 sm:px-3 py-2 font-medium whitespace-nowrap">Trade date</th>
-          <th scope="col" className="hidden md:table-cell px-2.5 sm:px-3 py-2 font-medium">Insider</th>
-          <th scope="col" className="px-2.5 sm:px-3 py-2 font-medium">Transaction</th>
-          <th scope="col" className="px-2.5 sm:px-3 py-2 font-medium text-right">Shares</th>
-          <th scope="col" className="hidden md:table-cell px-2.5 sm:px-3 py-2 font-medium text-right">Value</th>
-          <th scope="col" className="hidden md:table-cell px-2.5 sm:px-3 py-2 font-medium text-right">Stake</th>
-          <th scope="col" className="hidden lg:table-cell px-2.5 sm:px-3 py-2 font-medium text-right">Filed</th>
+          <th scope="col" className="px-2.5 py-2 font-medium whitespace-nowrap">{compact ? 'Date' : 'Trade date'}</th>
+          <th scope="col" className="hidden md:table-cell px-2.5 py-2 font-medium">Insider</th>
+          <th scope="col" className="px-2.5 py-2 font-medium">Transaction</th>
+          <th scope="col" className="px-2.5 py-2 font-medium text-right">Shares</th>
+          <th scope="col" className="hidden md:table-cell px-2.5 py-2 font-medium text-right">Value</th>
+          <th scope="col" className="hidden md:table-cell px-2.5 py-2 font-medium text-right">Stake</th>
+          {!compact && (
+            <th scope="col" className="hidden lg:table-cell px-2.5 py-2 font-medium text-right">Filed</th>
+          )}
         </tr>
       </thead>
       <tbody className="divide-y divide-gray-100 dark:divide-gray-700/70">
@@ -165,25 +192,34 @@ function TransactionsTable({ transactions, label }: InsiderTransactionsSectionPr
 
           return (
             <tr key={`${tx.transactionDate}-${i}`} className="text-xs text-gray-600 dark:text-gray-300 even:bg-gray-50/50 dark:even:bg-gray-900/20 hover:bg-gray-50 dark:hover:bg-gray-900/40">
-              <td className="px-2.5 sm:px-3 py-2 align-top md:align-middle">
-                <time dateTime={tx.transactionDate} className="tabular-nums whitespace-nowrap">{tx.transactionDate}</time>
+              <td
+                className="px-2.5 py-2 align-top md:align-middle"
+                title={tx.filingDate ? `Trade ${tx.transactionDate} · Filed ${tx.filingDate}` : undefined}
+              >
+                <time dateTime={tx.transactionDate} className="tabular-nums whitespace-nowrap">
+                  {compact ? fmtShortTradeDate(tx.transactionDate) : tx.transactionDate}
+                </time>
                 <div className="md:hidden mt-0.5 font-medium text-gray-800 dark:text-gray-200 break-words">{tx.name || '—'}</div>
-                <div className="lg:hidden mt-0.5 text-[10px] text-gray-400 dark:text-gray-500">
+                <div className={`${compact ? 'md:hidden' : 'lg:hidden'} mt-0.5 text-[10px] text-gray-400 dark:text-gray-500`}>
                   Filed <time dateTime={tx.filingDate} className="tabular-nums">{tx.filingDate}</time>
                 </div>
               </td>
-              <td className="hidden md:table-cell px-2.5 sm:px-3 py-2 font-medium text-gray-800 dark:text-gray-200 break-words">{tx.name || '—'}</td>
-              <td className="px-2.5 sm:px-3 py-2 align-top md:align-middle">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <td className="hidden md:table-cell px-2.5 py-2 font-medium text-gray-800 dark:text-gray-200 truncate" title={tx.name || undefined}>
+                {tx.name || '—'}
+              </td>
+              <td className="px-2.5 py-2 align-top md:align-middle">
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                   <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] leading-4 font-semibold uppercase ${badge}`}>
                     {direction === 'buy' ? 'Buy' : direction === 'sell' ? 'Sell' : labelText}
                   </span>
                   {direction !== 'neutral' && (
-                    <span className="text-[11px] text-gray-500 dark:text-gray-400">{labelText}</span>
+                    <span className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
+                      {compact ? 'Open mkt' : labelText}
+                    </span>
                   )}
                 </div>
               </td>
-              <td className={`px-2.5 sm:px-3 py-2 align-top md:align-middle text-right whitespace-nowrap font-semibold tabular-nums ${direction === 'buy' ? 'text-emerald-600 dark:text-emerald-400' : direction === 'sell' ? 'text-rose-600 dark:text-rose-400' : 'text-gray-600 dark:text-gray-300'}`}>
+              <td className={`px-2.5 py-2 align-top md:align-middle text-right whitespace-nowrap font-semibold tabular-nums ${direction === 'buy' ? 'text-emerald-600 dark:text-emerald-400' : direction === 'sell' ? 'text-rose-600 dark:text-rose-400' : 'text-gray-600 dark:text-gray-300'}`}>
                 <div>{fmtSignedCompact(tx.change)}</div>
                 {(rowMetrics.tradeValue != null || stakeText != null) && (
                   <div className="md:hidden mt-0.5 text-[10px] font-normal text-gray-500 dark:text-gray-400">
@@ -193,7 +229,7 @@ function TransactionsTable({ transactions, label }: InsiderTransactionsSectionPr
                   </div>
                 )}
               </td>
-              <td className="hidden md:table-cell px-2.5 sm:px-3 py-2 text-right whitespace-nowrap tabular-nums">
+              <td className="hidden md:table-cell px-2.5 py-2 text-right whitespace-nowrap tabular-nums">
                 {rowMetrics.tradeValue != null ? (
                   <>
                     <div className="font-medium text-gray-800 dark:text-gray-200">{fmtUsd(rowMetrics.tradeValue)}</div>
@@ -205,7 +241,7 @@ function TransactionsTable({ transactions, label }: InsiderTransactionsSectionPr
                   <span className="text-gray-400 dark:text-gray-500">—</span>
                 )}
               </td>
-              <td className="hidden md:table-cell px-2.5 sm:px-3 py-2 text-right whitespace-nowrap tabular-nums" title={remainingTip}>
+              <td className="hidden md:table-cell px-2.5 py-2 text-right whitespace-nowrap tabular-nums" title={remainingTip}>
                 {stakeText != null ? (
                   <>
                     <div className={`font-semibold ${stakeColor}`}>{stakeText}</div>
@@ -227,9 +263,11 @@ function TransactionsTable({ transactions, label }: InsiderTransactionsSectionPr
                   <span className="text-gray-400 dark:text-gray-500">—</span>
                 )}
               </td>
-              <td className="hidden lg:table-cell px-2.5 sm:px-3 py-2 text-right text-gray-500 dark:text-gray-400 tabular-nums whitespace-nowrap">
-                <time dateTime={tx.filingDate}>{tx.filingDate}</time>
-              </td>
+              {!compact && (
+                <td className="hidden lg:table-cell px-2.5 py-2 text-right text-gray-500 dark:text-gray-400 tabular-nums whitespace-nowrap">
+                  <time dateTime={tx.filingDate}>{tx.filingDate}</time>
+                </td>
+              )}
             </tr>
           );
         })}
@@ -245,7 +283,7 @@ function TransactionsTable({ transactions, label }: InsiderTransactionsSectionPr
  * the data limit: Form 4 doesn't flag 10b5-1 plans, so scheduled sales
  * appear inside "open-market sells".
  */
-export function InsiderActivitySummary({ rows }: { rows: InsiderTxLike[] }) {
+export function InsiderActivitySummary({ rows, compact = false }: { rows: InsiderTxLike[]; compact?: boolean }) {
   const s = summarizeInsiderActivity(rows);
 
   const signal = s.signal === 'buy'
@@ -264,18 +302,18 @@ export function InsiderActivitySummary({ rows }: { rows: InsiderTxLike[] }) {
 
   return (
     <div className="px-3 py-2 border-b border-gray-100 dark:border-gray-700 text-[11px]">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-gray-600 dark:text-gray-300">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-gray-600 dark:text-gray-300">
         <span className="font-semibold text-gray-800 dark:text-gray-200">Open-market · 90d</span>
         <span className="text-emerald-600 dark:text-emerald-400">Buy {tradeText(s.buyValue, s.buyShares, s.buyCount)}</span>
         <span className="text-rose-600 dark:text-rose-400">Sell {tradeText(s.sellValue, s.sellShares, s.sellCount)}</span>
         {s.otherCount > 0 && (
-          <span className="text-gray-500 dark:text-gray-400">Other filings {s.otherCount}</span>
+          <span className="text-gray-500 dark:text-gray-400">Other {s.otherCount}</span>
         )}
         <span className={`ml-auto inline-flex px-1.5 py-0.5 rounded text-[10px] leading-4 font-semibold ${signal.cls}`}>
           {signal.label}
         </span>
       </div>
-      {(s.buyCount > 0 || s.sellCount > 0 || s.otherCount > 0) && (
+      {!compact && (s.buyCount > 0 || s.sellCount > 0 || s.otherCount > 0) && (
         <p className="mt-1 leading-snug text-gray-400 dark:text-gray-500">
           P/S codes are the directional signal; grants, option exercises and tax withholding carry none.
           Form 4 doesn&apos;t flag 10b5-1 plans — scheduled sales may appear within open-market sells.
@@ -290,7 +328,7 @@ export function InsiderActivitySummary({ rows }: { rows: InsiderTxLike[] }) {
  * diverging bar chart. Pure CSS/HTML so it stays SSR-friendly with zero
  * client chart-bundle overhead.
  */
-export function InsiderSentimentStrip({ sentiment }: { sentiment: InsiderSentimentData }) {
+export function InsiderSentimentStrip({ sentiment, compact = false }: { sentiment: InsiderSentimentData; compact?: boolean }) {
   if (!sentiment.months.length) return null;
 
   const signalBadge =
@@ -393,24 +431,26 @@ export function InsiderSentimentStrip({ sentiment }: { sentiment: InsiderSentime
         })}
       </div>
 
-      <p className="mt-1 text-[10px] leading-snug text-gray-400 dark:text-gray-500">
-        MSPR (Monthly Share Purchase Ratio) scales from -100 (all insider selling) to +100 (all buying) across monthly Form 4 filings.
-      </p>
+      {!compact && (
+        <p className="mt-1 text-[10px] leading-snug text-gray-400 dark:text-gray-500">
+          MSPR (Monthly Share Purchase Ratio) scales from -100 (all insider selling) to +100 (all buying) across monthly Form 4 filings.
+        </p>
+      )}
     </div>
   );
 }
 
 /** Table + "show more" disclosure without the section card chrome — lets
  *  Key Metrics embed insider filings as one of its own sub-blocks. */
-export function InsiderTransactionsBody({ transactions }: InsiderTransactionsSectionProps) {
+export function InsiderTransactionsBody({ transactions, compact = false }: InsiderTransactionsSectionProps) {
   const [expanded, setExpanded] = useState(false);
   const remaining = Math.max(0, transactions.length - MAX_ROWS);
   const displayed = expanded ? transactions : transactions.slice(0, MAX_ROWS);
   const hasOptionExercise = transactions.some((tx) => tx.transactionCode === 'M');
 
   return (
-    <>
-      <TransactionsTable transactions={displayed} label="Recent insider transactions" />
+    <div className="flex flex-col flex-1">
+      <TransactionsTable transactions={displayed} label="Recent insider transactions" compact={compact} />
       {remaining > 0 && (
         <button
           type="button"
@@ -434,11 +474,11 @@ export function InsiderTransactionsBody({ transactions }: InsiderTransactionsSec
         </button>
       )}
       {hasOptionExercise && (
-        <p className="px-3 py-2 border-t border-gray-100 dark:border-gray-700 text-[11px] leading-snug text-gray-400 dark:text-gray-500">
-          Option exercise (M) rows report a derivative leg, not an open-market sale — a paired negative entry is the option position being consumed.
+        <p className="mt-auto px-3 py-2 border-t border-gray-100 dark:border-gray-700 text-[10.5px] leading-snug text-gray-400 dark:text-gray-500">
+          Option exercise (M) rows report a derivative leg, not an open-market sale. P/S codes carry directional signal (Form 4 doesn&apos;t flag 10b5-1 plans).
         </p>
       )}
-    </>
+    </div>
   );
 }
 

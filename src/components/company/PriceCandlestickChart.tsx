@@ -1047,7 +1047,12 @@ export function PriceCandlestickChart({
             {activeMetric.category === 'fundamental'
               ? `${metricStats.n}-period`
               : `${Math.max(1, Math.round(metricStats.n / 252))}Y`}{' '}
-            median ({fmtMetric(metricStats.median, activeMetric.unit)}); shaded band = 25th–75th percentile.{' '}
+            median ({fmtMetric(metricStats.median, activeMetric.unit)});{' '}
+            {activeMetric.category === 'valuation'
+              ? activeMetric.lowerIsBetter
+                ? 'green zone = ≤ 25th pct (undervalued), red zone = ≥ 75th pct (overvalued).'
+                : 'green zone = ≥ 75th pct (undervalued), red zone = ≤ 25th pct (overvalued).'
+              : 'shaded band = 25th–75th percentile.'}{' '}
             {activeMetric.gapNote}
             {activeMetric.explain && <> {activeMetric.explain}</>}
           </>

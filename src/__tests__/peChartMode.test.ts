@@ -269,11 +269,12 @@ describe('PriceCandlestickChart P/E mode (financecharts-style)', () => {
     expect(ovBtn).toBeTruthy();
   });
 
-  it('shows inline valuation legend (Median, Typical 25th–75th, 1Y avg) in P/E mode', async () => {
+  it('shows inline valuation zone legend (Undervalued ≤ P25, Overvalued ≥ P75, Median, 1Y avg) in P/E mode', async () => {
     const { container } = await renderChart();
     await enterValuationMode(container);
-    expect(container.textContent).toContain('Typical (25th–75th)');
-    expect(container.textContent).toContain('21.0×–33.0×');
+    expect(container.textContent).toContain('Undervalued (≤ 21.0×)');
+    expect(container.textContent).toContain('Overvalued (≥ 33.0×)');
+    expect(container.textContent).toContain('Undervalued zone');
     expect(container.textContent).toContain('1Y avg');
   });
 

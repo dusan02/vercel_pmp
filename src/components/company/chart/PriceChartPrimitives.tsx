@@ -29,6 +29,7 @@ import {
   type MetricStats,
   type IndKey,
   METRIC_BY_KEY,
+  classifyValuationZone,
   fmtMetric,
   impliedPerShare,
   fmtVol,
@@ -241,8 +242,26 @@ export function MetricTooltip({ active, payload, metric, stats }: MetricTooltipP
     ? (m.lowerIsBetter ? val <= stats.median : val >= stats.median)
     : null;
 
+  const zoneKind = classifyValuationZone(val, stats, m);
+  const valZone = zoneKind
+    ? zoneKind === 'cheap'
+      ? {
+          text: `Undervalued zone (${m.lowerIsBetter ? '≤ P25' : '≥ P75'})`,
+          cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+        }
+      : zoneKind === 'rich'
+        ? {
+            text: `Overvalued zone (${m.lowerIsBetter ? '≥ P75' : '≤ P25'})`,
+            cls: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300',
+          }
+        : {
+            text: 'Fair zone (P25–P75)',
+            cls: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300',
+          }
+    : null;
+
   return (
-    <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 shadow-lg text-xs min-w-[170px]">
+    <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 shadow-lg text-xs min-w-[175px]">
       <div className="text-gray-500 dark:text-gray-400 mb-2 font-medium">
         {new Date(p.date).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
       </div>
@@ -280,6 +299,11 @@ export function MetricTooltip({ active, payload, metric, stats }: MetricTooltipP
           </>
         )}
       </div>
+      {valZone && (
+        <div className={`mt-2 text-center text-[10px] font-bold rounded px-2 py-0.5 ${valZone.cls}`}>
+          {valZone.text}
+        </div>
+      )}
     </div>
   );
 }
@@ -581,6 +605,20 @@ export function ValuationLegendStrip({
             {fmtMetric(currentValue, activeMetric.unit)}
           </span>
         )}
+        {(() => {
+          const z = classifyValuationZone(currentValue, stats, activeMetric);
+          if (!z) return null;
+          const badge = z === 'cheap'
+            ? { label: 'Undervalued zone', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' }
+            : z === 'rich'
+              ? { label: 'Overvalued zone', cls: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' }
+              : { label: 'Fair zone', cls: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300' };
+          return (
+            <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${badge.cls}`}>
+              {badge.label}
+            </span>
+          );
+        })()}
       </span>
       <span className="inline-flex items-center gap-1.5">
         <span className="w-3 border-t-2 border-dashed" style={{ borderColor: PE_FAIR }} />
@@ -588,12 +626,29 @@ export function ValuationLegendStrip({
           Median <b className="font-semibold text-gray-700 dark:text-gray-200">{fmtMetric(stats.median, activeMetric.unit)}</b>
         </span>
       </span>
-      <span className="inline-flex items-center gap-1.5">
-        <span className="w-3 h-2.5 rounded-sm inline-block" style={{ backgroundColor: PE_LINE, opacity: 0.16, border: `1px solid ${PE_LINE}44` }} />
-        <span>
-          Typical (25th–75th): {fmtMetric(stats.p25, activeMetric.unit)}–{fmtMetric(stats.p75, activeMetric.unit)}
+      {activeMetric.category === 'valuation' ? (
+        <>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-2.5 rounded-sm inline-block bg-emerald-500/25 border border-emerald-500/50" />
+            <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+              Undervalued ({activeMetric.lowerIsBetter ? `≤ ${fmtMetric(stats.p25, activeMetric.unit)}` : `≥ ${fmtMetric(stats.p75, activeMetric.unit)}`})
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-2.5 rounded-sm inline-block bg-rose-500/20 border border-rose-500/50" />
+            <span className="text-rose-600 dark:text-rose-400 font-medium">
+              Overvalued ({activeMetric.lowerIsBetter ? `≥ ${fmtMetric(stats.p75, activeMetric.unit)}` : `≤ ${fmtMetric(stats.p25, activeMetric.unit)}`})
+            </span>
+          </span>
+        </>
+      ) : (
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-3 h-2.5 rounded-sm inline-block" style={{ backgroundColor: PE_LINE, opacity: 0.16, border: `1px solid ${PE_LINE}44` }} />
+          <span>
+            Typical (25th–75th): {fmtMetric(stats.p25, activeMetric.unit)}–{fmtMetric(stats.p75, activeMetric.unit)}
+          </span>
         </span>
-      </span>
+      )}
       {avg1y != null && (
         <span className="border-l border-gray-200 dark:border-gray-700 pl-2.5">
           1Y avg <b className="font-medium text-gray-700 dark:text-gray-200">{fmtMetric(avg1y, activeMetric.unit)}</b>

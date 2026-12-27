@@ -9,6 +9,7 @@ import {
     CartesianGrid,
     Tooltip,
     ReferenceLine,
+    ReferenceArea,
 } from 'recharts';
 import { useState, useMemo, useEffect } from 'react';
 import { CHART_FONT } from '@/components/charts/chartTheme';
@@ -161,13 +162,6 @@ export default function ValuationCharts({ ticker, peHistory, psHistory, current:
         } as RatioStats;
     }, [filteredHistory, period, data, metric]);
 
-    const chartData = useMemo(() => {
-        const band = stats && stats.p25 > 0 && stats.p75 > stats.p25
-            ? [stats.p25, stats.p75] as [number, number]
-            : null;
-        return filteredHistory.map(d => ({ ...d, fairBand: band }));
-    }, [filteredHistory, stats]);
-
     const current = metric === 'pe' ? (data?.current?.pe ?? null) : (data?.current?.ps ?? null);
     const cfg     = METRICS.find(m => m.id === metric)!;
 
@@ -258,7 +252,7 @@ export default function ValuationCharts({ ticker, peHistory, psHistory, current:
             ) : (
                 <ChartPlot>
                     <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart data={chartData} margin={{ top: 8, right: 58, left: 8, bottom: 24 }}>
+                    <ComposedChart data={filteredHistory} margin={{ top: 8, right: 58, left: 8, bottom: 24 }}>
                         <defs>
                             <linearGradient id="peGrad" x1="0" y1="0" x2="0" y2="1">
                                 <stop offset="0%" stopColor="#6366f1" stopOpacity={0.25} />
@@ -288,32 +282,39 @@ export default function ValuationCharts({ ticker, peHistory, psHistory, current:
                         />
                         <Tooltip content={<RatioTooltip stats={stats} />} cursor={{ stroke: '#9ca3af', strokeWidth: 1 }} />
 
-                        {/* Shaded P25–P75 Fair Value Zone */}
-                        <Area
-                            type="monotone"
-                            dataKey="fairBand"
-                            stroke="none"
-                            fill="#9ca3af"
-                            fillOpacity={0.12}
-                            connectNulls
-                            isAnimationActive={false}
-                            legendType="none"
-                        />
+                        {/* Green Undervalued (≤ P25, bottom) and Red Overvalued (≥ P75, top) shaded zones.
+                            In Recharts SVG coordinates, omitted y2 anchors to the bottom edge and omitted y1 anchors to the top edge. */}
+                        {stats?.p25 != null && typeof yDomain[0] === 'number' && stats.p25 > yDomain[0] && (
+                            <ReferenceArea
+                                y1={stats.p25}
+                                fill="#10b981"
+                                fillOpacity={0.11}
+                                ifOverflow="hidden"
+                            />
+                        )}
+                        {stats?.p75 != null && typeof yDomain[1] === 'number' && yDomain[1] > stats.p75 && (
+                            <ReferenceArea
+                                y2={stats.p75}
+                                fill="#ef4444"
+                                fillOpacity={0.10}
+                                ifOverflow="hidden"
+                            />
+                        )}
 
-                        {/* P90 — Expensive zone upper boundary */}
-                        {stats?.p90 && (
-                            <ReferenceLine y={stats.p90} stroke="#ef4444" strokeWidth={1} strokeDasharray="4 2"
-                                label={{ value: `P90 ${stats.p90.toFixed(1)}×`, position: 'right', fontSize: CHART_FONT.annotation, fill: '#ef4444' }} />
+                        {/* P75 — Overvalued threshold */}
+                        {stats?.p75 && (
+                            <ReferenceLine y={stats.p75} stroke="#ef4444" strokeOpacity={0.65} strokeWidth={1} strokeDasharray="4 2"
+                                label={{ value: `P75 ${stats.p75.toFixed(1)}×`, position: 'right', fontSize: CHART_FONT.annotation, fill: '#ef4444' }} />
                         )}
                         {/* Median */}
                         {stats?.median && (
                             <ReferenceLine y={stats.median} stroke="#9ca3af" strokeWidth={1} strokeDasharray="4 2"
                                 label={{ value: `Med ${stats.median.toFixed(1)}×`, position: 'right', fontSize: CHART_FONT.annotation, fill: '#9ca3af' }} />
                         )}
-                        {/* P10 — Cheap zone lower boundary */}
-                        {stats?.p10 && (
-                            <ReferenceLine y={stats.p10} stroke="#10b981" strokeWidth={1} strokeDasharray="4 2"
-                                label={{ value: `P10 ${stats.p10.toFixed(1)}×`, position: 'right', fontSize: CHART_FONT.annotation, fill: '#10b981' }} />
+                        {/* P25 — Undervalued threshold */}
+                        {stats?.p25 && (
+                            <ReferenceLine y={stats.p25} stroke="#10b981" strokeOpacity={0.65} strokeWidth={1} strokeDasharray="4 2"
+                                label={{ value: `P25 ${stats.p25.toFixed(1)}×`, position: 'right', fontSize: CHART_FONT.annotation, fill: '#10b981' }} />
                         )}
                         {/* Current — placed insideTopLeft so the label never collides with
                             the right-edge curve peak or the right-margin P10/Med/P90 labels */}
@@ -357,10 +358,9 @@ export default function ValuationCharts({ ticker, peHistory, psHistory, current:
 
                 {/* Legend */}
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-gray-500 dark:text-gray-500">
-                    <span className="flex items-center gap-1.5"><span className="w-3 h-px border-t border-dashed border-emerald-500 inline-block" /> P10 Cheap</span>
-                    <span className="flex items-center gap-1.5"><span className="w-3 h-2 bg-gray-400/20 rounded-sm inline-block" /> P25–P75 Fair Zone</span>
+                    <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium"><span className="w-3 h-2 bg-emerald-500/25 border border-emerald-500/50 rounded-sm inline-block" /> ≤ P25 Undervalued</span>
                     <span className="flex items-center gap-1.5"><span className="w-3 h-px border-t border-dashed border-gray-400 inline-block" /> Median</span>
-                    <span className="flex items-center gap-1.5"><span className="w-3 h-px border-t border-dashed border-red-500 inline-block" /> P90 Expensive</span>
+                    <span className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400 font-medium"><span className="w-3 h-2 bg-rose-500/20 border border-rose-500/50 rounded-sm inline-block" /> ≥ P75 Overvalued</span>
                     <span className="flex items-center gap-1.5 sm:ml-auto text-gray-400 dark:text-gray-600">{filteredHistory.length} weekly points{useLog ? ' · Log scale' : ''}</span>
                 </div>
             </ChartFootnote>

@@ -10,6 +10,7 @@ import {
   Tooltip,
   Area,
   ReferenceLine,
+  ReferenceArea,
   ReferenceDot,
   Brush,
   AreaChart,
@@ -76,6 +77,21 @@ export function MetricAreaCanvas({
 }: MetricAreaCanvasProps) {
   const curveType = activeMetric.category === 'fundamental' ? 'stepAfter' : 'monotone';
   const chartHeight = fullscreen ? 560 : narrow ? 380 : 440;
+  const isValuation = activeMetric.category === 'valuation';
+  const [domMin, domMax] = peDomain;
+
+  // Valuation zones: leaving y1 undefined on the bottom band and y2 undefined
+  // on the top band tells Recharts to extend shading cleanly to the exact
+  // bottom/top edges of the plot area even when outlier spikes exceed peDomain.
+  const lowerFill = activeMetric.lowerIsBetter ? '#10b981' : '#ef4444';
+  const lowerOpacity = activeMetric.lowerIsBetter ? 0.11 : 0.10;
+  const upperFill = activeMetric.lowerIsBetter ? '#ef4444' : '#10b981';
+  const upperOpacity = activeMetric.lowerIsBetter ? 0.10 : 0.11;
+
+  const showLowerZone = isValuation && metricStats.p25 > domMin;
+  const showUpperZone = isValuation && metricStats.p75 < domMax;
+  const showLowerLine = isValuation && metricStats.p25 > domMin && metricStats.p25 < domMax;
+  const showUpperLine = isValuation && metricStats.p75 > domMin && metricStats.p75 < domMax;
 
   return (
     <>
@@ -121,22 +137,73 @@ export function MetricAreaCanvas({
             width={narrow ? 42 : 54}
           />
           <Tooltip content={<MetricTooltip metric={metric} stats={metricStats} />} isAnimationActive={false} />
-          <Area
-            type="monotone"
-            dataKey="band"
-            stroke="none"
-            fill={PE_LINE}
-            fillOpacity={0.08}
-            isAnimationActive={false}
-            connectNulls={false}
-            dot={false}
-            activeDot={false}
-          />
+          {/* Valuation buy (green) & sell (red) zones based on historical 25th / 75th percentiles.
+              In Recharts SVG coordinates, omitted y1 anchors to the top edge (max) and omitted y2 anchors to the bottom edge (min). */}
+          {showLowerZone && (
+            <ReferenceArea
+              y1={metricStats.p25}
+              fill={lowerFill}
+              fillOpacity={lowerOpacity}
+              ifOverflow="hidden"
+            />
+          )}
+          {showUpperZone && (
+            <ReferenceArea
+              y2={metricStats.p75}
+              fill={upperFill}
+              fillOpacity={upperOpacity}
+              ifOverflow="hidden"
+            />
+          )}
+          {/* Neutral P25–P75 typical band for fundamental metrics (margins, ROIC, ROE) */}
+          {!isValuation && (
+            <Area
+              type="monotone"
+              dataKey="band"
+              stroke="none"
+              fill={PE_LINE}
+              fillOpacity={0.08}
+              isAnimationActive={false}
+              connectNulls={false}
+              dot={false}
+              activeDot={false}
+            />
+          )}
+          {showLowerLine && (
+            <ReferenceLine
+              y={metricStats.p25}
+              stroke={lowerFill}
+              strokeOpacity={0.7}
+              strokeDasharray="4 3"
+              label={{
+                value: `${activeMetric.lowerIsBetter ? 'Undervalued ≤' : 'Overvalued ≤'} ${fmtMetric(metricStats.p25, activeMetric.unit)}`,
+                position: 'insideTopLeft',
+                fontSize: 10,
+                fill: activeMetric.lowerIsBetter ? '#059669' : '#dc2626',
+                fontWeight: 600,
+              }}
+            />
+          )}
+          {showUpperLine && (
+            <ReferenceLine
+              y={metricStats.p75}
+              stroke={upperFill}
+              strokeOpacity={0.7}
+              strokeDasharray="4 3"
+              label={{
+                value: `${activeMetric.lowerIsBetter ? 'Overvalued ≥' : 'Undervalued ≥'} ${fmtMetric(metricStats.p75, activeMetric.unit)}`,
+                position: 'insideBottomLeft',
+                fontSize: 10,
+                fill: activeMetric.lowerIsBetter ? '#dc2626' : '#059669',
+                fontWeight: 600,
+              }}
+            />
+          )}
           <Area
             type={curveType}
             dataKey={activeMetric.field}
             stroke={PE_LINE}
-            strokeWidth={1.8}
+            strokeWidth={1.9}
             fill="url(#peAreaGrad)"
             isAnimationActive={false}
             connectNulls={false}
@@ -148,7 +215,7 @@ export function MetricAreaCanvas({
             strokeDasharray="6 4"
             label={{
               value: `median ${fmtMetric(metricStats.median, activeMetric.unit)}`,
-              position: 'insideTopLeft',
+              position: isValuation ? 'insideTopRight' : 'insideTopLeft',
               fontSize: 10,
               fill: PE_FAIR,
             }}

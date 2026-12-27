@@ -6,7 +6,6 @@ import { generateCompanyMetadata, generateBreadcrumbSchema } from '@/lib/seo/met
 import { getCompanyName } from '@/lib/companyNames';
 import { FinancialResearchWorkspace } from '@/components/company/analysis/FinancialResearchWorkspace';
 import { getEarningsForTicker } from '@/lib/seo/earningsSSR';
-import { summarizeLossYears } from '@/lib/utils/analysisMath';
 import { formatPrice, formatFiscalPeriodLabel } from '@/lib/utils/format';
 import {
   getTickerData,
@@ -31,7 +30,6 @@ import { TickerNavigator } from '@/components/company/analysis/TickerNavigator';
 import { AnalysisSectionNav, type SectionNavItem } from '@/components/company/analysis/AnalysisSectionNav';
 import { getTickerNav, getSimilarTickers } from '@/lib/analysis/tickerNav';
 import { TrackPageEvent } from '@/components/analytics/TrackPageEvent';
-import { KeyInsightsSection } from '@/components/company/analysis/sections/KeyInsightsSection';
 import PillarsRadar, { PillarChips } from '@/components/company/analysis/PillarsRadar';
 import type { PillarScores } from '@/services/analysis/pillars';
 import { getPeerPillars } from '@/lib/analysis/peerPillars';
@@ -44,9 +42,7 @@ import { shortCompanyName } from '@/lib/analysis/marketProfileMath';
 import { PriceHistorySection } from '@/components/company/analysis/sections/PriceHistorySection';
 import { getCandlesPayload } from '@/lib/analysis/candlesData';
 import { KeyMetricsTable } from '@/components/company/analysis/KeyMetricsTable';
-import { AnalysisFaqSection, buildAnalysisFaq, buildFaqSchema } from '@/components/company/analysis/sections/AnalysisFaqSection';
-import { AnalysisCrossLinks } from '@/components/company/analysis/sections/AnalysisCrossLinks';
-import { SeoTextSection } from '@/components/company/SeoTextSection';
+import ShareButtons from '@/components/ShareButtons';
 import { AnalysisStockSearch } from '@/components/AnalysisStockSearch';
 import { PmpVerdict } from '@/components/company/analysis/sections/PmpVerdict';
 import { getMatchedScreens } from '@/lib/analysis/matchedScreens';
@@ -201,9 +197,6 @@ export default async function AnalysisPage({ params }: PageProps) {
       ? (analysisData.statements as StatementRow[]).filter((s) => (s.revenue ?? 0) > 0).slice(0, 16)
       : await getFinancialFlowsData(tickerUpper);
 
-  const peersCount = relatedOpps.groups.reduce((n, g) => n + g.items.length, 0)
-    || (analysisData?.peers?.length ?? 0);
-
   const { price: displayPrice, changePct: displayChangePct, marketSession } = getAnalysisQuote(data);
 
   // One price truth: the headline % shown next to the live price must match
@@ -287,8 +280,6 @@ export default async function AnalysisPage({ params }: PageProps) {
               pillarVals.quality.score) / 5
           )
         : null;
-  const pillarHealth = pillarVals?.health.score ?? null;
-  const pillarValuation = pillarVals?.valuation.score ?? null;
   const pillarRoeVal = pillarVals?.profitability.legs.find((l: { key: string }) => l.key === 'roe')?.value;
   const pillarRoePct = pillarRoeVal != null ? pillarRoeVal * 100 : null;
   // Negative shareholder equity makes ROE meaningless — Finnhub still reports
@@ -296,30 +287,6 @@ export default async function AnalysisPage({ params }: PageProps) {
   const negEquity = analysisData?.balanceSheet?.totalEquity != null
     && analysisData.balanceSheet.totalEquity <= 0;
   const roeStat = negEquity ? null : (pillarRoePct ?? data?.finnhubMetrics?.roe ?? null);
-  // KeyInsights reads valuationScore off the cache object — override with
-  // the fresh pillar value so prose and radar can't disagree.
-  const insightsCache = data?.analysisCache
-    ? { ...data.analysisCache, valuationScore: pillarValuation ?? data.analysisCache.valuationScore }
-    : null;
-
-  // FAQ items — shared between the visible section and the FAQPage JSON-LD
-  const faqItems = buildAnalysisFaq({
-    ticker: tickerUpper,
-    companyName,
-    price: displayPrice,
-    changePct: displayChangePct,
-    marketSession,
-    healthScore: pillarHealth ?? data?.analysisCache?.healthScore ?? null,
-    verdictText: data?.analysisCache?.verdictText ?? null,
-    peRatio: displayPeRatio,
-    valuationScore: pillarValuation ?? data?.analysisCache?.valuationScore ?? null,
-    sector: data?.sector ?? null,
-    industry: data?.industry ?? null,
-    description: data?.description ?? null,
-    earningsDate: nextEarnings?.date ?? null,
-    earningsDays,
-  });
-  const faqSchema = buildFaqSchema(faqItems);
 
   // Sankey/flow periods are needed by both the SSR metrics table and the
   // client analysis tab — build once.
@@ -404,9 +371,6 @@ export default async function AnalysisPage({ params }: PageProps) {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(breadcrumbSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(stockSchema) }} />
-      {faqSchema && (
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(faqSchema) }} />
-      )}
       <TrackPageEvent name="view_item" params={{ item_id: tickerUpper, item_type: 'analysis' }} />
 
       <div id="top" className="min-h-screen bg-gray-50 dark:bg-gray-900">
@@ -664,7 +628,10 @@ export default async function AnalysisPage({ params }: PageProps) {
               positioning?.insiderSentiment != null ||
               positioning?.shortInterest != null ||
               positioning?.shortVolume != null;
-            const hasTechnicalTab = Boolean(dipData);
+            // Always mount TechnicalDipSection for stocks — when SSR prefetchDipData
+            // times out under load, the component fetches /api/trading-ideas/[ticker]
+            // on the client and collapses cleanly to null if no dip profile exists.
+            const hasTechnicalTab = true;
 
             return (
               <div id="financial-charts" className="mb-6 scroll-mt-16">
@@ -771,68 +738,14 @@ export default async function AnalysisPage({ params }: PageProps) {
             </>
           )}
 
-          {/* ── Single quiet 36px Reference & SEO disclosure bar (100% SSR HTML, FAQ, Compare & Related links preserved for Googlebot) ── */}
-          <details className="group mt-4 rounded-xl border border-gray-200/70 dark:border-gray-800 bg-white/70 dark:bg-gray-900/50">
-            <summary className="cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-2.5 text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors">
-              <span>
-                More about {cleanCompanyName} ({tickerUpper}) — FAQ, Compare, Related &amp; Notes
-              </span>
-              <span className="text-[11px] text-gray-400 group-open:hidden whitespace-nowrap shrink-0">Expand ▾</span>
-              <span className="text-[11px] text-gray-400 hidden group-open:inline whitespace-nowrap shrink-0">Hide ▴</span>
-            </summary>
-            <div className="px-4 pb-4 pt-3 border-t border-gray-200/60 dark:border-gray-800 space-y-4">
-              <AnalysisCrossLinks
-                ticker={tickerUpper}
-                companyName={cleanCompanyName}
-                description={data?.description}
-                showStockCv={showStockCv}
-                related={relatedOpps}
-                peers={
-                  similarTickers?.industry?.length
-                    ? similarTickers.industry.map((s) => s.symbol)
-                    : similarTickers?.sector?.length
-                      ? similarTickers.sector.map((s) => s.symbol)
-                      : (analysisData?.peers ?? [])
-                }
-              />
-
-              <AnalysisFaqSection items={faqItems} ticker={tickerUpper} />
-
-              <KeyInsightsSection
-                ticker={tickerUpper}
-                companyName={cleanCompanyName}
-                changePct={displayChangePct}
-                marketSession={marketSession}
-                cache={insightsCache}
-                lossHistory={summarizeLossYears(analysisData?.statements ?? [])}
-                peRatio={displayPeRatio}
-                roe={roeStat}
-                dividendYield={data?.finnhubMetrics?.dividendYield ?? null}
-                earningsDays={earningsDays}
-                moversReason={data?.moversReason ?? null}
-                moversCategory={data?.moversCategory ?? null}
-                revenueGrowthYoY={analysisData?.finnhub?.revenueGrowth ?? data?.finnhubMetrics?.revenueGrowth ?? null}
-                wide
-              />
-
-              {!isEtf && (
-                <SeoTextSection
-                  ticker={tickerUpper}
-                  companyName={cleanCompanyName}
-                  price={displayPrice}
-                  changePct={displayChangePct}
-                  marketCap={data?.lastMarketCap ?? null}
-                  sector={data?.sector ?? null}
-                  industry={data?.industry ?? null}
-                  healthScore={pillarHealth ?? data?.analysisCache?.healthScore ?? null}
-                  hasEarnings={earningsData.upcoming.length > 0 || earningsData.recent.length > 0}
-                  hasValuation={!!data?.analysisCache}
-                  hasFinancials={!!data?.analysisCache}
-                  peersCount={peersCount}
-                />
-              )}
-            </div>
-          </details>
+          {/* Compact Share bar */}
+          <div className="mt-4 flex justify-end">
+            <ShareButtons
+              url={`https://premarketprice.com/analysis/${tickerUpper}`}
+              title={`${cleanCompanyName} (${tickerUpper}) Stock Analysis | PreMarketPrice`}
+              description={data?.description?.slice(0, 100)}
+            />
+          </div>
         </main>
       </div>
     </>

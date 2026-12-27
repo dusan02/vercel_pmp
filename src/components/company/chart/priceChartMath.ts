@@ -196,6 +196,22 @@ export const DUAL_COLOR = '#9333ea'; // purple-600 — distinct secondary Y-axis
 
 export interface MetricStats { median: number; p25: number; p75: number; n: number }
 
+export type ValuationZone = 'cheap' | 'fair' | 'rich';
+
+/** Classify a valuation metric reading against its historical P25/P75 range. */
+export function classifyValuationZone(
+  val: number | null | undefined,
+  stats: MetricStats | null | undefined,
+  def: MetricDef,
+): ValuationZone | null {
+  if (def.category !== 'valuation' || val == null || !stats || !Number.isFinite(val)) return null;
+  const isCheap = def.lowerIsBetter ? val <= stats.p25 : val >= stats.p75;
+  if (isCheap) return 'cheap';
+  const isRich = def.lowerIsBetter ? val >= stats.p75 : val <= stats.p25;
+  if (isRich) return 'rich';
+  return 'fair';
+}
+
 /** Format a metric value in display units (× multiple or % yield). */
 export function fmtMetric(v: number, unit: '×' | '%', digits = 1): string {
   return unit === '%' ? `${(v * 100).toFixed(digits)}%` : `${v.toFixed(digits)}×`;

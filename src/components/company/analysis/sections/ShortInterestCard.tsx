@@ -4,6 +4,8 @@ import type { ShortInterestData, ShortVolumeData } from '@/lib/analysis/marketPo
 interface ShortInterestCardProps {
   shortInterest: ShortInterestData | null;
   shortVolume: ShortVolumeData | null;
+  /** Stacked 2x2 KPIs + 2 vertical trend charts when paired side-by-side with Insider Transactions */
+  compact?: boolean;
 }
 
 function fmtShortDate(isoDate: string): string {
@@ -42,7 +44,7 @@ const LEVEL_STYLES: Record<ShortInterestData['level'], { label: string; cls: str
  * and Daily Short Volume Ratio (trailing 10 trading days).
  * Rendered inside KeyMetricsTable as a sibling card to Insider Transactions.
  */
-export function ShortInterestCard({ shortInterest, shortVolume }: ShortInterestCardProps) {
+export function ShortInterestCard({ shortInterest, shortVolume, compact = false }: ShortInterestCardProps) {
   if (!shortInterest && !shortVolume) return null;
 
   const badge = shortInterest ? LEVEL_STYLES[shortInterest.level] : null;
@@ -51,10 +53,14 @@ export function ShortInterestCard({ shortInterest, shortVolume }: ShortInterestC
   const svDays = shortVolume?.days ?? [];
 
   return (
-    <div className="col-span-full min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-800/80 overflow-hidden">
+    <div
+      className={`col-span-full min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-800/80 overflow-hidden ${
+        compact ? 'h-full flex flex-col' : ''
+      }`}
+    >
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 bg-gray-50/90 dark:bg-gray-800/50 border-b border-gray-100 dark:border-gray-800/60">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2.5 bg-gray-50/90 dark:bg-gray-800/50 border-b border-gray-100 dark:border-gray-800/60">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-700 dark:text-gray-200">
           Short Interest &amp; Short Volume
         </h3>
         <div className="flex flex-wrap items-center gap-2">
@@ -72,7 +78,11 @@ export function ShortInterestCard({ shortInterest, shortVolume }: ShortInterestC
       </div>
 
       {/* 4 KPI tiles */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-gray-100 dark:bg-gray-800/60 border-b border-gray-100 dark:border-gray-800/60">
+      <div
+        className={`grid grid-cols-2 ${
+          compact ? '' : 'lg:grid-cols-4'
+        } gap-px bg-gray-100 dark:bg-gray-800/60 border-b border-gray-100 dark:border-gray-800/60`}
+      >
         <div className="px-3 py-2 bg-white dark:bg-gray-800 min-w-0">
           <div className="text-[10px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400 truncate">
             Short Interest
@@ -171,10 +181,16 @@ export function ShortInterestCard({ shortInterest, shortVolume }: ShortInterestC
 
       {/* Dual compact trend charts */}
       {(siHistory.length >= 2 || svDays.length >= 2) && (
-        <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-gray-100 dark:divide-gray-800/60 bg-white dark:bg-gray-800/60">
+        <div
+          className={`grid grid-cols-1 ${
+            compact
+              ? 'flex-1 divide-y'
+              : 'md:grid-cols-2 divide-y md:divide-y-0 md:divide-x'
+          } divide-gray-100 dark:divide-gray-800/60 bg-white dark:bg-gray-800/60`}
+        >
           {siHistory.length >= 2 && (
-            <div className="px-3 py-2.5 min-w-0">
-              <div className="flex items-center justify-between gap-2 text-[11px] mb-1.5">
+            <div className={`px-3.5 ${compact ? 'py-3 flex flex-col justify-between' : 'py-2.5'} min-w-0`}>
+              <div className="flex items-center justify-between gap-2 text-[11px] mb-2">
                 <span className="font-medium text-gray-700 dark:text-gray-300">
                   Short Interest Trend ({siHistory.length} periods)
                 </span>
@@ -183,7 +199,7 @@ export function ShortInterestCard({ shortInterest, shortVolume }: ShortInterestC
                 </span>
               </div>
               <div
-                className="flex items-end gap-1 h-12"
+                className={`flex items-end gap-1 ${compact ? 'h-20' : 'h-12'}`}
                 role="img"
                 aria-label={`Short interest trend across ${siHistory.length} bi-monthly settlement dates`}
               >
@@ -209,8 +225,8 @@ export function ShortInterestCard({ shortInterest, shortVolume }: ShortInterestC
           )}
 
           {svDays.length >= 2 && (
-            <div className="px-3 py-2.5 min-w-0">
-              <div className="flex items-center justify-between gap-2 text-[11px] mb-1.5">
+            <div className={`px-3.5 ${compact ? 'py-3 flex flex-col justify-between' : 'py-2.5'} min-w-0`}>
+              <div className="flex items-center justify-between gap-2 text-[11px] mb-2">
                 <span className="font-medium text-gray-700 dark:text-gray-300">
                   Daily Short Volume Ratio ({svDays.length}D)
                 </span>
@@ -219,7 +235,7 @@ export function ShortInterestCard({ shortInterest, shortVolume }: ShortInterestC
                 </span>
               </div>
               <div
-                className="relative flex items-end gap-1 h-12"
+                className={`relative flex items-end gap-1 ${compact ? 'h-20' : 'h-12'}`}
                 role="img"
                 aria-label={`Daily short volume ratio over the last ${svDays.length} trading days, 10-day average ${shortVolume?.avg10dRatio.toFixed(1)}%`}
               >
@@ -257,7 +273,7 @@ export function ShortInterestCard({ shortInterest, shortVolume }: ShortInterestC
       )}
 
       {/* Honest context footer */}
-      <p className="px-3 py-1.5 border-t border-gray-100 dark:border-gray-800/60 text-[10px] leading-snug text-gray-400 dark:text-gray-500 bg-gray-50/40 dark:bg-gray-900/20">
+      <p className={`${compact ? 'mt-auto ' : ''}px-3 py-2 border-t border-gray-100 dark:border-gray-800/60 text-[10px] leading-snug text-gray-400 dark:text-gray-500 bg-gray-50/40 dark:bg-gray-900/20`}>
         Short interest reports total open short positions bi-monthly (FINRA). Daily short volume includes intraday market-maker flow and normally runs 35–55%.
       </p>
     </div>

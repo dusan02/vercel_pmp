@@ -35,10 +35,18 @@ export function SmartMoneySection({
   const hasShort = shortInterest != null || shortVolume != null;
   if (!hasInsiders && !hasShort) return null;
 
+  const sideBySide = hasInsiders && hasShort;
+
   return (
-    <div className="space-y-4">
+    <div
+      className={
+        sideBySide
+          ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-4 items-stretch'
+          : 'space-y-4'
+      }
+    >
       {hasInsiders && (
-        <div className="min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] overflow-hidden">
+        <div className="min-w-0 flex flex-col rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2.5 bg-gray-50/90 dark:bg-gray-800/50 border-b border-gray-100 dark:border-gray-800/60">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-700 dark:text-gray-200">
               Insider Transactions
@@ -48,25 +56,25 @@ export function SmartMoneySection({
                 href="/screener/insider-buying"
                 className="text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline"
               >
-                Top Market Insider Buying →
+                Top Insider Buying →
               </Link>
-              <span className="text-[10px] text-gray-500 dark:text-gray-400">
-                SEC Form 4 · {insiderTxs.length} recent
+              <span className="text-[10px] text-gray-500 dark:text-gray-400 tabular-nums">
+                Form 4 · {insiderTxs.length} recent
                 {insiderActivity && insiderActivity.length > insiderTxs.length
-                  ? ` (${insiderActivity.length} in 90d)`
+                  ? ` (${insiderActivity.length} / 90d)`
                   : ''}
               </span>
             </div>
           </div>
-          {insiderActivity != null && <InsiderActivitySummary rows={insiderActivity} />}
-          {insiderSentiment != null && <InsiderSentimentStrip sentiment={insiderSentiment} />}
-          {insiderTxs.length > 0 && <InsiderTransactionsBody transactions={insiderTxs} />}
+          {insiderActivity != null && <InsiderActivitySummary rows={insiderActivity} compact={sideBySide} />}
+          {insiderSentiment != null && <InsiderSentimentStrip sentiment={insiderSentiment} compact={sideBySide} />}
+          {insiderTxs.length > 0 && <InsiderTransactionsBody transactions={insiderTxs} compact={sideBySide} />}
         </div>
       )}
 
       {hasShort && (
-        <div className="rounded-xl bg-white dark:bg-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <ShortInterestCard shortInterest={shortInterest} shortVolume={shortVolume} />
+        <div className="min-w-0 flex flex-col rounded-xl bg-white dark:bg-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <ShortInterestCard shortInterest={shortInterest} shortVolume={shortVolume} compact={sideBySide} />
         </div>
       )}
     </div>
