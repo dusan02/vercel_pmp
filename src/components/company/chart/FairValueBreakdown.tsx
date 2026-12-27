@@ -84,15 +84,15 @@ export function FairValueBreakdown({ meta, fair, bear, bull, liveGated, onClose 
               1. Historical Multiple ({relWeight})
             </span>
             {hasRel && (
-              <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+              <span className="tabular-nums font-bold text-blue-600 dark:text-blue-400">
                 {formatFairDollar(c!.rel!)}
               </span>
             )}
           </div>
           {c?.relKind === 'pe' && c.relPerShare != null && c.relMultiple != null ? (
             <p className="text-gray-600 dark:text-gray-400">
-              TTM EPS <span className="font-mono">${c.relPerShare.toFixed(2)}</span> ×{' '}
-              <span className="font-mono">{c.relMultiple.toFixed(1)}×</span>
+              TTM EPS <span className="tabular-nums font-medium">${c.relPerShare.toFixed(2)}</span> ×{' '}
+              <span className="tabular-nums font-medium">{c.relMultiple.toFixed(1)}×</span>
               {c.relMedian != null && c.relMedian > c.relMultiple + 0.1
                 ? ` (5Y med ${c.relMedian.toFixed(1)}×, capped at 15 + ${growthPct ?? 'g%'})`
                 : c.relMedian != null
@@ -101,8 +101,8 @@ export function FairValueBreakdown({ meta, fair, bear, bull, liveGated, onClose 
             </p>
           ) : c?.relKind === 'ps' && c.relPerShare != null && c.relMultiple != null ? (
             <p className="text-gray-600 dark:text-gray-400">
-              TTM rev/sh <span className="font-mono">${c.relPerShare.toFixed(2)}</span> ×{' '}
-              <span className="font-mono">{c.relMultiple.toFixed(1)}×</span> (trailing 5Y median P/S — P/E fallback).
+              TTM rev/sh <span className="tabular-nums font-medium">${c.relPerShare.toFixed(2)}</span> ×{' '}
+              <span className="tabular-nums font-medium">{c.relMultiple.toFixed(1)}×</span> (trailing 5Y median P/S — P/E fallback).
             </p>
           ) : (
             <p className="text-gray-600 dark:text-gray-400">
@@ -118,15 +118,15 @@ export function FairValueBreakdown({ meta, fair, bear, bull, liveGated, onClose 
               2. 10Y FCF DCF ({dcfWeight})
             </span>
             {hasDcf && (
-              <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+              <span className="tabular-nums font-bold text-blue-600 dark:text-blue-400">
                 {formatFairDollar(c!.dcf!)}
               </span>
             )}
           </div>
           {hasDcf && c?.fcfPerShare != null ? (
             <p className="text-gray-600 dark:text-gray-400">
-              TTM FCF/sh <span className="font-mono">${c.fcfPerShare.toFixed(2)}</span> grown at{' '}
-              <span className="font-mono">{growthPct ?? 'g'}</span> (5Y/1Y blended rev/sh CAGR, max 20%), fading linearly to 3% by yr 10; 10% discount, 2.5% terminal.
+              TTM FCF/sh <span className="tabular-nums font-medium">${c.fcfPerShare.toFixed(2)}</span> grown at{' '}
+              <span className="tabular-nums font-medium">{growthPct ?? 'g'}</span> (5Y/1Y blended rev/sh CAGR, max 20%), fading linearly to 3% by yr 10; 10% discount, 2.5% terminal.
             </p>
           ) : meta?.skipDcf ? (
             <p className="text-gray-600 dark:text-gray-400">
@@ -152,7 +152,7 @@ export function FairValueBreakdown({ meta, fair, bear, bull, liveGated, onClose 
           <div className="flex items-baseline justify-between gap-1 mb-1">
             <span className="font-semibold text-gray-800 dark:text-gray-100">3. Composite &amp; Zones</span>
             {fair != null && (
-              <span className="font-mono font-bold text-gray-900 dark:text-white">
+              <span className="tabular-nums font-bold text-gray-900 dark:text-white">
                 {formatFairDollar(fair)}
               </span>
             )}
@@ -160,7 +160,7 @@ export function FairValueBreakdown({ meta, fair, bear, bull, liveGated, onClose 
           <p className="text-gray-600 dark:text-gray-400">
             {hasRel && hasDcf ? '50% Multiple + 50% DCF' : 'Active model output'}
             {bear != null && bull != null && (
-              <> (bear <span className="font-mono">{formatFairDollar(bear)}</span> – bull <span className="font-mono">{formatFairDollar(bull)}</span>)</>
+              <> (bear <span className="tabular-nums font-medium">{formatFairDollar(bear)}</span> – bull <span className="tabular-nums font-medium">{formatFairDollar(bull)}</span>)</>
             )}. Computed point-in-time (no future data); steps only on new filings. Green = Buy zone, Red = Sell zone.
           </p>
         </div>

@@ -20,6 +20,8 @@ import { CHART_FONT } from '@/components/charts/chartTheme';
 
 interface ShareDilutionChartProps {
     statements: FinancialStatement[];
+    viewMode?: 'annual' | 'quarterly';
+    onViewModeChange?: (mode: 'annual' | 'quarterly') => void;
 }
 
 const BUYBACK_GREEN = '#059669';
@@ -63,8 +65,13 @@ function CustomTooltip({ active, payload, label }: any) {
  * mapping between bars (B) and a line (%). Absolute share counts live in
  * the tooltip + footnote.
  */
-export default function ShareDilutionChart({ statements }: ShareDilutionChartProps) {
-    const [viewMode, setViewMode] = useState<'annual' | 'quarterly'>('annual');
+export default function ShareDilutionChart({ statements, viewMode: controlledViewMode, onViewModeChange }: ShareDilutionChartProps) {
+    const [viewModeState, setViewModeState] = useState<'annual' | 'quarterly'>('annual');
+    const viewMode = controlledViewMode ?? viewModeState;
+    const setViewMode = (m: 'annual' | 'quarterly') => {
+        setViewModeState(m);
+        onViewModeChange?.(m);
+    };
     const [showYoy, setShowYoy] = useState(true);
     const [showCumulative, setShowCumulative] = useState(true);
 

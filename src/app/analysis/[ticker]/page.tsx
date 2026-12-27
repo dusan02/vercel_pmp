@@ -4,7 +4,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { generateCompanyMetadata, generateBreadcrumbSchema } from '@/lib/seo/metadata';
 import { getCompanyName } from '@/lib/companyNames';
-import { AnalysisTabClient } from '@/components/company/AnalysisTabClient';
+import { FinancialResearchWorkspace } from '@/components/company/analysis/FinancialResearchWorkspace';
 import { getEarningsForTicker } from '@/lib/seo/earningsSSR';
 import { summarizeLossYears } from '@/lib/utils/analysisMath';
 import { formatPrice, formatFiscalPeriodLabel } from '@/lib/utils/format';
@@ -18,7 +18,6 @@ import {
   getTodayPremarket,
   prefetchAnalysisData,
   prefetchHistoryData,
-  prefetchTopNews,
   prefetchDipData,
   prefetchMarketProfile,
   raceWithTimeout,
@@ -33,15 +32,15 @@ import { AnalysisSectionNav, type SectionNavItem } from '@/components/company/an
 import { getTickerNav, getSimilarTickers } from '@/lib/analysis/tickerNav';
 import { TrackPageEvent } from '@/components/analytics/TrackPageEvent';
 import { KeyInsightsSection } from '@/components/company/analysis/sections/KeyInsightsSection';
-import { MoverInsightSection } from '@/components/company/analysis/sections/MoverInsightSection';
 import PillarsRadar, { PillarChips } from '@/components/company/analysis/PillarsRadar';
 import type { PillarScores } from '@/services/analysis/pillars';
 import { getPeerPillars } from '@/lib/analysis/peerPillars';
 import { EarningsSection } from '@/components/company/analysis/sections/EarningsSection';
 import { EarningsBanner } from '@/components/company/analysis/sections/EarningsBanner';
 import { RecentMovesSection } from '@/components/company/analysis/sections/RecentMovesSection';
-import { RelatedOpportunities } from '@/components/company/analysis/sections/RelatedOpportunities';
 import { getRelatedOpportunities, type RelatedOpportunities as RelatedOpportunitiesData } from '@/lib/analysis/relatedOpportunities';
+import { computeStockFearGreed } from '@/lib/analysis/stockSentiment';
+import { shortCompanyName } from '@/lib/analysis/marketProfileMath';
 import { PriceHistorySection } from '@/components/company/analysis/sections/PriceHistorySection';
 import { getCandlesPayload } from '@/lib/analysis/candlesData';
 import { KeyMetricsTable } from '@/components/company/analysis/KeyMetricsTable';
@@ -175,14 +174,13 @@ export default async function AnalysisPage({ params }: PageProps) {
 
   // Fetch everything in parallel (independent queries).
   // Includes SSR pre-fetch of analysis API + history + dipData for instant hydration.
-  const [earningsData, recentMoves, relatedOpps, analysisData, historyData, week52, topNews, matchedScreens, tickerNav, similarTickers, insiderActivity, premarketData, dipData, etfBasket, peerPillars, marketProfile, positioning] = await Promise.all([
-    isEtf ? Promise.resolve({ upcoming: [], recent: [] }) : withBudget(getEarningsForTicker(tickerUpper), { upcoming: [], recent: [] }),
-    withBudget(getRecentSignificantMoves(tickerUpper), []),
+  const [earningsData, recentMoves, relatedOpps, analysisData, historyData, week52, matchedScreens, tickerNav, similarTickers, insiderActivity, premarketData, dipData, etfBasket, peerPillars, marketProfile, positioning] = await Promise.all([
+    isEtf ? Promise.resolve({ upcoming: [], recent: [] }) : withBudget(getEarningsForTicker(tickerUpper, 730, 60), { upcoming: [], recent: [] }),
+    isEtf ? withBudget(getRecentSignificantMoves(tickerUpper), []) : Promise.resolve([]),
     withBudget(getRelatedOpportunities(tickerUpper, relatedSeed), relatedFallback),
     isEtf ? Promise.resolve(null) : prefetchAnalysisData(tickerUpper),
     isEtf ? Promise.resolve(null) : prefetchHistoryData(tickerUpper),
     get52WeekRange(tickerUpper),
-    prefetchTopNews(tickerUpper, companyName),
     getMatchedScreens(tickerUpper),
     raceWithTimeout(getTickerNav(tickerUpper, navSeed), 2000),
     raceWithTimeout(getSimilarTickers(tickerUpper, navSeed), 2000),
@@ -383,6 +381,25 @@ export default async function AnalysisPage({ params }: PageProps) {
     href: `/compare/${buildCompareSlug(tickerUpper, peerSym)}`,
   }));
 
+  const insiderBuys90d = !isEtf ? insiderActivity.filter((tx) => tx.transactionCode === 'P').length : 0;
+  const insiderSells90d = !isEtf ? insiderActivity.filter((tx) => tx.transactionCode === 'S').length : 0;
+  const stockSentiment = !isEtf
+    ? computeStockFearGreed({
+        dailyRsiPercentile: dipData?.gaussian?.dailyRsi?.gaussianPercentile ?? null,
+        dailySma200Percentile: dipData?.gaussian?.dailySma200Dist?.gaussianPercentile ?? null,
+        currentPrice: displayPrice,
+        week52Low: week52?.low ?? null,
+        week52High: week52?.high ?? null,
+        recommendation: data?.finnhubRecommendation ?? null,
+        pePercentile: analysisData?.valuationHistoryStats?.pe?.percentile ?? cachedAc?.pePercentile ?? null,
+        insiderMspr: positioning?.insiderSentiment?.avg3mMspr ?? positioning?.insiderSentiment?.latestMspr ?? null,
+        insiderBuys90d,
+        insiderSells90d,
+      })
+    : null;
+
+  const cleanCompanyName = shortCompanyName(tickerUpper, companyName) ?? companyName;
+
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(breadcrumbSchema) }} />
@@ -393,9 +410,9 @@ export default async function AnalysisPage({ params }: PageProps) {
       <TrackPageEvent name="view_item" params={{ item_id: tickerUpper, item_type: 'analysis' }} />
 
       <div id="top" className="min-h-screen bg-gray-50 dark:bg-gray-900">
-        {/* Unified compact utility bar: Breadcrumb | Inline Stock Navigator (lg+) | Search */}
+        {/* Unified compact utility bar: Breadcrumb | Inline Stock Navigator (lg+) + Compare (xl+) | Search */}
         <nav className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700" aria-label="Breadcrumb">
-          <div className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8 py-1.5 sm:py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
+          <div className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8 py-1.5 sm:py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
             <ol className="hidden sm:flex items-center space-x-1.5 text-xs sm:text-sm min-w-0 overflow-hidden shrink-0">
               <li className="shrink-0"><Link href="/" className="text-gray-500 hover:text-blue-600 dark:text-gray-400">Home</Link></li>
               <li className="text-gray-400 shrink-0" aria-hidden="true">/</li>
@@ -403,17 +420,53 @@ export default async function AnalysisPage({ params }: PageProps) {
               <li className="text-gray-400 shrink-0" aria-hidden="true">/</li>
               <li className="text-gray-900 dark:text-gray-100 font-semibold shrink-0" aria-current="page">{tickerUpper}</li>
             </ol>
-            {tickerNav && (
-              <div className="hidden lg:flex items-center justify-center min-w-0">
-                <TickerNavigator symbol={tickerUpper} nav={tickerNav} inline />
+            {(tickerNav || comparePeers.length > 0) && (
+              <div className="hidden lg:flex items-center justify-center gap-3 min-w-0">
+                {tickerNav && (
+                  <TickerNavigator symbol={tickerUpper} nav={tickerNav} inline />
+                )}
+                {comparePeers.length > 0 && (
+                  <div className="hidden xl:flex items-center gap-1.5 pl-3 border-l border-gray-200 dark:border-gray-700 shrink-0 text-[11px]">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                      Compare:
+                    </span>
+                    {comparePeers.map((cp) => (
+                      <Link
+                        key={cp.ticker}
+                        href={cp.href}
+                        prefetch={false}
+                        className="px-2 py-0.5 rounded-md bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-800/60 text-blue-700 dark:text-blue-300 hover:border-blue-400 font-semibold transition-colors whitespace-nowrap"
+                      >
+                        vs {cp.ticker}
+                      </Link>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
             <div className="w-full sm:w-64 sm:ml-auto lg:ml-0 shrink-0">
               <AnalysisStockSearch placeholder="Analyze another stock…" />
             </div>
           </div>
-          <div className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8 pb-1.5 empty:hidden">
+          <div className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8 pb-1.5 empty:hidden flex flex-wrap items-center justify-between gap-2">
             <RecentTickersBar currentTicker={tickerUpper} />
+            {comparePeers.length > 0 && (
+              <div className="flex xl:hidden flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                  Compare:
+                </span>
+                {comparePeers.map((cp) => (
+                  <Link
+                    key={cp.ticker}
+                    href={cp.href}
+                    prefetch={false}
+                    className="px-2 py-0.5 rounded-md bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-800/60 text-blue-700 dark:text-blue-300 hover:border-blue-400 font-semibold transition-colors whitespace-nowrap"
+                  >
+                    vs {cp.ticker}
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         </nav>
 
@@ -486,8 +539,8 @@ export default async function AnalysisPage({ params }: PageProps) {
               headquarters={data?.headquarters ?? null}
               employees={data?.employees ?? null}
               websiteUrl={data?.websiteUrl ?? null}
-              comparePeers={comparePeers}
               showStockCv={showStockCv}
+              sentiment={stockSentiment}
               verdictPanel={hasVerdictPanel ? (
                 <PmpVerdict
                   embedded
@@ -547,12 +600,11 @@ export default async function AnalysisPage({ params }: PageProps) {
             items={[
               { id: 'price-chart', label: 'Price & Valuation' },
               ...(!isEtf ? [{ id: 'key-metrics', label: 'Key Metrics' }] : []),
-              ...(!isEtf ? [{ id: 'financial-charts', label: 'Financials & Sankey' }] : []),
-              { id: 'verdict-news', label: 'News & Catalysts' },
-              ...(!isEtf ? [{ id: 'earnings-outlook', label: 'Earnings' }] : []),
-              { id: 'smart-money', label: isEtf ? 'Timing & Moves' : 'Smart Money & Timing' },
-              { id: 'market-profile', label: isEtf ? 'Alpha & Dividends' : 'Alpha, Peers & Dividends' },
-              ...(faqItems.length > 0 ? [{ id: 'faq', label: 'FAQ' }] : []),
+              ...(!isEtf ? [{ id: 'financial-charts', label: 'Financials & Deep-Dive', workspaceTab: 'income' }] : []),
+              ...(!isEtf ? [{ id: 'financial-charts', label: 'Earnings & Sentiment', workspaceTab: 'earnings' }] : []),
+              ...(!isEtf ? [{ id: 'financial-charts', label: 'Peers & Div.', workspaceTab: 'peers' }] : []),
+              ...(isEtf ? [{ id: 'market-profile', label: 'Alpha & Dividends' }] : []),
+              { id: 'verdict-news', label: 'Latest News' },
             ] as SectionNavItem[]}
           />
 
@@ -598,177 +650,189 @@ export default async function AnalysisPage({ params }: PageProps) {
             </div>
           )}
 
-          {/* ROW 4: Financials, Sankey, Scenario Lab & 10Y Statements Table */}
-          {!isEtf && (
-            <div id="financial-charts" data-section-role="investor" className="mb-6 scroll-mt-16">
-              <AnalysisTabClient
-                key={tickerUpper}
-                ticker={tickerUpper}
-                initialAnalysisData={analysisData}
-                initialHistoryData={historyData}
-                flowPeriods={flowPeriods}
-                ewScore={ewScore}
-              />
-            </div>
-          )}
+          {/* ROW 4: Unified 8-tab Financial Research Workspace (Income | Cash Flow | Balance | Shares & SBC | Valuation | Scenario Lab | Earnings & Sentiment | Peers & Div.) */}
+          {!isEtf && (() => {
+            const hasEarningsTab =
+              Boolean(stockSentiment) ||
+              earningsData.upcoming.length > 0 ||
+              earningsData.recent.length > 0 ||
+              (analysisData?.statements?.length ?? 0) > 0 ||
+              analysisData?.metrics?.forwardEps != null ||
+              data?.finnhubPriceTarget != null;
+            const hasInsidersTab =
+              (data.finnhubInsiderTransactions?.length ?? 0) > 0 ||
+              positioning?.insiderSentiment != null ||
+              positioning?.shortInterest != null ||
+              positioning?.shortVolume != null;
+            const hasTechnicalTab = Boolean(dipData);
 
-          {/* ROW 5: Intraday + Catalyst (Trader) | Latest News (2-col grid in Investor mode) */}
-          <div id="verdict-news" className="scroll-mt-16 mb-6 grid gap-4 grid-cols-1 lg:grid-cols-2 lg:items-stretch">
-            <div data-section-role="trader" className="flex min-w-0 flex-col gap-4 h-full">
+            return (
+              <div id="financial-charts" className="mb-6 scroll-mt-16">
+                <FinancialResearchWorkspace
+                  key={tickerUpper}
+                  ticker={tickerUpper}
+                  initialAnalysisData={analysisData}
+                  initialHistoryData={historyData}
+                  flowPeriods={flowPeriods}
+                  hasEarnings={hasEarningsTab}
+                  hasInsiders={hasInsidersTab}
+                  hasTechnical={hasTechnicalTab}
+                  hasPeers
+                  earningsSlot={
+                    hasEarningsTab ? (
+                      <EarningsSection
+                        ticker={tickerUpper}
+                        upcoming={earningsData.upcoming}
+                        recent={earningsData.recent}
+                        quarterlyStatements={analysisData?.statements ?? null}
+                        sentiment={stockSentiment}
+                        sidePanel={
+                          hasTechnicalTab ? (
+                            <TechnicalDipSection ticker={tickerUpper} initialItem={dipData} />
+                          ) : undefined
+                        }
+                        forwardOutlook={{
+                          forwardEps: analysisData?.metrics?.forwardEps ?? null,
+                          forwardPe: analysisData?.metrics?.forwardPe ?? null,
+                          forwardImpliedGrowth: analysisData?.metrics?.forwardImpliedGrowth ?? null,
+                          currentPrice: displayPrice,
+                          priceTarget: data?.finnhubPriceTarget ?? null,
+                          recommendation: data?.finnhubRecommendation ?? null,
+                        }}
+                        embedded
+                      />
+                    ) : undefined
+                  }
+                  insidersSlot={
+                    hasInsidersTab ? (
+                      <SmartMoneySection
+                        insiderTransactions={data.finnhubInsiderTransactions}
+                        insiderActivity={insiderActivity}
+                        positioning={positioning}
+                      />
+                    ) : undefined
+                  }
+                  technicalSlot={
+                    !hasEarningsTab && hasTechnicalTab ? (
+                      <TechnicalDipSection ticker={tickerUpper} initialItem={dipData} wide />
+                    ) : undefined
+                  }
+                  peersSlot={
+                    <MarketProfileSection
+                      ticker={tickerUpper}
+                      companyName={cleanCompanyName}
+                      initialData={marketProfile}
+                      isEtf={false}
+                      currentPrice={displayPrice}
+                      currentChangePct={displayChangePct}
+                      embedded
+                    />
+                  }
+                />
+              </div>
+            );
+          })()}
+
+          {/* ROW 5: Latest News (+ live Intraday chart when market session is open; collapses cleanly when empty) */}
+          <div
+            id="verdict-news"
+            className="scroll-mt-16 mb-6 grid gap-4 grid-cols-1 lg:grid-cols-2 lg:[&:has(>[data-intraday-slot]:empty)]:grid-cols-1 lg:[&:has(>[data-news-slot]:empty)]:grid-cols-1 [&:has(>[data-intraday-slot]:empty):has(>[data-news-slot]:empty)]:hidden lg:items-stretch"
+          >
+            <div data-intraday-slot="" data-section-role="trader" className="min-w-0 h-full empty:hidden">
               <IntradayChart ticker={tickerUpper} />
-              <MoverInsightSection
-                ticker={tickerUpper}
-                moversReason={data?.moversReason ?? null}
-                moversCategory={data?.moversCategory ?? null}
-                aiConfidence={data?.aiConfidence ?? null}
-                isSbcAlert={data?.isSbcAlert ?? null}
-                changePct={displayChangePct}
-                topNews={topNews}
-                earningsDate={nextEarnings?.date ?? null}
-                earningsDays={earningsDays}
-                lastMove={recentMoves[0] ?? null}
-              />
             </div>
-            <div className="min-w-0 h-full">
+            <div data-news-slot="" className="min-w-0 h-full empty:hidden">
               <NewsSection ticker={tickerUpper} embedded />
             </div>
           </div>
 
-          {/* ROW 6: Earnings & Forward Outlook */}
-          {!isEtf && (
-            <div id="earnings-outlook" className="mb-6 scroll-mt-16">
-              <EarningsSection
-                upcoming={earningsData.upcoming}
-                recent={earningsData.recent}
-                quarterlyStatements={analysisData?.statements ?? null}
-                forwardOutlook={{
-                  forwardEps: analysisData?.metrics?.forwardEps ?? null,
-                  forwardPe: analysisData?.metrics?.forwardPe ?? null,
-                  forwardImpliedGrowth: analysisData?.metrics?.forwardImpliedGrowth ?? null,
-                  currentPrice: displayPrice,
-                  priceTarget: data?.finnhubPriceTarget ?? null,
-                  recommendation: data?.finnhubRecommendation ?? null,
-                }}
-                embedded
-              />
-            </div>
-          )}
-
-          {/* ── ZONE 3: Market Timing & Signals — clearly separated from fundamental PMP Score ── */}
-          <section id="smart-money" className="mb-6 scroll-mt-16 space-y-4 pt-4 border-t border-gray-200/80 dark:border-gray-800">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-baseline gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  Market Timing &amp; Signals
-                </span>
-                <span className="text-[11px] text-gray-400 dark:text-gray-500">
-                  · {isEtf ? 'Technical RSI & recent significant moves' : 'Insiders, short interest, Gaussian RSI & pre-market moves'}
-                </span>
+          {/* ETF-only modules (ETFs don't render the 8-tab financial workspace above) */}
+          {isEtf && (
+            <>
+              <div className="mb-6 grid gap-4 grid-cols-1 lg:grid-cols-2 lg:items-start">
+                <div data-section-role="trader" className="min-w-0">
+                  <TechnicalDipSection ticker={tickerUpper} initialItem={dipData} />
+                </div>
+                {recentMoves.length > 0 && (
+                  <div data-section-role="trader" className="min-w-0">
+                    <RecentMovesSection ticker={tickerUpper} moves={recentMoves} embedded />
+                  </div>
+                )}
               </div>
-              <span className="inline-flex items-center rounded-full border border-gray-200 dark:border-gray-700 bg-gray-100/80 dark:bg-gray-800/70 px-2.5 py-0.5 text-[10px] font-medium text-gray-500 dark:text-gray-400">
-                Separate from fundamental PMP Score
-              </span>
-            </div>
-            {!isEtf && (
-              <SmartMoneySection
-                insiderTransactions={data.finnhubInsiderTransactions}
-                insiderActivity={insiderActivity}
-                positioning={positioning}
-              />
-            )}
-            <div className="grid gap-4 grid-cols-1 lg:grid-cols-2 lg:items-start">
-              <div data-section-role="trader" className="min-w-0">
-                <TechnicalDipSection ticker={tickerUpper} initialItem={dipData} />
-              </div>
-              <div data-section-role="trader" className="min-w-0">
-                <RecentMovesSection ticker={tickerUpper} moves={recentMoves} embedded />
-              </div>
-            </div>
-          </section>
-
-          {/* ROW 8: Alpha vs S&P 500, Industry Peers, Dividends & Related Opportunities */}
-          <MarketProfileSection
-            ticker={tickerUpper}
-            companyName={companyName}
-            initialData={marketProfile}
-            isEtf={isEtf}
-            currentPrice={displayPrice}
-            currentChangePct={displayChangePct}
-          />
-
-          {/* ETF related basket — constituents / sector leaders / underlying (ETFs only) */}
-          {isEtf && etfBasket && <EtfBasketSection ticker={tickerUpper} basket={etfBasket} />}
-
-          {relatedOpps.groups.length > 0 && (
-            <div className="mb-6">
-              <RelatedOpportunities ticker={tickerUpper} related={relatedOpps} embedded />
-            </div>
-          )}
-
-          {/* Cross-links to related report pages + share in a compact 4-column bar */}
-          <AnalysisCrossLinks
-            ticker={tickerUpper}
-            companyName={companyName}
-            description={data?.description}
-            showStockCv={showStockCv}
-            peers={
-              similarTickers?.industry?.length
-                ? similarTickers.industry.map((s) => s.symbol)
-                : similarTickers?.sector?.length
-                  ? similarTickers.sector.map((s) => s.symbol)
-                  : (analysisData?.peers ?? [])
-            }
-          />
-
-          {/* ── Reference, FAQ & Quantitative Notes — visually separated footer band (full SSR HTML preserved) ── */}
-          <div className="mt-8 pt-6 border-t border-gray-200/80 dark:border-gray-800">
-            <div className="mb-4 flex flex-wrap items-baseline gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
-                Reference, FAQ &amp; Quantitative Notes
-              </span>
-              <span className="text-[11px] text-gray-400 dark:text-gray-500">
-                · Summary derived from the analytics above
-              </span>
-            </div>
-
-            {/* FAQ — 2-column compact accordion mirrored by FAQPage JSON-LD */}
-            <AnalysisFaqSection items={faqItems} ticker={tickerUpper} />
-
-            {/* Collapsible Quantitative Summary & SEO text sections — full SSR HTML for Google indexing with zero visual clutter */}
-            <KeyInsightsSection
-              ticker={tickerUpper}
-              companyName={companyName}
-              changePct={displayChangePct}
-              marketSession={marketSession}
-              cache={insightsCache}
-              lossHistory={summarizeLossYears(analysisData?.statements ?? [])}
-              peRatio={displayPeRatio}
-              roe={roeStat}
-              dividendYield={data?.finnhubMetrics?.dividendYield ?? null}
-              earningsDays={earningsDays}
-              moversReason={data?.moversReason ?? null}
-              moversCategory={data?.moversCategory ?? null}
-              revenueGrowthYoY={analysisData?.finnhub?.revenueGrowth ?? data?.finnhubMetrics?.revenueGrowth ?? null}
-              wide
-            />
-
-            {!isEtf && (
-              <SeoTextSection
+              <MarketProfileSection
                 ticker={tickerUpper}
-                companyName={companyName}
-                price={displayPrice}
-                changePct={displayChangePct}
-                marketCap={data?.lastMarketCap ?? null}
-                sector={data?.sector ?? null}
-                industry={data?.industry ?? null}
-                healthScore={pillarHealth ?? data?.analysisCache?.healthScore ?? null}
-                hasEarnings={earningsData.upcoming.length > 0 || earningsData.recent.length > 0}
-                hasValuation={!!data?.analysisCache}
-                hasFinancials={!!data?.analysisCache}
-                peersCount={peersCount}
+                companyName={cleanCompanyName}
+                initialData={marketProfile}
+                isEtf
+                currentPrice={displayPrice}
+                currentChangePct={displayChangePct}
               />
-            )}
-          </div>
+              {etfBasket && <EtfBasketSection ticker={tickerUpper} basket={etfBasket} />}
+            </>
+          )}
+
+          {/* ── Single quiet 36px Reference & SEO disclosure bar (100% SSR HTML, FAQ, Compare & Related links preserved for Googlebot) ── */}
+          <details className="group mt-4 rounded-xl border border-gray-200/70 dark:border-gray-800 bg-white/70 dark:bg-gray-900/50">
+            <summary className="cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-2.5 text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors">
+              <span>
+                More about {cleanCompanyName} ({tickerUpper}) — FAQ, Compare, Related &amp; Notes
+              </span>
+              <span className="text-[11px] text-gray-400 group-open:hidden whitespace-nowrap shrink-0">Expand ▾</span>
+              <span className="text-[11px] text-gray-400 hidden group-open:inline whitespace-nowrap shrink-0">Hide ▴</span>
+            </summary>
+            <div className="px-4 pb-4 pt-3 border-t border-gray-200/60 dark:border-gray-800 space-y-4">
+              <AnalysisCrossLinks
+                ticker={tickerUpper}
+                companyName={cleanCompanyName}
+                description={data?.description}
+                showStockCv={showStockCv}
+                related={relatedOpps}
+                peers={
+                  similarTickers?.industry?.length
+                    ? similarTickers.industry.map((s) => s.symbol)
+                    : similarTickers?.sector?.length
+                      ? similarTickers.sector.map((s) => s.symbol)
+                      : (analysisData?.peers ?? [])
+                }
+              />
+
+              <AnalysisFaqSection items={faqItems} ticker={tickerUpper} />
+
+              <KeyInsightsSection
+                ticker={tickerUpper}
+                companyName={cleanCompanyName}
+                changePct={displayChangePct}
+                marketSession={marketSession}
+                cache={insightsCache}
+                lossHistory={summarizeLossYears(analysisData?.statements ?? [])}
+                peRatio={displayPeRatio}
+                roe={roeStat}
+                dividendYield={data?.finnhubMetrics?.dividendYield ?? null}
+                earningsDays={earningsDays}
+                moversReason={data?.moversReason ?? null}
+                moversCategory={data?.moversCategory ?? null}
+                revenueGrowthYoY={analysisData?.finnhub?.revenueGrowth ?? data?.finnhubMetrics?.revenueGrowth ?? null}
+                wide
+              />
+
+              {!isEtf && (
+                <SeoTextSection
+                  ticker={tickerUpper}
+                  companyName={cleanCompanyName}
+                  price={displayPrice}
+                  changePct={displayChangePct}
+                  marketCap={data?.lastMarketCap ?? null}
+                  sector={data?.sector ?? null}
+                  industry={data?.industry ?? null}
+                  healthScore={pillarHealth ?? data?.analysisCache?.healthScore ?? null}
+                  hasEarnings={earningsData.upcoming.length > 0 || earningsData.recent.length > 0}
+                  hasValuation={!!data?.analysisCache}
+                  hasFinancials={!!data?.analysisCache}
+                  peersCount={peersCount}
+                />
+              )}
+            </div>
+          </details>
         </main>
       </div>
     </>

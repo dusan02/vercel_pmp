@@ -24,6 +24,8 @@ export type { FinancialStatement };
 
 interface FinancialChartProps {
     statements: FinancialStatement[];
+    viewMode?: 'annual' | 'quarterly';
+    onViewModeChange?: (mode: 'annual' | 'quarterly') => void;
 }
 
 const AVAILABLE_METRICS = [
@@ -41,8 +43,13 @@ const MARGIN_METRICS = [
 ] as const;
 
 
-export default function FinancialChart({ statements }: FinancialChartProps) {
-    const [viewMode, setViewMode] = useState<'annual' | 'quarterly'>('annual');
+export default function FinancialChart({ statements, viewMode: controlledViewMode, onViewModeChange }: FinancialChartProps) {
+    const [viewModeState, setViewModeState] = useState<'annual' | 'quarterly'>('annual');
+    const viewMode = controlledViewMode ?? viewModeState;
+    const setViewMode = (m: 'annual' | 'quarterly') => {
+        setViewModeState(m);
+        onViewModeChange?.(m);
+    };
     // 'levels' = $ grouped bars (current); 'margins' = Revenue bars ($) +
     // Operating/Net margin lines on a right % axis — surfaces the
     // "revenue grows while profitability shrinks" divergence that grouped

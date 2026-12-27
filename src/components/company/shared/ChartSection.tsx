@@ -61,22 +61,26 @@ export function ChartSection({
     return (
         <div ref={rootRef} className={`bg-white dark:bg-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-200/80 dark:border-gray-800 overflow-visible h-full flex flex-col min-w-0 ${
             bleed
-                ? '-mx-4 rounded-none border-x-0 p-3 sm:mx-0 sm:rounded-xl sm:border-x sm:p-6'
+                ? '-mx-4 rounded-none border-x-0 p-3 sm:mx-0 sm:rounded-xl sm:border-x sm:p-5'
                 : compact
-                    ? 'rounded-xl p-3.5 sm:p-4'
-                    : 'rounded-xl p-4 sm:p-6'
+                    ? 'rounded-xl p-3 sm:p-3.5'
+                    : 'rounded-xl p-4 sm:p-5'
         }`}>
-            <div className={`flex items-center gap-2.5 sm:gap-3 ${compact ? 'mb-2.5 sm:mb-3' : 'mb-4 sm:mb-6'}`}>
-                <div className={`p-1.5 sm:p-2 rounded-lg flex-shrink-0 ${iconBgClass}`}>
+            <div className={`flex items-center gap-2 ${compact ? 'mb-2' : 'mb-3'}`}>
+                <div className={`p-1.5 rounded-lg flex-shrink-0 ${iconBgClass}`}>
                     {icon}
                 </div>
                 <div className="min-w-0">
-                    <H className={`${compact ? 'text-base sm:text-lg' : 'text-lg sm:text-xl'} font-bold text-gray-900 dark:text-white leading-snug`}>{title}</H>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 sm:truncate leading-snug" title={subtitle}>{subtitle}</p>
+                    <H className={`${
+                        H === 'h2'
+                            ? 'text-base font-bold tracking-tight'
+                            : 'text-sm font-bold tracking-tight'
+                    } text-gray-900 dark:text-white leading-snug`}>{title}</H>
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate leading-snug" title={subtitle}>{subtitle}</p>
                 </div>
             </div>
             {hasData ? <div className="flex-1 min-h-0 min-w-0">{children}</div> : (
-                <div className="text-sm text-gray-500 dark:text-gray-500 italic py-8 text-center">
+                <div className="text-xs text-gray-500 dark:text-gray-500 italic py-6 text-center">
                     {emptyMessage ?? 'No data available. Click Refresh Analysis to fetch data.'}
                 </div>
             )}

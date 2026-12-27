@@ -1,19 +1,25 @@
 'use client';
 
-import React from 'react';
-import { Ruler, TrendingUp, Eraser, Minus, Square, ArrowUpRight, Percent, Save, Check, CloudOff, Pencil, MoveRight, Type } from 'lucide-react';
+import React, { useState } from 'react';
+import { Ruler, TrendingUp, Eraser, Minus, Square, ArrowUpRight, Percent, Save, Check, CloudOff, Pencil, MoveRight, Type, Download, Maximize2, Minimize2 } from 'lucide-react';
 import { event as gaEvent } from '@/lib/ga';
 import type { DrawTool } from './ChartDrawTools';
 import { formatFairDollar, formatFairStatus, type FairMethod } from '@/lib/valuation/fairValue';
 import {
-  METRICS,
+  VALUATION_METRICS,
+  FUNDAMENTAL_METRICS,
+  DUAL_OVERLAY_FIELDS,
+  METRIC_BY_KEY,
   INDICATORS,
   TOOL_LABEL,
   FWD_CONS,
   FAIR_COLOR,
   PE_LINE,
   BM_LINE,
+  DUAL_COLOR,
   fmtMetric,
+  formatDeltaVsMedian,
+  type ChartStyle,
   type MetricDef,
   type MetricField,
   type MetricStats,
@@ -69,9 +75,21 @@ export interface PriceChartHeaderToolbarProps {
   bmSym: string | null;
   bmLabel: string;
   benchmarkChoices: { sym: string; label: string; title: string }[];
+  peerCompareChoices?: { sym: string; label: string }[];
   inds: Set<IndKey>;
-  openMenu: 'metric' | 'overlays' | 'compare' | 'draw' | 'tools' | null;
-  setOpenMenu: React.Dispatch<React.SetStateAction<'metric' | 'overlays' | 'compare' | 'draw' | 'tools' | null>>;
+  chartStyle: ChartStyle;
+  setChartStyle: React.Dispatch<React.SetStateAction<ChartStyle>>;
+  useLog: boolean;
+  setUseLog: React.Dispatch<React.SetStateAction<boolean>>;
+  dualOverlay: MetricField | null;
+  setDualOverlay: React.Dispatch<React.SetStateAction<MetricField | null>>;
+  showDrawRail: boolean;
+  setShowDrawRail: React.Dispatch<React.SetStateAction<boolean>>;
+  fullscreen: boolean;
+  setFullscreen: React.Dispatch<React.SetStateAction<boolean>>;
+  onExportPng: () => void;
+  openMenu: 'metric' | 'fundamentals' | 'overlays' | 'compare' | 'draw' | 'tools' | null;
+  setOpenMenu: React.Dispatch<React.SetStateAction<'metric' | 'fundamentals' | 'overlays' | 'compare' | 'draw' | 'tools' | null>>;
   menuWrapRef: React.RefObject<HTMLDivElement | null>;
   drawTool: DrawTool;
   setDrawTool: React.Dispatch<React.SetStateAction<DrawTool>>;
@@ -118,7 +136,19 @@ export function PriceChartHeaderToolbar({
   bmSym,
   bmLabel,
   benchmarkChoices,
+  peerCompareChoices = [],
   inds,
+  chartStyle,
+  setChartStyle,
+  useLog,
+  setUseLog,
+  dualOverlay,
+  setDualOverlay,
+  showDrawRail,
+  setShowDrawRail,
+  fullscreen,
+  setFullscreen,
+  onExportPng,
   openMenu,
   setOpenMenu,
   menuWrapRef,
@@ -141,6 +171,28 @@ export function PriceChartHeaderToolbar({
   setBmSym,
   toggleInd,
 }: PriceChartHeaderToolbarProps) {
+  const [customCompare, setCustomCompare] = useState('');
+  const metricStats = valStats[metric] ?? null;
+  const headlineDelta =
+    mode === 'pe' && peHeadline?.peLive != null && metricStats
+      ? formatDeltaVsMedian(peHeadline.peLive, metricStats.median, activeMetric, 1)
+      : null;
+  const dualDef = dualOverlay ? METRIC_BY_KEY[dualOverlay] : null;
+  const availableDualFields = DUAL_OVERLAY_FIELDS.filter((f) => !!valStats[f]);
+
+  const submitCustomCompare = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = customCompare.trim().toUpperCase().replace(/[^A-Z0-9.-]/g, '');
+    if (!cleaned || cleaned === ticker.toUpperCase()) return;
+    setCustomCompare('');
+    setOpenMenu(null);
+    animatedSet(() => {
+      setMode('price');
+      setBmSym(cleaned);
+      gaEvent('chart_compare', { symbol: cleaned, state: 'on', ticker });
+    });
+  };
+
   return (
     <div className={`flex flex-col sm:flex-row sm:items-center justify-between ${compactHeader ? 'mb-1.5' : 'mb-3'} gap-2`}>
       {mode === 'pe' && peHeadline ? (
@@ -158,12 +210,12 @@ export function PriceChartHeaderToolbar({
               consensus
             </span>
           )}
-          {peHeadline.premVsMedian != null && (
+          {headlineDelta && (
             <span
-              className={`text-sm font-semibold ${(activeMetric.lowerIsBetter ? peHeadline.premVsMedian <= 0 : peHeadline.premVsMedian >= 0) ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
-              title={`${activeMetric.label} vs its own median over the stored history — ${activeMetric.lowerIsBetter ? 'above median = more expensive than usual' : 'above median = richer yield than usual'}`}
+              className={`text-sm font-semibold tabular-nums ${headlineDelta.isBetter ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
+              title={`${activeMetric.label} vs its own median over the stored history`}
             >
-              {peHeadline.premVsMedian >= 0 ? '+' : ''}{peHeadline.premVsMedian.toFixed(1)}% vs median
+              {headlineDelta.text} vs median
             </span>
           )}
           {peHeadline.peLive == null && (
@@ -213,99 +265,232 @@ export function PriceChartHeaderToolbar({
         </div>
       )}
       <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap sm:justify-end sm:ml-auto" ref={menuWrapRef}>
-        {/* Primary chart mode switcher: Price Candles vs Valuation Multiples (P/E, P/S, ...) */}
-        <div
-          role="group"
-          aria-label="Chart view mode"
-          className="flex items-center gap-0.5 bg-gray-100 dark:bg-gray-700/50 rounded-lg p-0.5"
-        >
-          <button
-            type="button"
-            aria-pressed={mode === 'price'}
-            onClick={() => {
-              if (mode !== 'price') {
-                animatedSet(() => { setMode('price'); setOpenMenu(null); gaEvent('chart_mode', { mode: 'price', ticker }); });
-              }
-            }}
-            title="Weekly candlestick price chart"
-            className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
-              mode === 'price'
-                ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm'
-                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
-            }`}
-          >
-            Price
-          </button>
-          <div className="relative">
-            <button
-              type="button"
-              disabled={!Object.keys(valStats).length}
-              aria-pressed={mode === 'pe'}
-              aria-haspopup="listbox"
-              aria-expanded={openMenu === 'metric'}
-              onClick={() => {
-                if (mode !== 'pe') {
-                  setOpenMenu(null);
-                  animatedSet(() => { setMode('pe'); gaEvent('chart_mode', { mode: 'valuation', ticker }); });
-                } else {
-                  setOpenMenu((m) => (m === 'metric' ? null : 'metric'));
-                }
-              }}
-              title={
-                Object.keys(valStats).length
-                  ? mode === 'pe'
-                    ? 'Select valuation multiple (P/E, P/E NTM, P/S, P/B, EV/EBIT, FCF yield)'
-                    : `View historical ${activeMetric.label} & valuation multiples`
-                  : 'Valuation history not available'
-              }
-              className={`px-2.5 py-1 text-xs rounded-md transition-colors flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed ${
-                mode === 'pe'
-                  ? 'bg-white dark:bg-gray-900 font-bold shadow-sm'
-                  : 'font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
-              }`}
-              style={mode === 'pe' ? { color: PE_LINE } : undefined}
+        {/* Primary chart mode switcher: Price Candles | Valuation Multiples | Fundamentals */}
+        {(() => {
+          const isValuationActive = mode === 'pe' && activeMetric.category === 'valuation';
+          const isFundamentalActive = mode === 'pe' && activeMetric.category === 'fundamental';
+          const hasAnyValuation = VALUATION_METRICS.some((m) => !!valStats[m.field]);
+          const hasAnyFundamental = FUNDAMENTAL_METRICS.some((m) => !!valStats[m.field]);
+          const firstValuation = VALUATION_METRICS.find((m) => !!valStats[m.field]) ?? VALUATION_METRICS[0]!;
+          const valuationButtonLabel = isValuationActive ? activeMetric.label : firstValuation.label;
+          const fundamentalButtonLabel = isFundamentalActive ? activeMetric.label : 'Margins & ROIC';
+          const fundamentalGroups: Array<'Margins' | 'Returns' | 'Growth & Dilution'> = [
+            'Margins',
+            'Returns',
+            'Growth & Dilution',
+          ];
+
+          return (
+            <div
+              role="group"
+              aria-label="Chart view mode"
+              className="flex items-center gap-0.5 bg-gray-100 dark:bg-gray-700/50 rounded-lg p-0.5"
             >
-              <span>{activeMetric.label}</span>
-              <span className="text-[9px] opacity-60">{openMenu === 'metric' ? '▴' : '▾'}</span>
-            </button>
-            {openMenu === 'metric' && (
-              <div
-                role="listbox"
-                className="absolute left-0 top-full mt-1 z-50 min-w-[160px] rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-xl py-1"
+              <button
+                type="button"
+                aria-pressed={mode === 'price'}
+                onClick={() => {
+                  if (mode !== 'price') {
+                    animatedSet(() => { setMode('price'); setOpenMenu(null); gaEvent('chart_mode', { mode: 'price', ticker }); });
+                  }
+                }}
+                title="Price chart"
+                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
+                  mode === 'price'
+                    ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm'
+                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                }`}
               >
-                <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
-                  Valuation Multiple
-                </div>
-                {METRICS.map((m) => {
-                  const has = !!valStats[m.field];
-                  const active = metric === m.field;
-                  return (
-                    <button
-                      key={m.field}
-                      type="button"
-                      role="option"
-                      aria-selected={active}
-                      disabled={!has}
-                      onClick={() => {
+                Price
+              </button>
+
+              {/* Valuation Multiples split-button: text switches to P/E (1 click), chevron always opens dropdown */}
+              <div className="relative flex items-center">
+                <div
+                  className={`inline-flex items-center rounded-md transition-colors ${
+                    isValuationActive
+                      ? 'bg-white dark:bg-gray-900 shadow-sm'
+                      : ''
+                  }`}
+                >
+                  <button
+                    type="button"
+                    disabled={!hasAnyValuation}
+                    aria-pressed={isValuationActive}
+                    onClick={() => {
+                      if (!isValuationActive) {
                         setOpenMenu(null);
-                        animatedSet(() => { setMetric(m.field); gaEvent('chart_metric', { metric: m.field, ticker }); });
-                      }}
-                      title={has ? `${m.label} = ${m.formula}` : `${m.label} history not available`}
-                      className={`flex items-center gap-2 w-full px-3 py-1.5 text-xs text-left transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
-                        active
-                          ? 'text-gray-900 dark:text-white font-semibold'
-                          : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
-                      }`}
-                    >
-                      <span className="w-3 text-center">{active ? '✓' : ''}</span>
-                      {m.label}
-                    </button>
-                  );
-                })}
+                        animatedSet(() => {
+                          if (activeMetric.category !== 'valuation') setMetric(firstValuation.field);
+                          setMode('pe');
+                          gaEvent('chart_mode', { mode: 'valuation', ticker });
+                        });
+                      } else {
+                        setOpenMenu((m) => (m === 'metric' ? null : 'metric'));
+                      }
+                    }}
+                    title={
+                      hasAnyValuation
+                        ? isValuationActive
+                          ? 'Select valuation multiple (P/E, P/E NTM, P/S, P/B, EV/EBIT, FCF yield)'
+                          : `Switch to ${valuationButtonLabel} chart (or click ▾ to choose multiple)`
+                        : 'Valuation history not available'
+                    }
+                    className={`pl-2.5 pr-1 py-1 text-xs rounded-l-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                      isValuationActive
+                        ? 'font-bold'
+                        : 'font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                    }`}
+                    style={isValuationActive ? { color: PE_LINE } : undefined}
+                  >
+                    {valuationButtonLabel}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!hasAnyValuation}
+                    aria-label="Choose valuation multiple"
+                    aria-haspopup="listbox"
+                    aria-expanded={openMenu === 'metric'}
+                    onClick={() => setOpenMenu((m) => (m === 'metric' ? null : 'metric'))}
+                    title="Choose valuation multiple (P/E, P/E NTM, P/S, P/B, EV/EBIT, FCF yield)"
+                    className={`pr-2 pl-1 py-1 text-[10px] rounded-r-md transition-colors border-l border-gray-200/70 dark:border-gray-600/60 disabled:opacity-40 disabled:cursor-not-allowed ${
+                      isValuationActive
+                        ? 'opacity-80 hover:opacity-100'
+                        : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-100'
+                    }`}
+                    style={isValuationActive ? { color: PE_LINE } : undefined}
+                  >
+                    {openMenu === 'metric' ? '▴' : '▾'}
+                  </button>
+                </div>
+                {openMenu === 'metric' && (
+                  <div
+                    role="listbox"
+                    className="absolute left-0 top-full mt-1 z-50 min-w-[180px] rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-xl py-1"
+                  >
+                    <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                      Valuation Multiple
+                    </div>
+                    {VALUATION_METRICS.map((m) => {
+                      const has = !!valStats[m.field];
+                      const active = mode === 'pe' && metric === m.field;
+                      return (
+                        <button
+                          key={m.field}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          disabled={!has}
+                          onClick={() => {
+                            setOpenMenu(null);
+                            animatedSet(() => {
+                              setMetric(m.field);
+                              setMode('pe');
+                              gaEvent('chart_metric', { metric: m.field, ticker });
+                            });
+                          }}
+                          title={has ? `${m.label} = ${m.formula}` : `${m.label} history not available`}
+                          className={`flex items-center gap-2 w-full px-3 py-1.5 text-xs text-left transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                            active
+                              ? 'text-gray-900 dark:text-white font-semibold'
+                              : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                          }`}
+                        >
+                          <span className="w-3 text-center">{active ? '✓' : ''}</span>
+                          {m.label}
+                        </button>
+                      );
+                    })}
+                    {hasAnyFundamental && (
+                      <div className="mt-1 pt-1 border-t border-gray-100 dark:border-gray-700">
+                        <button
+                          type="button"
+                          onClick={() => setOpenMenu('fundamentals')}
+                          className="flex items-center justify-between w-full px-3 py-1.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 transition-colors"
+                        >
+                          <span>Margins, ROIC &amp; ROE</span>
+                          <span aria-hidden="true">→</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        </div>
+
+              {/* Fundamentals dropdown (Margins, ROIC/ROE/ROA, Growth, SBC) */}
+              {hasAnyFundamental && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    aria-pressed={isFundamentalActive}
+                    aria-haspopup="listbox"
+                    aria-expanded={openMenu === 'fundamentals'}
+                    onClick={() => {
+                      setOpenMenu((m) => (m === 'fundamentals' ? null : 'fundamentals'));
+                    }}
+                    title="Plot historical Margins, ROIC, ROE, ROA, Revenue Growth & SBC"
+                    className={`px-2.5 py-1 text-xs rounded-md transition-colors flex items-center gap-1 whitespace-nowrap ${
+                      isFundamentalActive
+                        ? 'bg-white dark:bg-gray-900 font-bold shadow-sm'
+                        : 'font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                    }`}
+                    style={isFundamentalActive ? { color: PE_LINE } : undefined}
+                  >
+                    <span>{fundamentalButtonLabel}</span>
+                    <span className="text-[9px] opacity-60">{openMenu === 'fundamentals' ? '▴' : '▾'}</span>
+                  </button>
+                  {openMenu === 'fundamentals' && (
+                    <div
+                      role="listbox"
+                      className="absolute left-0 sm:right-0 sm:left-auto top-full mt-1 z-50 min-w-[200px] rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-xl py-1"
+                    >
+                      {fundamentalGroups.map((grp, gi) => {
+                        const items = FUNDAMENTAL_METRICS.filter((m) => m.group === grp);
+                        return (
+                          <div key={grp} className={gi > 0 ? 'mt-1 pt-1 border-t border-gray-100 dark:border-gray-700' : ''}>
+                            <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                              {grp}
+                            </div>
+                            {items.map((m) => {
+                              const has = !!valStats[m.field];
+                              const active = mode === 'pe' && metric === m.field;
+                              return (
+                                <button
+                                  key={m.field}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={active}
+                                  disabled={!has}
+                                  onClick={() => {
+                                    setOpenMenu(null);
+                                    animatedSet(() => {
+                                      setMetric(m.field);
+                                      setMode('pe');
+                                      gaEvent('chart_metric', { metric: m.field, ticker });
+                                    });
+                                  }}
+                                  title={has ? `${m.label} = ${m.formula}` : `${m.label} history not available`}
+                                  className={`flex items-center gap-2 w-full px-3 py-1.5 text-xs text-left transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                                    active
+                                      ? 'text-gray-900 dark:text-white font-semibold'
+                                      : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                                  }`}
+                                >
+                                  <span className="w-3 text-center">{active ? '✓' : ''}</span>
+                                  {m.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {mode === 'price' && (
           <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-700/50 rounded-lg p-0.5">
@@ -355,8 +540,87 @@ export function PriceChartHeaderToolbar({
               {openMenu === 'overlays' && (
                 <div
                   role="menu"
-                  className="absolute left-0 top-full mt-1 z-50 min-w-[175px] rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-xl py-1"
+                  className="absolute left-0 sm:right-0 sm:left-auto top-full mt-1 z-50 min-w-[235px] max-h-[75vh] overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-xl py-1.5"
                 >
+                  {/* Chart Display Style: Candles | Line | Drawdown % */}
+                  {!bmActive && (
+                    <div className="px-2.5 pb-1.5 mb-1 border-b border-gray-100 dark:border-gray-700">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-1">
+                        Display Style
+                      </div>
+                      <div className="grid grid-cols-3 gap-1 bg-gray-100 dark:bg-gray-700/60 p-0.5 rounded-md">
+                        {([
+                          ['candles', 'Candles'],
+                          ['area', 'Line'],
+                          ['drawdown', 'Drawdown'],
+                        ] as const).map(([st, lbl]) => (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => {
+                              setChartStyle(st);
+                              gaEvent('chart_style', { style: st, ticker });
+                            }}
+                            className={`px-1.5 py-1 text-[11px] font-semibold rounded transition-colors ${
+                              chartStyle === st
+                                ? 'bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-xs'
+                                : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+                            }`}
+                          >
+                            {lbl}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Dual-Axis Overlay: Price + Valuation / Fundamental curve */}
+                  {!bmActive && chartStyle !== 'drawdown' && availableDualFields.length > 0 && (
+                    <div className="px-2.5 pb-1.5 mb-1 border-b border-gray-100 dark:border-gray-700">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                          2nd Axis Overlay
+                        </span>
+                        {dualOverlay && (
+                          <button
+                            type="button"
+                            onClick={() => setDualOverlay(null)}
+                            className="text-[10px] font-semibold text-rose-500 hover:underline"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {availableDualFields.map((f) => {
+                          const d = METRIC_BY_KEY[f];
+                          const active = dualOverlay === f;
+                          return (
+                            <button
+                              key={f}
+                              type="button"
+                              onClick={() => {
+                                setDualOverlay(active ? null : f);
+                                setOpenMenu(null);
+                                gaEvent('chart_dual_overlay', { metric: active ? 'none' : f, ticker });
+                              }}
+                              className={`px-1.5 py-0.5 text-[10.5px] font-semibold rounded border transition-colors ${
+                                active
+                                  ? 'border-purple-400 bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300'
+                                  : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:border-purple-300'
+                              }`}
+                            >
+                              {d.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                    Indicators &amp; Events
+                  </div>
                   {INDICATORS.map((ind) => (
                     <button
                       key={ind.key}
@@ -365,7 +629,9 @@ export function PriceChartHeaderToolbar({
                       title={
                         ind.key === 'volspike'
                           ? 'Highlight weeks with volume > 2× the 20-week average'
-                          : undefined
+                          : ind.key === 'events'
+                            ? 'Show Earnings beat/miss (E) and Open-Market Insider (I) markers'
+                            : undefined
                       }
                       className={`flex items-center gap-2 w-full px-3 py-1.5 text-xs text-left transition-colors hover:bg-gray-100 dark:hover:bg-gray-700 ${
                         inds.has(ind.key)
@@ -384,6 +650,74 @@ export function PriceChartHeaderToolbar({
                 </div>
               )}
             </div>
+
+            {!bmActive && chartStyle !== 'drawdown' && (
+              <button
+                type="button"
+                aria-pressed={useLog}
+                onClick={() => { setUseLog((v) => !v); gaEvent('chart_log', { enabled: !useLog, ticker }); }}
+                title="Toggle logarithmic price scale (ideal for multi-year compounders)"
+                className={`px-2 py-1 text-[11px] font-bold rounded-md transition-colors ${
+                  useLog
+                    ? 'bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm'
+                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                }`}
+              >
+                Log
+              </button>
+            )}
+
+            {!bmActive && chartStyle === 'drawdown' && (
+              <button
+                type="button"
+                onClick={() => setChartStyle('candles')}
+                title="Viewing Drawdown % from peak — click to return to candlesticks"
+                className="px-2 py-1 text-[11px] font-bold rounded-md bg-white dark:bg-gray-900 text-rose-600 dark:text-rose-400 shadow-sm flex items-center gap-1"
+              >
+                <span>Drawdown</span>
+                <span className="text-[10px] opacity-70">×</span>
+              </button>
+            )}
+
+            {!bmActive && chartStyle !== 'drawdown' && dualDef && (
+              <button
+                type="button"
+                onClick={() => setDualOverlay(null)}
+                title={`2nd axis overlay: ${dualDef.label} — click to remove`}
+                className="px-2 py-1 text-[11px] font-bold rounded-md bg-white dark:bg-gray-900 shadow-sm flex items-center gap-1"
+                style={{ color: DUAL_COLOR }}
+              >
+                <span>+ {dualDef.label}</span>
+                <span className="text-[10px] opacity-70">×</span>
+              </button>
+            )}
+
+            {!bmActive && chartStyle !== 'drawdown' && (
+              <button
+                type="button"
+                aria-pressed={showDrawRail}
+                onClick={() => {
+                  setShowDrawRail((v) => {
+                    if (v) setDrawTool(null);
+                    return !v;
+                  });
+                }}
+                title={showDrawRail ? 'Hide drawing toolbar' : 'Show drawing tools (trendlines, Fibo, measure, notes)'}
+                className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors flex items-center gap-1 ${
+                  showDrawRail || drawTool
+                    ? 'bg-white dark:bg-gray-900 text-violet-600 dark:text-violet-400 shadow-sm'
+                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                }`}
+              >
+                <Pencil size={12} />
+                <span className="hidden md:inline">Draw</span>
+                {drawingsCount > 0 && (
+                  <span className="min-w-[14px] h-[14px] px-0.5 rounded-full bg-violet-600 text-white text-[9px] font-bold inline-flex items-center justify-center leading-none">
+                    {drawingsCount}
+                  </span>
+                )}
+              </button>
+            )}
 
             {drawTool && !bmActive && (
               <button
@@ -462,10 +796,59 @@ export function PriceChartHeaderToolbar({
             {openMenu === 'compare' && (
               <div
                 role="menu"
-                className="absolute right-0 top-full mt-1 z-50 min-w-[175px] rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-xl py-1"
+                className="absolute right-0 top-full mt-1 z-50 min-w-[215px] rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-xl py-1.5"
               >
-                <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
-                  Compare Benchmark
+                <form onSubmit={submitCustomCompare} className="px-2.5 pb-1.5 mb-1 border-b border-gray-100 dark:border-gray-700">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-1">
+                    Compare Any Ticker
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={customCompare}
+                      onChange={(e) => setCustomCompare(e.target.value)}
+                      placeholder="e.g. GOOGL, NVDA"
+                      aria-label="Compare with any ticker"
+                      className="w-full min-w-0 px-2 py-1 text-xs rounded border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white uppercase placeholder:normal-case focus:outline-none focus:border-blue-500"
+                    />
+                    <button
+                      type="submit"
+                      className="px-2 py-1 text-[11px] font-semibold rounded bg-blue-600 text-white hover:bg-blue-700 shrink-0"
+                    >
+                      Go
+                    </button>
+                  </div>
+                </form>
+
+                {peerCompareChoices.length > 0 && (
+                  <div className="px-2.5 pb-1.5 mb-1 border-b border-gray-100 dark:border-gray-700">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-1">
+                      Peers
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {peerCompareChoices.map((p) => (
+                        <button
+                          key={p.sym}
+                          type="button"
+                          onClick={() => {
+                            setOpenMenu(null);
+                            animatedSet(() => { setMode('price'); setBmSym(p.sym); gaEvent('chart_compare', { symbol: p.sym, state: 'on', ticker }); });
+                          }}
+                          className={`px-2 py-0.5 text-[11px] font-semibold rounded border transition-colors ${
+                            bmSym === p.sym
+                              ? 'border-sky-400 bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300'
+                              : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:border-sky-300'
+                          }`}
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                  Benchmarks
                 </div>
                 <button
                   type="button"
@@ -510,7 +893,7 @@ export function PriceChartHeaderToolbar({
               key={p.label}
               type="button"
               onClick={() => animatedSet(() => { setPeriod(p.label); setPeBrush(null); setPeEpoch((e) => e + 1); gaEvent('chart_period', { period: p.label, ticker }); })}
-              className={`flex-1 sm:flex-none px-1.5 sm:px-3 py-1 text-[11px] sm:text-xs font-bold rounded-md transition-colors text-center ${
+              className={`flex-1 sm:flex-none px-1.5 sm:px-2.5 py-1 text-[11px] sm:text-xs font-bold rounded-md transition-colors text-center ${
                 activePeriod === p.label
                   ? 'bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
@@ -519,6 +902,28 @@ export function PriceChartHeaderToolbar({
               {p.label}
             </button>
           ))}
+        </div>
+
+        {/* Share PNG + Fullscreen quick buttons */}
+        <div className="hidden sm:flex items-center gap-0.5 bg-gray-100 dark:bg-gray-700/50 rounded-lg p-0.5">
+          <button
+            type="button"
+            onClick={onExportPng}
+            aria-label="Export chart as PNG"
+            title="Export high-resolution PNG share card"
+            className="p-1.5 rounded-md text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white transition-colors"
+          >
+            <Download size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setFullscreen((v) => !v)}
+            aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen chart'}
+            title={fullscreen ? 'Exit fullscreen (Esc)' : 'Expand chart fullscreen'}
+            className="p-1.5 rounded-md text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white transition-colors"
+          >
+            {fullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+          </button>
         </div>
       </div>
     </div>

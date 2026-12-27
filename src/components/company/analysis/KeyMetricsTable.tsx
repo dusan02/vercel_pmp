@@ -452,6 +452,19 @@ function scoreColor(score: number): string {
     return 'text-rose-600 dark:text-rose-400';
 }
 
+function scoreHeaderBg(score: number | null | undefined): string {
+    if (score == null) return 'bg-gray-50/90 dark:bg-gray-800/50';
+    if (score >= 75) return 'bg-emerald-50/75 dark:bg-emerald-950/25';
+    if (score >= 50) return 'bg-amber-50/75 dark:bg-amber-950/25';
+    return 'bg-rose-50/75 dark:bg-rose-950/25';
+}
+
+function scoreBarFill(score: number): string {
+    if (score >= 75) return 'bg-emerald-500 dark:bg-emerald-400';
+    if (score >= 50) return 'bg-amber-400 dark:bg-amber-400';
+    return 'bg-rose-500 dark:bg-rose-400';
+}
+
 // ── P/E vs own history — thin percentile bar inside the Valuation card ─────
 function HistBar({ stat }: { stat: ValuationHistoryStat | undefined }) {
     if (!stat || stat.percentile == null || stat.min == null || stat.max == null) return null;
@@ -494,10 +507,11 @@ function PillarCard({
 }) {
     if (!metrics.length) return null;
     const hiddenOnMobile = mobileLimit != null && !mobileExpanded ? Math.max(0, metrics.length - mobileLimit) : 0;
+    const clampedScore = score != null ? Math.min(100, Math.max(0, Math.round(score))) : null;
     return (
         <div className={`min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-700 overflow-hidden ${className}`.trim()}>
-            <div className="flex items-center justify-between gap-2 px-2.5 py-2 bg-gray-50/90 dark:bg-gray-800/50 border-b border-gray-100 dark:border-gray-800/60">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300 truncate">
+            <div className={`relative flex items-center justify-between gap-2 px-2.5 pt-2 ${clampedScore != null ? 'pb-2.5' : 'pb-2 border-b border-gray-100 dark:border-gray-800/60'} ${scoreHeaderBg(score)}`}>
+                <h3 className="text-[11px] font-bold uppercase tracking-wide text-gray-700 dark:text-gray-200 truncate">
                     {title}
                 </h3>
                 <span className="flex items-center gap-1.5 shrink-0">
@@ -508,11 +522,19 @@ function PillarCard({
                     )}
                     {score != null && (
                         <span className="flex items-center gap-1" aria-label={`${title} score ${score} out of 100, grade ${scoreToGrade(score)}`}>
-                            <span className={`text-[11px] font-semibold tabular-nums ${scoreColor(score)}`}>{score}</span>
+                            <span className={`text-[11px] font-bold tabular-nums ${scoreColor(score)}`}>{score}</span>
                             <GradeChip grade={scoreToGrade(score)} cls={scoreGradeStyle(score)} />
                         </span>
                     )}
                 </span>
+                {clampedScore != null && (
+                    <div className="absolute inset-x-0 bottom-0 h-[3px] bg-gray-200/70 dark:bg-gray-800/80 overflow-hidden" aria-hidden="true">
+                        <div
+                            className={`h-full transition-all duration-300 ${scoreBarFill(clampedScore)}`}
+                            style={{ width: `${clampedScore}%` }}
+                        />
+                    </div>
+                )}
             </div>
             <div className="divide-y divide-gray-100 dark:divide-gray-800/60">
                 {metrics.map((m, idx) => (
@@ -610,24 +632,34 @@ export function KeyMetricsTable({ data, ticker, insiderTransactions, insiderActi
                         aria-label={`TTM Snapshot${latestPeriodBadge ? ` thru ${latestPeriodBadge}` : ''}`}
                     >
                         <div className="grid grid-cols-3 sm:grid-cols-6 gap-px">
-                            {snapshotCells.map((c) => (
-                                <div key={c.label} className="px-2.5 py-1.5 bg-gray-50/70 dark:bg-gray-800/90 min-w-0">
-                                    <div className="text-[9px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 truncate">
-                                        {c.label}
-                                    </div>
-                                    <div className="mt-0.5 flex items-baseline justify-between gap-1">
-                                        <span className="text-xs sm:text-sm font-bold tabular-nums text-gray-900 dark:text-white leading-tight whitespace-nowrap">
-                                            {c.main}
-                                            {c.suffix && <span className="text-[10px] font-semibold text-blue-500 dark:text-blue-400">{c.suffix}</span>}
-                                        </span>
-                                        {c.yoy != null && (
-                                            <span className={`text-[10px] font-semibold tabular-nums whitespace-nowrap ${c.yoy > 0 ? 'text-emerald-600 dark:text-emerald-400' : c.yoy < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-gray-400 dark:text-gray-500'}`}>
-                                                {c.yoy > 0 ? '+' : ''}{c.yoy.toFixed(0)}%
+                            {snapshotCells.map((c) => {
+                                const isNeg = c.main.startsWith('-');
+                                const absMain = isNeg ? c.main.slice(1) : c.main;
+                                return (
+                                    <div key={c.label} className="px-2.5 py-1.5 bg-gray-50/70 dark:bg-gray-800/90 min-w-0">
+                                        <div className="text-[9px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 truncate">
+                                            {c.label}
+                                        </div>
+                                        <div className="mt-0.5 flex items-baseline justify-between gap-1">
+                                            <span className="text-xs sm:text-sm font-bold tabular-nums text-gray-900 dark:text-white leading-tight whitespace-nowrap">
+                                                {isNeg && <span>−</span>}
+                                                <span className="font-medium text-gray-400 dark:text-gray-500">$</span>
+                                                {absMain}
+                                                {c.suffix && (
+                                                    <span className="ml-0.5 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+                                                        {c.suffix}
+                                                    </span>
+                                                )}
                                             </span>
-                                        )}
+                                            {c.yoy != null && (
+                                                <span className={`text-[10px] font-semibold tabular-nums whitespace-nowrap ${c.yoy > 0 ? 'text-emerald-600 dark:text-emerald-400' : c.yoy < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-gray-400 dark:text-gray-500'}`}>
+                                                    {c.yoy > 0 ? '+' : ''}{c.yoy.toFixed(0)}%
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     </div>
                 )}

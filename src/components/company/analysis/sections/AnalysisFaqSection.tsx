@@ -125,7 +125,7 @@ export function AnalysisFaqSection({ items, ticker }: { items: FaqItem[]; ticker
   if (!items.length) return null;
   return (
     <section id="faq" className="mb-6 scroll-mt-16" aria-label="Frequently asked questions">
-      <h2 className="text-base font-bold text-gray-900 dark:text-white mb-3">
+      <h2 className="text-base font-bold tracking-tight text-gray-900 dark:text-white mb-3">
         Frequently Asked Questions about {ticker}
       </h2>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">

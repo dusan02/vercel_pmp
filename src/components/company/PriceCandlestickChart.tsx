@@ -1,32 +1,18 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ResponsiveContainer,
-  ComposedChart,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Bar,
-  Line,
-  Area,
-  ReferenceLine,
-  ReferenceDot,
-  Brush,
-  AreaChart,
-} from 'recharts';
-import { CHART_FONT } from '@/components/charts/chartTheme';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { event as gaEvent } from '@/lib/ga';
 import { useSession, signIn } from 'next-auth/react';
-import { ChartDrawLayer, loadDrawings, saveDrawings, type Drawing, type DrawTool } from './chart/ChartDrawTools';
+import { loadDrawings, saveDrawings, type Drawing, type DrawTool } from './chart/ChartDrawTools';
 import { FairValueBreakdown, type FairValueMeta } from './chart/FairValueBreakdown';
 import { useTickerNavMode } from '@/components/company/analysis/useTickerNavMode';
 import type { SimilarTickers, TickerNav } from '@/lib/analysis/tickerNav';
-import { FAIR_CFG, FAIR_METHOD_LABEL, formatFairDollar, formatFairStatus } from '@/lib/valuation/fairValue';
+import { FAIR_CFG, FAIR_METHOD_LABEL, formatFairDollar } from '@/lib/valuation/fairValue';
 import {
   type Candle,
+  type ChartEventBundle,
   type ChartPoint,
+  type ChartStyle,
   type MetricField,
   type MetricDef,
   type MetricStats,
@@ -41,69 +27,62 @@ import {
   TOOL_HINT,
   UP,
   DOWN,
-  FWD_CONS,
   MA20,
   MA50,
   MA200,
   FAIR_COLOR,
-  PE_FAIR,
-  PE_LINE,
-  REF52,
   BM_LINE,
-  BB_COLOR,
   weekKeyOf,
   fmtMetric,
   impliedPerShare,
-  formatXTick,
-  formatDailyXTick,
   niceTicks,
-  formatPriceTick,
   enrichCandles,
+  attachDrawdown,
 } from './chart/priceChartMath';
 import {
-  lineEndTag,
-  CandleShape,
-  FairValueZoneLayer,
-  MetricTooltip,
   ChartNavArrow,
   SimilarChips,
-  PriceReadoutStrip,
-  ValuationLegendStrip,
   type PriceReadoutStripHandle,
-  PriceOscillatorPanes,
 } from './chart/PriceChartPrimitives';
-import { PriceChartHeaderToolbar, ChartDrawingRail } from './chart/PriceChartToolbar';
+import { PriceChartHeaderToolbar } from './chart/PriceChartToolbar';
+import { PriceCandleCanvas } from './chart/PriceCandleCanvas';
+import { MetricAreaCanvas } from './chart/MetricAreaCanvas';
+import { exportInteractiveChartPng } from './chart/exportChartPng';
 
 interface PriceCandlestickChartProps {
   ticker: string;
-  /** Displayed next to the ticker in the chart's nav strip so the charted
-   *  company is unambiguous. */
   companyName?: string | null;
-  /** Prev/next neighbors from getTickerNav — feeds the in-chart ticker
-   *  slider (same ordering and mode as the page-top navigator). */
   nav?: TickerNav | null;
-  /** Closest-cap peers per scope (5 each) — similar-ticker chips under the
-   *  chart; same link behavior as the slider arrows. */
   similar?: SimilarTickers | null;
-  /** Live/current quote to unify the header price with the page hero.
-   *  When provided it overrides the latest-candle close (which may be stale
-   *  or split-adjusted); the candle close stays visible as a dated reference. */
   currentPrice?: number | null;
   currentChangePct?: number | null;
   changeLabel?: string;
-  /** Reports the active benchmark label while compare view is on (null when
-   *  off) so the section header can swap its subtitle. */
   onCompareChange?: (label: string | null) => void;
-  /** Reports active chart mode (price vs valuation multiple) and bar granularity so the section
-   *  header subtitle stays accurate. */
-  onModeChange?: (info: { mode: ModeKey; metricLabel: string; granularity: 'daily' | 'weekly'; period: PeriodLabel }) => void;
-  /** Hide duplicate ticker nav + price headline when embedded directly below AnalysisHero. */
+  onModeChange?: (info: {
+    mode: ModeKey;
+    metricLabel: string;
+    granularity: 'daily' | 'weekly';
+    period: PeriodLabel;
+    chartStyle?: ChartStyle;
+    dualLabel?: string | null;
+  }) => void;
   compactHeader?: boolean;
-  /** Optional inline title element rendered on the left of the compact toolbar row. */
   headerTitle?: React.ReactNode;
 }
 
-export function PriceCandlestickChart({ ticker, companyName, nav, similar, currentPrice, currentChangePct, changeLabel = 'day', onCompareChange, onModeChange, compactHeader = false, headerTitle }: PriceCandlestickChartProps) {
+export function PriceCandlestickChart({
+  ticker,
+  companyName,
+  nav,
+  similar,
+  currentPrice,
+  currentChangePct,
+  changeLabel = 'day',
+  onCompareChange,
+  onModeChange,
+  compactHeader = false,
+  headerTitle,
+}: PriceCandlestickChartProps) {
   const { mode: navMode, result: navRes } = useTickerNavMode(nav);
   const [allCandles, setAllCandles] = useState<Candle[] | null>(null);
   const [dailyCandles, setDailyCandles] = useState<Candle[] | null>(null);
@@ -112,39 +91,25 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
   const [fwdPeNow, setFwdPeNow] = useState<number | null>(null);
   const [fwdPeAsOf, setFwdPeAsOf] = useState<string | null>(null);
   const [fairMeta, setFairMeta] = useState<FairValueMeta | null>(null);
+  const [events, setEvents] = useState<ChartEventBundle | null>(null);
   const [fvInfoAnchor, setFvInfoAnchor] = useState<'top' | 'bottom' | null>(null);
   const toggleFvInfo = (anchor: 'top' | 'bottom') =>
     setFvInfoAnchor((cur) => (cur === anchor ? null : anchor));
-  const renderFvBreakdown = (
-    slot: 'top' | 'bottom',
-    isPriceMode: boolean,
-    isComparing: boolean,
-    showFair: boolean,
-    premium: { fair: number; bear: number | null; bull: number | null } | null,
-    meta: FairValueMeta | null,
-    isLiveGated: boolean,
-  ) => {
-    if (!isPriceMode || isComparing || !showFair || fvInfoAnchor !== slot || (!premium && !meta)) return null;
-    const panel = (
-      <FairValueBreakdown
-        meta={meta}
-        fair={premium?.fair ?? null}
-        bear={premium?.bear ?? null}
-        bull={premium?.bull ?? null}
-        liveGated={isLiveGated}
-        onClose={() => setFvInfoAnchor(null)}
-      />
-    );
-    return slot === 'bottom' ? <div className="mt-2.5">{panel}</div> : panel;
-  };
+
   const [metric, setMetric] = useState<MetricField>('pe');
   const [mode, setMode] = useState<ModeKey>('price');
+  const [chartStyle, setChartStyle] = useState<ChartStyle>('candles');
+  const [useLog, setUseLog] = useState(false);
+  const [dualOverlay, setDualOverlay] = useState<MetricField | null>(null);
+  const [showDrawRail, setShowDrawRail] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [period, setPeriod] = useState<PeriodLabel>('5Y');
   const [inds, setInds] = useState<Set<IndKey>>(() => new Set(DEFAULT_INDS));
-  const [openMenu, setOpenMenu] = useState<'metric' | 'overlays' | 'compare' | 'draw' | 'tools' | null>(null);
+  const [openMenu, setOpenMenu] = useState<'metric' | 'fundamentals' | 'overlays' | 'compare' | 'draw' | 'tools' | null>(null);
   const menuWrapRef = useRef<HTMLDivElement>(null);
+  const chartContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -163,6 +128,13 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
   }, [openMenu]);
 
   useEffect(() => { setOpenMenu(null); }, [mode]);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFullscreen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [fullscreen]);
 
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
@@ -187,15 +159,17 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
     try {
       const raw = localStorage.getItem(VIEW_KEY);
       if (!raw) return;
-      const v = JSON.parse(raw) as { mode?: unknown; metric?: unknown; period?: unknown };
+      const v = JSON.parse(raw) as { mode?: unknown; metric?: unknown; period?: unknown; chartStyle?: unknown; useLog?: unknown };
       if (v.mode === 'price' || v.mode === 'pe') setMode(v.mode);
       if (typeof v.metric === 'string' && v.metric in METRIC_BY_KEY) setMetric(v.metric as MetricField);
       if (typeof v.period === 'string' && (PERIOD_LABELS as string[]).includes(v.period)) setPeriod(v.period as PeriodLabel);
+      if (v.chartStyle === 'candles' || v.chartStyle === 'area' || v.chartStyle === 'drawdown') setChartStyle(v.chartStyle);
+      if (typeof v.useLog === 'boolean') setUseLog(v.useLog);
     } catch { /* ignore corrupt value */ }
   }, []);
   useEffect(() => {
-    try { localStorage.setItem(VIEW_KEY, JSON.stringify({ mode, metric, period })); } catch { /* private mode */ }
-  }, [mode, metric, period]);
+    try { localStorage.setItem(VIEW_KEY, JSON.stringify({ mode, metric, period, chartStyle, useLog })); } catch { /* private mode */ }
+  }, [mode, metric, period, chartStyle, useLog]);
 
   const toggleInd = (k: IndKey) => {
     setInds((prev) => {
@@ -213,21 +187,26 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
     setError(null);
     setFairMeta(null);
     setFvInfoAnchor(null);
+    setEvents(null);
     fetch(`/api/analysis/${ticker}/candles`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((json) => {
         if (!mounted) return;
         setAllCandles(Array.isArray(json.candles) ? json.candles : []);
         setDailyCandles(Array.isArray(json.dailyCandles) ? json.dailyCandles : []);
-        setValStats(
-          json.valuationStats ?? (json.peStats ? { pe: json.peStats } : {}),
-        );
+        setValStats(json.valuationStats ?? (json.peStats ? { pe: json.peStats } : {}));
         setEvNetDebt(json.evNetDebt ?? null);
         setSectorEtf(json.sectorEtf ?? null);
         setSectorName(json.sector ?? null);
         setFwdPeNow(typeof json.fwdPeNow === 'number' && json.fwdPeNow > 0 ? json.fwdPeNow : null);
         setFwdPeAsOf(typeof json.fwdPeAsOf === 'string' ? json.fwdPeAsOf : null);
         setFairMeta(json.fairValue ?? null);
+        if (json.events && (Array.isArray(json.events.earnings) || Array.isArray(json.events.insiders))) {
+          setEvents({
+            earnings: Array.isArray(json.events.earnings) ? json.events.earnings : [],
+            insiders: Array.isArray(json.events.insiders) ? json.events.insiders : [],
+          });
+        }
       })
       .catch((err) => {
         if (!mounted) return;
@@ -237,9 +216,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
       .finally(() => {
         if (mounted) setLoading(false);
       });
-    return () => {
-      mounted = false;
-    };
+    return () => { mounted = false; };
   }, [ticker]);
 
   const spanYears = useMemo(() => {
@@ -266,8 +243,6 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
         p.years > 0.08 &&
         (p.label !== 'YTD' || Math.abs(p.years - 1) > 0.12),
     );
-    // Deduplicate against previously *kept* items (not raw candidates),
-    // otherwise dropping YTD near year-end also accidentally dropped 1Y.
     const fixed: { label: PeriodLabel; years: number }[] = [];
     for (const p of eligible) {
       const prev = fixed[fixed.length - 1];
@@ -276,18 +251,17 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
     return [...fixed, { label: 'All' as const, years: 99 }];
   }, [spanYears]);
 
-  const activePeriod: PeriodLabel = periodChoices.some((p) => p.label === period)
-    ? period
-    : 'All';
-
+  const activePeriod: PeriodLabel = periodChoices.some((p) => p.label === period) ? period : 'All';
   const peStats = valStats.pe ?? null;
   const activeMetric: MetricDef = METRIC_BY_KEY[metric];
   const metricStats = valStats[metric] ?? null;
+  const dualDef: MetricDef | null = dualOverlay && valStats[dualOverlay] ? METRIC_BY_KEY[dualOverlay] : null;
 
   useEffect(() => {
     if (mode !== 'pe') return;
-    if (!loading && !Object.keys(valStats).length) setMode('price');
-    else if (!valStats[metric]) setMetric('pe');
+    const keys = Object.keys(valStats) as MetricField[];
+    if (!loading && !keys.length) setMode('price');
+    else if (!valStats[metric] && keys.length) setMetric(valStats.pe ? 'pe' : keys[0]!);
   }, [mode, metric, valStats, loading]);
 
   const enriched: ChartPoint[] = useMemo(() => enrichCandles(allCandles, 'weekly'), [allCandles]);
@@ -320,7 +294,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
     const hit = bmCache.current.get(bmSym);
     if (hit) { setBmSeries({ sym: bmSym, pts: hit }); return; }
     let live = true;
-    fetch(`/api/indices/weekly?symbol=${bmSym}`)
+    fetch(`/api/indices/weekly?symbol=${encodeURIComponent(bmSym)}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((j) => {
         const pts: { t: number; c: number }[] = Array.isArray(j?.points) ? j.points : [];
@@ -342,12 +316,30 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
     return out;
   }, [sectorEtf, sectorName]);
 
+  const peerCompareChoices = useMemo(() => {
+    const seen = new Set<string>([ticker.toUpperCase(), ...benchmarkChoices.map((b) => b.sym)]);
+    const out: { sym: string; label: string }[] = [];
+    const lists = [similar?.industry ?? [], similar?.sector ?? [], similar?.market_cap ?? []];
+    for (const list of lists) {
+      for (const item of list) {
+        const s = item.symbol.toUpperCase();
+        if (!seen.has(s)) {
+          seen.add(s);
+          out.push({ sym: s, label: s });
+          if (out.length >= 4) return out;
+        }
+      }
+    }
+    return out;
+  }, [similar, ticker, benchmarkChoices]);
+
   const bmLabel = benchmarkChoices.find((b) => b.sym === bmSym)?.label ?? bmSym ?? '';
   const bmActive = bmSym != null && bmSeries?.sym === bmSym && bmSeries.pts.length > 0;
 
   const useDaily =
     mode === 'price' &&
     !bmActive &&
+    !dualDef &&
     (activePeriod === '3M' || activePeriod === '6M' || activePeriod === 'YTD' || activePeriod === '1Y') &&
     enrichedDaily.length > 0;
 
@@ -361,8 +353,10 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
       metricLabel: activeMetric.label,
       granularity: useDaily ? 'daily' : 'weekly',
       period: activePeriod,
+      chartStyle,
+      dualLabel: dualDef?.label ?? null,
     });
-  }, [mode, activeMetric.label, useDaily, activePeriod, onModeChange]);
+  }, [mode, activeMetric.label, useDaily, activePeriod, chartStyle, dualDef, onModeChange]);
 
   const bmByWeek = useMemo(() => {
     const m = new Map<number, number>();
@@ -372,8 +366,23 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
 
   const data: ChartPoint[] = useMemo(() => {
     const source = useDaily ? enrichedDaily : enriched;
-    const w = source.filter((p) => p.t >= periodCutoffMs);
-    if (!bmByWeek.size || !w.length) return w;
+    let w = source.filter((p) => p.t >= periodCutoffMs);
+    if (!w.length) return w;
+
+    if (chartStyle === 'drawdown' && !bmActive) {
+      w = attachDrawdown(w);
+    }
+
+    if (dualDef && !bmActive && chartStyle !== 'drawdown') {
+      const f = dualDef.field;
+      w = w.map((p) => {
+        const raw = p[f];
+        const valid = raw != null && Number.isFinite(raw) && (dualDef.allowNegative || (raw as number) > 0);
+        return { ...p, dualVal: valid ? (raw as number) : null };
+      });
+    }
+
+    if (!bmByWeek.size) return w;
     const firstC = w[0]!.c;
     let bmFirst: number | null = null;
     for (const p of w) {
@@ -397,7 +406,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
         bandR: above === false ? [bmp!, chg] : null,
       };
     });
-  }, [enriched, enrichedDaily, useDaily, periodCutoffMs, bmByWeek]);
+  }, [enriched, enrichedDaily, useDaily, periodCutoffMs, bmByWeek, bmActive, chartStyle, dualDef]);
 
   const [peBrush, setPeBrush] = useState<{ startIndex: number; endIndex: number } | null>(null);
   const [peEpoch, setPeEpoch] = useState(0);
@@ -411,7 +420,9 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
   const loggedIn = !!session?.user;
 
   useEffect(() => {
-    setDrawings(loadDrawings(ticker));
+    const loaded = loadDrawings(ticker);
+    setDrawings(loaded);
+    if (loaded.length > 0) setShowDrawRail(true);
     setDrawTool(null);
     setDrawDirty(false);
   }, [ticker]);
@@ -419,67 +430,66 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
   useEffect(() => {
     if (!loggedIn) return;
     let live = true;
-    fetch(`/api/user/drawings?ticker=${encodeURIComponent(ticker)}`)
+    fetch(`/api/user/drawings/${ticker}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        if (!live || !Array.isArray(j?.drawings)) return;
-        if (j.drawings.length > 0) {
-          setDrawings(j.drawings);
-          saveDrawings(ticker, j.drawings);
+        if (!live || !j || !Array.isArray(j.drawings)) return;
+        const remote = j.drawings as Drawing[];
+        const local = loadDrawings(ticker);
+        if (remote.length > 0) {
+          setDrawings(remote);
+          saveDrawings(ticker, remote);
+          setShowDrawRail(true);
           setDrawDirty(false);
+        } else if (local.length > 0) {
+          setDrawDirty(true);
         }
       })
       .catch(() => {});
     return () => { live = false; };
   }, [ticker, loggedIn]);
 
-  const markDirty = () => setDrawDirty(true);
-  const addDrawing = (d: Drawing) => {
-    setDrawings((prev) => { const next = [...prev, d]; saveDrawings(ticker, next); return next; });
-    markDirty();
-    // Keep freehand pen armed so users can sketch multiple strokes without re-clicking
-    if (d.kind !== 'pen') setDrawTool(null);
+  const commitDrawings = (next: Drawing[]) => {
+    setDrawings(next);
+    saveDrawings(ticker, next);
+    setDrawDirty(true);
+    setDrawSave('idle');
   };
-  const updateDrawing = (idx: number, d: Drawing) => {
-    setDrawings((prev) => { const next = prev.map((x, j) => (j === idx ? d : x)); saveDrawings(ticker, next); return next; });
-    markDirty();
-  };
-  const removeDrawing = (idx: number) => {
-    setDrawings((prev) => { const next = prev.filter((_, j) => j !== idx); saveDrawings(ticker, next); return next; });
-    markDirty();
-  };
-  const clearDrawings = () => { setDrawings([]); saveDrawings(ticker, []); markDirty(); };
-
+  const addDrawing = (d: Drawing) => { commitDrawings([...drawings, d]); setDrawTool(null); };
+  const updateDrawing = (idx: number, d: Drawing) => { commitDrawings(drawings.map((cur, i) => (i === idx ? d : cur))); };
+  const removeDrawing = (idx: number) => { commitDrawings(drawings.filter((_, i) => i !== idx)); };
+  const clearDrawings = () => { commitDrawings([]); };
   const saveToAccount = async () => {
-    if (!loggedIn) { signIn('google'); return; }
+    if (!loggedIn) { void signIn(); return; }
     setDrawSave('saving');
     try {
-      const r = await fetch('/api/user/drawings', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ticker, drawings }),
+      const r = await fetch(`/api/user/drawings/${ticker}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ drawings }),
       });
-      setDrawSave(r.ok ? 'saved' : 'error');
-      if (r.ok) setDrawDirty(false);
-    } catch { setDrawSave('error'); }
-    setTimeout(() => setDrawSave((s) => (s === 'saved' ? 'idle' : s)), 2500);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      setDrawDirty(false);
+      setDrawSave('saved');
+      gaEvent('chart_draw_save', { ticker, count: drawings.length });
+    } catch {
+      setDrawSave('error');
+    }
   };
-
   useEffect(() => {
     if (!drawTool) return;
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawTool(null); };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [drawTool]);
-  const drawActive = mode === 'price' && !bmActive && drawTool != null;
+  const drawActive = mode === 'price' && !bmActive && chartStyle !== 'drawdown' && drawTool != null;
 
   const readoutRef = useRef<PriceReadoutStripHandle | null>(null);
-
   const [fading, setFading] = useState(false);
   const fadeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const reduceMotion = useMemo(
     () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
-    []
+    [],
   );
   const animatedSet = (fn: () => void) => {
     if (reduceMotion) { fn(); return; }
@@ -510,8 +520,6 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
     [metricSeries, peWindow],
   );
 
-  // Format P/E X-axis ticks with day-of-month when visible range is <= 7 months
-  // so 3M / 6M / YTD never repeat "Oct 26", "Oct 26", "Nov 26", "Nov 26".
   const peUseDayTicks = useMemo(() => {
     if (peVisible.length < 2) return false;
     const spanMs = peVisible[peVisible.length - 1]!.t - peVisible[0]!.t;
@@ -526,10 +534,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
     return Number.isFinite(hi) ? { hi, lo } : null;
   }, [allCandles]);
 
-  const maxVolume = useMemo(
-    () => Math.max(...data.map(pt => pt.v || 0), 1),
-    [data]
-  );
+  const maxVolume = useMemo(() => Math.max(...data.map((pt) => pt.v || 0), 1), [data]);
 
   const peDomain = useMemo((): [number, number] => {
     if (!peVisible.length || !metricStats) return [0, 1];
@@ -541,12 +546,21 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
     if (!vals.length) return [0, 1];
     const q95 = vals[Math.min(vals.length - 1, Math.floor(vals.length * 0.95))]!;
     const q05 = vals[Math.min(vals.length - 1, Math.floor(vals.length * 0.05))]!;
+    if (activeMetric.category === 'fundamental') {
+      const minV = vals[0]!;
+      const maxV = vals[vals.length - 1]!;
+      const span = Math.max(maxV - minV, 0.04);
+      const pad = span * 0.16;
+      const rawLo = minV >= 0 ? Math.max(0, minV - pad) : minV - pad;
+      const rawHi = Math.max(maxV + pad, metricStats.p75 + pad * 0.5);
+      const lo = Math.floor(rawLo * 100) / 100;
+      const hi = Math.ceil(rawHi * 100) / 100;
+      return [lo, Math.max(hi, lo + 0.01)];
+    }
     const lo = Math.min(0, q05 * 1.15);
     let hi = Math.max(q95 * 1.08, metricStats.p75 * 1.6);
     if (metric === 'peFwd' && fwdPeNow != null) hi = Math.max(hi, fwdPeNow * 1.06);
-    const round = activeMetric.unit === '%'
-      ? (v: number) => Math.ceil(v * 200) / 200
-      : Math.ceil;
+    const round = activeMetric.unit === '%' ? (v: number) => Math.ceil(v * 200) / 200 : Math.ceil;
     return [round(lo), Math.max(round(hi), lo + 0.001)];
   }, [peVisible, metricStats, activeMetric, metric, fwdPeNow]);
 
@@ -559,7 +573,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
     );
     const lastV = lastVal?.[f] ?? null;
     let live = lastV != null && lastV > 0 ? lastV : (activeMetric.allowNegative ? lastV : null);
-    if (currentPrice != null && lastVal && lastV != null && lastVal.c > 0) {
+    if (activeMetric.category === 'valuation' && currentPrice != null && lastVal && lastV != null && lastVal.c > 0) {
       if (metric === 'fcfYield') {
         live = lastV * (lastVal.c / currentPrice);
       } else if (metric === 'evEbit' && lastVal.mcap != null && evNetDebt != null) {
@@ -576,8 +590,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
       (p) => p[f] != null && (activeMetric.allowNegative || (p[f] as number) > 0),
     );
     const base = firstVis?.[f] ?? null;
-    const chgPct =
-      live != null && base != null && base !== 0 ? (live / base - 1) * 100 : null;
+    const chgPct = live != null && base != null && base !== 0 ? (live / base - 1) * 100 : null;
     const premVsMedian =
       live != null && metricStats?.median != null && metricStats.median !== 0
         ? ((live - metricStats.median) / Math.abs(metricStats.median)) * 100
@@ -589,7 +602,18 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
     const avg1y = last52.length ? last52.reduce((a, b) => a + b, 0) / last52.length : null;
     const price = currentPrice ?? last.c;
     const perShare = lastVal ? impliedPerShare(lastVal, f) : null;
-    return { peLive: live, chgPct, premVsMedian, eps: last.eps ?? null, avg1y, price, date: last.date, perShare, isConsensus: headlineIsConsensus, lastRealized: lastV };
+    return {
+      peLive: live,
+      chgPct,
+      premVsMedian,
+      eps: last.eps ?? null,
+      avg1y,
+      price,
+      date: last.date,
+      perShare,
+      isConsensus: headlineIsConsensus,
+      lastRealized: lastV,
+    };
   }, [enriched, peVisible, currentPrice, metric, activeMetric, evNetDebt, metricStats, fwdPeNow]);
 
   const { fairPremium, liveFairGated } = useMemo(() => {
@@ -630,11 +654,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
       if (!Number.isFinite(mn)) return { yDomain: [0, 1] as [number, number], yTicks: [] as number[], volFrac: 0 };
       const pad = (mx - mn) * 0.08 || 2;
       const dom: [number, number] = [Math.floor((mn - pad) / 5) * 5, Math.ceil((mx + pad) / 5) * 5];
-      return {
-        yDomain: dom,
-        yTicks: niceTicks(dom[0], dom[1], 5),
-        volFrac: 0,
-      };
+      return { yDomain: dom, yTicks: niceTicks(dom[0], dom[1], 5), volFrac: 0 };
     }
     let min = Infinity;
     let max = -Infinity;
@@ -657,27 +677,19 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
     const span = max - min || 1;
     const pad = span * 0.06;
     const hi = max + pad;
-    const lo = Math.max(0, min - pad);
-    const domMin = Math.max(0, (lo - 0.16 * hi) / 0.84);
-    const volFrac = Math.max(0, Math.min(0.4, (lo - domMin) / (hi - domMin)));
+    const lo = Math.max(0.01, min - pad);
+    const domMin = useLog ? Math.max(0.01, min * 0.94) : Math.max(0, (lo - 0.16 * hi) / 0.84);
+    const volFracVal = useLog ? 0 : Math.max(0, Math.min(0.4, (lo - domMin) / (hi - domMin)));
     const rawTicks = niceTicks(lo, hi, 5);
-    // Hide any Y-axis tick label that would collide vertically with the current-price pill
     const domSpan = hi - domMin || 1;
     const headline = currentPrice ?? data[data.length - 1]?.c ?? null;
     const filteredTicks = headline != null
       ? rawTicks.filter((t) => Math.abs(t - headline) / domSpan > 0.065)
       : rawTicks;
-    return {
-      yDomain: [domMin, hi] as [number, number],
-      yTicks: filteredTicks,
-      volFrac,
-    };
-  }, [data, inds, hiLo52, bmActive, currentPrice]);
+    return { yDomain: [domMin, hi] as [number, number], yTicks: filteredTicks, volFrac: volFracVal };
+  }, [data, inds, hiLo52, bmActive, currentPrice, useLog]);
 
-  const peYTicks = useMemo(
-    () => niceTicks(peDomain[0], peDomain[1], 5),
-    [peDomain],
-  );
+  const peYTicks = useMemo(() => niceTicks(peDomain[0], peDomain[1], 5), [peDomain]);
 
   const bmDelta = useMemo(() => {
     if (!bmActive || !data.length) return null;
@@ -719,41 +731,41 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
     return { last: last.c, date: last.date, headline, changePct, up: changePct >= 0 };
   }, [data, currentPrice, currentChangePct]);
 
-  const showVolSpike = inds.has('volspike');
-  const renderCandleShape = useCallback(
-    (props: { x?: number; width?: number; payload?: ChartPoint; index?: number }) => (
-      <CandleShape
-        key={props.payload?.t ?? props.index}
-        {...(props.x !== undefined ? { x: props.x } : {})}
-        {...(props.width !== undefined ? { width: props.width } : {})}
-        {...(props.payload !== undefined ? { payload: props.payload } : {})}
-        volFrac={volFrac}
-        maxVolume={maxVolume}
-        showVolSpike={showVolSpike}
-        fallbackDomain={yDomain}
-        fallbackPlotHeight={(narrow ? 320 : compactHeader ? 355 : 420) - 6 - 34}
-      />
-    ),
-    [volFrac, maxVolume, showVolSpike, yDomain, narrow, compactHeader],
-  );
-
-  const renderFairDot = useCallback((props: { cx?: number; cy?: number; payload?: ChartPoint }) => {
-    const { cx, cy, payload } = props;
-    if (cx == null || cy == null || !payload?.fvChanged || payload?.fv == null) {
-      return <g key={payload?.t ?? cx ?? 0} />;
+  const renderFvBreakdown = (slot: 'top' | 'bottom') => {
+    if (mode !== 'price' || bmActive || chartStyle === 'drawdown' || !inds.has('fair') || fvInfoAnchor !== slot || (!fairPremium && !fairMeta)) {
+      return null;
     }
-    return (
-      <circle
-        key={payload.t}
-        cx={cx}
-        cy={cy}
-        r={3.2}
-        fill={FAIR_COLOR}
-        stroke="#fff"
-        strokeWidth={1.2}
+    const panel = (
+      <FairValueBreakdown
+        meta={fairMeta}
+        fair={fairPremium?.fair ?? null}
+        bear={fairPremium?.bear ?? null}
+        bull={fairPremium?.bull ?? null}
+        liveGated={liveFairGated}
+        onClose={() => setFvInfoAnchor(null)}
       />
     );
-  }, []);
+    return slot === 'bottom' ? <div className="mt-2.5">{panel}</div> : panel;
+  };
+
+  const handleExportPng = () => {
+    const title = mode === 'pe'
+      ? `${activeMetric.label} History (${activePeriod})`
+      : bmActive
+        ? `vs ${bmLabel} (${activePeriod})`
+        : chartStyle === 'drawdown'
+          ? `Drawdown from Peak (${activePeriod})`
+          : dualDef
+            ? `Price + ${dualDef.label} (${activePeriod})`
+            : `Price History (${activePeriod})`;
+    const sub = mode === 'pe' && peHeadline?.peLive != null
+      ? `${activeMetric.label}: ${fmtMetric(peHeadline.peLive, activeMetric.unit)}${metricStats ? ` · Median: ${fmtMetric(metricStats.median, activeMetric.unit)}` : ''}`
+      : stats
+        ? `Price: $${stats.headline.toFixed(2)} (${stats.changePct >= 0 ? '+' : ''}${stats.changePct.toFixed(2)}%)`
+        : '';
+    exportInteractiveChartPng(chartContainerRef.current, title, sub, ticker);
+    gaEvent('chart_export_png', { ticker, mode, metric });
+  };
 
   if (loading) {
     return (
@@ -772,18 +784,23 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
   }
 
   return (
-    <div className="min-w-0">
+    <div
+      ref={chartContainerRef}
+      className={
+        fullscreen
+          ? 'fixed inset-0 z-50 bg-white dark:bg-gray-900 p-4 sm:p-6 overflow-y-auto flex flex-col'
+          : 'min-w-0'
+      }
+    >
       {!compactHeader && (
         <div className="flex items-center gap-0.5 mb-2 -mt-1 min-w-0">
           {navRes && (
             <ChartNavArrow direction="previous" neighbor={navRes.prev} navMode={navMode} fromTicker={ticker} />
           )}
-          <div className="min-w-0 flex items-baseline gap-1.5 px-1">
-            <span className="text-sm font-semibold text-gray-800 dark:text-gray-100 truncate">
-              {companyName ?? ticker}
-            </span>
-            {companyName && companyName !== ticker && (
-              <span className="text-xs font-medium text-gray-400 dark:text-gray-500 shrink-0">{ticker}</span>
+          <div className="flex items-baseline gap-2 min-w-0 flex-1 px-1">
+            <span className="text-sm font-bold text-gray-900 dark:text-white tracking-tight shrink-0">{ticker}</span>
+            {companyName && (
+              <span className="text-xs text-gray-500 dark:text-gray-400 truncate">{companyName}</span>
             )}
           </div>
           {navRes && (
@@ -793,9 +810,9 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
       )}
 
       <PriceChartHeaderToolbar
+        ticker={ticker}
         compactHeader={compactHeader}
         headerTitle={headerTitle}
-        ticker={ticker}
         mode={mode}
         metric={metric}
         activeMetric={activeMetric}
@@ -812,7 +829,19 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
         bmSym={bmSym}
         bmLabel={bmLabel}
         benchmarkChoices={benchmarkChoices}
+        peerCompareChoices={peerCompareChoices}
         inds={inds}
+        chartStyle={chartStyle}
+        setChartStyle={setChartStyle}
+        useLog={useLog}
+        setUseLog={setUseLog}
+        dualOverlay={dualOverlay}
+        setDualOverlay={setDualOverlay}
+        showDrawRail={showDrawRail}
+        setShowDrawRail={setShowDrawRail}
+        fullscreen={fullscreen}
+        setFullscreen={setFullscreen}
+        onExportPng={handleExportPng}
         openMenu={openMenu}
         setOpenMenu={setOpenMenu}
         menuWrapRef={menuWrapRef}
@@ -836,374 +865,70 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
         toggleInd={toggleInd}
       />
 
-      {renderFvBreakdown('top', mode === 'price', bmActive, inds.has('fair'), fairPremium, fairMeta, liveFairGated)}
+      {renderFvBreakdown('top')}
 
       <div className={`pmp-chart-swap relative${fading ? ' pmp-fading' : ''}`}>
-      {mode === 'pe' && metricStats ? (
-        <>
-        <ValuationLegendStrip
-          activeMetric={activeMetric}
-          stats={metricStats}
-          currentValue={peHeadline?.peLive ?? null}
-          avg1y={peHeadline?.avg1y ?? null}
-          fwdPeNow={fwdPeNow}
-        />
-        <ResponsiveContainer width="100%" height={narrow ? 400 : 470}>
-          <ComposedChart key={`pe-${ticker}-${metric}-${peEpoch}`} data={metricSeries} margin={{ top: 8, right: narrow ? 4 : 16, left: narrow ? 0 : 8, bottom: 4 }}>
-            <defs>
-              <linearGradient id="peAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={PE_LINE} stopOpacity={0.30} />
-                <stop offset="100%" stopColor={PE_LINE} stopOpacity={0.02} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.18)" vertical={false} />
-            <XAxis
-              dataKey="date"
-              scale="band"
-              tickFormatter={peUseDayTicks ? formatDailyXTick : formatXTick}
-              minTickGap={40}
-              tick={{ fontSize: CHART_FONT.axis, fill: 'currentColor' }}
-              className="text-gray-500 dark:text-gray-400"
-              tickLine={false}
-              axisLine={{ stroke: 'rgba(148,163,184,0.25)' }}
-            />
-            <YAxis
-              domain={peDomain}
-              {...(peYTicks.length > 0 ? { ticks: peYTicks } : {})}
-              orientation="right"
-              tickFormatter={(v: number) => fmtMetric(v, activeMetric.unit, 0)}
-              tick={{ fontSize: CHART_FONT.axis, fill: 'currentColor' }}
-              className="text-gray-500 dark:text-gray-400"
-              tickLine={false}
-              axisLine={false}
-              width={narrow ? 40 : 52}
-            />
-            <Tooltip content={<MetricTooltip metric={metric} stats={metricStats} />} isAnimationActive={false} />
-            <Area
-              type="monotone"
-              dataKey="band"
-              stroke="none"
-              fill={PE_LINE}
-              fillOpacity={0.08}
-              isAnimationActive={false}
-              connectNulls={false}
-              dot={false}
-              activeDot={false}
-            />
-            <Area
-              type="monotone"
-              dataKey={activeMetric.field}
-              stroke={PE_LINE}
-              strokeWidth={1.8}
-              fill="url(#peAreaGrad)"
-              isAnimationActive={!reduceMotion}
-              animationDuration={420}
-              animationEasing="ease-out"
-              connectNulls={false}
-              dot={false}
-            />
-            <ReferenceLine
-              y={metricStats.median}
-              stroke={PE_FAIR}
-              strokeDasharray="6 4"
-              label={{ value: `median ${fmtMetric(metricStats.median, activeMetric.unit)}`, position: 'insideTopLeft', fontSize: 10, fill: PE_FAIR }}
-            />
-            {metric === 'peFwd' && fwdPeNow != null && metricSeries.length > 0 && (
-              <ReferenceDot
-                x={metricSeries[metricSeries.length - 1]!.date}
-                y={fwdPeNow}
-                r={4}
-                fill={FWD_CONS}
-                stroke="#fff"
-                strokeWidth={1.5}
-                label={{ value: `${fmtMetric(fwdPeNow, '×')} cons.`, position: 'top', fontSize: 10, fill: FWD_CONS, fontWeight: 600 }}
-                ifOverflow="extendDomain"
-              />
-            )}
-            <Brush
-              dataKey="date"
-              height={26}
-              stroke={PE_LINE}
-              travellerWidth={8}
-              startIndex={pePeriodStart}
-              endIndex={Math.max(0, metricSeries.length - 1)}
-              ariaLabel={`Select ${activeMetric.label} date range`}
-              onChange={(b: { startIndex?: number; endIndex?: number } | null) => {
-                if (b?.startIndex != null && b?.endIndex != null) {
-                  setPeBrush({ startIndex: b.startIndex, endIndex: b.endIndex });
-                }
-              }}
-              tickFormatter={(v: unknown) => (typeof v === 'string' && v.includes('-') ? (peUseDayTicks ? formatDailyXTick(v) : formatXTick(v)) : '')}
-            >
-              <AreaChart>
-                <Area type="monotone" dataKey={activeMetric.field} stroke={PE_LINE} strokeWidth={1} fill={PE_LINE} fillOpacity={0.15} isAnimationActive={false} dot={false} activeDot={false} />
-              </AreaChart>
-            </Brush>
-          </ComposedChart>
-        </ResponsiveContainer>
-        {peHeadline && peHeadline.peLive != null && (
-          <div className="mt-1.5 text-[11px] text-gray-500 dark:text-gray-400 tabular-nums">
-            {metric === 'peFwd' ? (
-              <>
-                NTM P/E (realized) = close ÷ next 4 quarters&apos; reported EPS
-                {peHeadline.isConsensus && (
-                  <>
-                    {' · now '}
-                    <span className="font-semibold" style={{ color: FWD_CONS }}>
-                      {fmtMetric(fwdPeNow!, '×')} consensus
-                    </span>
-                    {fwdPeAsOf && <> (Finnhub, {fwdPeAsOf})</>}
-                  </>
-                )}
-                {` · median ${fmtMetric(metricStats.median, activeMetric.unit)}`}
-              </>
-            ) : (
-              <>
-                {activeMetric.label} {fmtMetric(peHeadline.peLive, activeMetric.unit)} = {(metric === 'pe' || metric === 'ps' || metric === 'pb') && peHeadline.perShare != null
-                  ? `$${peHeadline.price.toFixed(2)} close ÷ $${peHeadline.perShare.toFixed(2)} ${metric === 'pe' ? 'TTM EPS' : metric === 'ps' ? 'TTM rev/sh' : 'book/sh'}`
-                  : activeMetric.formula}
-                {peHeadline.avg1y != null && <> · 1Y avg {fmtMetric(peHeadline.avg1y, activeMetric.unit)}</>}
-                {` · median ${fmtMetric(metricStats.median, activeMetric.unit)}`}
-              </>
-            )}
-          </div>
-        )}
-        </>
-      ) : (
-      <>
-      <PriceReadoutStrip
-        ref={readoutRef}
-        data={data}
-        hd={data[data.length - 1]}
-        ticker={ticker}
-        bmActive={bmActive}
-        bmLabel={bmLabel}
-        inds={inds}
-        medianPe={peStats?.median ?? null}
-        onOpenPe={Object.keys(valStats).length > 0 ? () => animatedSet(() => { setMode('pe'); gaEvent('chart_mode', { mode: 'valuation', ticker }); }) : undefined}
-      />
-      <div className="flex flex-col sm:flex-row items-stretch gap-1.5">
-        {!bmActive && (
-          <ChartDrawingRail
+        {mode === 'pe' && metricStats ? (
+          <MetricAreaCanvas
             ticker={ticker}
+            metric={metric}
+            activeMetric={activeMetric}
+            metricStats={metricStats}
+            metricSeries={metricSeries}
+            peEpoch={peEpoch}
+            peDomain={peDomain}
+            peYTicks={peYTicks}
+            pePeriodStart={pePeriodStart}
+            peUseDayTicks={peUseDayTicks}
+            peHeadline={peHeadline}
+            fwdPeNow={fwdPeNow}
+            fwdPeAsOf={fwdPeAsOf}
+            narrow={narrow}
+            fullscreen={fullscreen}
+            reduceMotion={reduceMotion}
+            onBrushChange={setPeBrush}
+          />
+        ) : (
+          <PriceCandleCanvas
+            ticker={ticker}
+            data={data}
+            stats={stats}
+            activePeriod={activePeriod}
+            useDaily={useDaily}
+            chartStyle={chartStyle}
+            useLog={useLog}
+            bmActive={bmActive}
+            bmLabel={bmLabel}
+            cmpEndIdx={cmpEndIdx}
+            inds={inds}
+            medianPe={peStats?.median ?? null}
+            hiLo52={hiLo52}
+            dualDef={dualDef}
+            events={events}
+            yDomain={yDomain}
+            yTicks={yTicks}
+            volFrac={volFrac}
+            maxVolume={maxVolume}
+            narrow={narrow}
+            compactHeader={compactHeader}
+            fullscreen={fullscreen}
+            showDrawRail={showDrawRail}
             drawTool={drawTool}
             setDrawTool={setDrawTool}
-            drawingsCount={drawings.length}
+            drawings={drawings}
+            addDrawing={addDrawing}
+            updateDrawing={updateDrawing}
+            deleteDrawing={removeDrawing}
             clearDrawings={clearDrawings}
+            readoutRef={readoutRef}
+            onOpenPe={
+              Object.keys(valStats).length > 0
+                ? () => animatedSet(() => { setMode('pe'); gaEvent('chart_mode', { mode: 'valuation', ticker }); })
+                : undefined
+            }
           />
         )}
-        <div className="flex-1 min-w-0">
-      <ResponsiveContainer width="100%" height={narrow ? 320 : compactHeader ? 355 : 420}>
-        <ComposedChart data={data} syncId="pmp-price" margin={{ top: 6, right: narrow ? 4 : 16, left: narrow ? 0 : 8, bottom: 4 }}
-          onMouseMove={(s: { activeTooltipIndex?: unknown }) => readoutRef.current?.setHoverIndex(typeof s?.activeTooltipIndex === 'number' ? s.activeTooltipIndex : null)}
-          onMouseLeave={() => readoutRef.current?.setHoverIndex(null)}>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.18)" vertical={false} />
-          <XAxis
-            dataKey="date"
-            scale="band"
-            tickFormatter={useDaily && (activePeriod === '3M' || activePeriod === '6M' || activePeriod === 'YTD') ? formatDailyXTick : formatXTick}
-            minTickGap={40}
-            tick={{ fontSize: CHART_FONT.axis, fill: 'currentColor' }}
-            className="text-gray-500 dark:text-gray-400"
-            tickLine={false}
-            axisLine={{ stroke: 'rgba(148,163,184,0.25)' }}
-          />
-          <YAxis
-            domain={yDomain}
-            {...(yTicks.length > 0 ? { ticks: yTicks } : {})}
-            orientation="right"
-            tickFormatter={bmActive
-              ? (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(0)}%`
-              : formatPriceTick}
-            tick={{ fontSize: CHART_FONT.axis, fill: 'currentColor' }}
-            className="text-gray-500 dark:text-gray-400"
-            tickLine={false}
-            axisLine={false}
-            width={narrow ? 54 : 64}
-          />
-          <Tooltip
-            content={() => null}
-            cursor={{ fill: 'rgba(148,163,184,0.08)', stroke: 'rgba(100,116,139,0.35)', strokeDasharray: '3 3' }}
-            isAnimationActive={false}
-          />
-          {bmActive && (
-            <ReferenceLine y={0} stroke="rgba(148,163,184,0.45)" strokeDasharray="3 3" />
-          )}
-          {!bmActive && stats && (
-            <ReferenceLine
-              y={stats.headline}
-              stroke={stats.up ? UP : DOWN}
-              strokeDasharray="2 3"
-              strokeOpacity={0.5}
-              label={(props: { viewBox?: { x?: number; y?: number; width?: number } }) => {
-                const vb = props.viewBox;
-                if (!vb || typeof vb.x !== 'number' || typeof vb.y !== 'number' || typeof vb.width !== 'number') return null;
-                const text = `$${stats.headline.toFixed(2)}`;
-                const pillW = Math.max(48, text.length * 6.0 + 10);
-                // Place directly in the right Y-axis gutter (TradingView style) so it never covers recent candles
-                const px = vb.x + vb.width + 4;
-                const py = Math.max(2, vb.y - 9);
-                const color = stats.up ? UP : DOWN;
-                return (
-                  <g style={{ pointerEvents: 'none' }}>
-                    <rect x={px} y={py} width={pillW} height={18} rx={4} fill={color} />
-                    <text
-                      x={px + pillW / 2}
-                      y={py + 12.5}
-                      textAnchor="middle"
-                      fontSize={10}
-                      fontWeight={700}
-                      fill="#ffffff"
-                    >
-                      {text}
-                    </text>
-                  </g>
-                );
-              }}
-            />
-          )}
-          {!bmActive && inds.has('fair') && <FairValueZoneLayer data={data} />}
-          {!bmActive && (
-          <Bar
-            dataKey="c"
-            isAnimationActive={false}
-            shape={renderCandleShape}
-          />
-          )}
-          {!bmActive && inds.has('ma20') && (
-            <Line type="monotone" dataKey="sma20" stroke={MA20} strokeWidth={1.5} dot={false} isAnimationActive={false} />
-          )}
-          {!bmActive && inds.has('ma50') && (
-            <Line type="monotone" dataKey="sma50" stroke={MA50} strokeWidth={2} dot={false} isAnimationActive={false} />
-          )}
-          {!bmActive && inds.has('ma200') && (
-            <Line type="monotone" dataKey="sma200" stroke={MA200} strokeWidth={1.5} dot={false} isAnimationActive={false} />
-          )}
-          {!bmActive && inds.has('bb') && (
-            <>
-              <Line type="monotone" dataKey="bbUp" stroke={BB_COLOR} strokeWidth={1} strokeDasharray="3 3" dot={false} isAnimationActive={false} />
-              <Line type="monotone" dataKey="bbLo" stroke={BB_COLOR} strokeWidth={1} strokeDasharray="3 3" dot={false} isAnimationActive={false} />
-            </>
-          )}
-          {bmActive && (
-            <>
-              <Area
-                type="monotone"
-                dataKey="bandG"
-                stroke="none"
-                fill={UP}
-                fillOpacity={0.14}
-                isAnimationActive={false}
-                connectNulls={false}
-                dot={false}
-                activeDot={false}
-                legendType="none"
-              />
-              <Area
-                type="monotone"
-                dataKey="bandR"
-                stroke="none"
-                fill={DOWN}
-                fillOpacity={0.12}
-                isAnimationActive={false}
-                connectNulls={false}
-                dot={false}
-                activeDot={false}
-                legendType="none"
-              />
-              <Line
-                type="monotone"
-                dataKey="bmPct"
-                stroke={BM_LINE}
-                strokeWidth={1.8}
-                dot={false}
-                activeDot={{ r: 3, fill: BM_LINE, stroke: 'none' }}
-                isAnimationActive={!reduceMotion}
-                animationDuration={420}
-                animationEasing="ease-out"
-                connectNulls={false}
-                name={bmLabel}
-                label={lineEndTag(bmLabel, BM_LINE, cmpEndIdx.bm, 16)}
-              />
-              <Line
-                type="monotone"
-                dataKey="chgUp"
-                stroke={UP}
-                strokeWidth={2}
-                dot={false}
-                activeDot={{ r: 3, fill: UP, stroke: 'none' }}
-                isAnimationActive={!reduceMotion}
-                animationDuration={420}
-                animationEasing="ease-out"
-                connectNulls={false}
-                name={ticker}
-                label={lineEndTag(ticker, UP, cmpEndIdx.tk, -7)}
-              />
-              <Line
-                type="monotone"
-                dataKey="chgDn"
-                stroke={DOWN}
-                strokeWidth={2}
-                dot={false}
-                activeDot={{ r: 3, fill: DOWN, stroke: 'none' }}
-                isAnimationActive={!reduceMotion}
-                animationDuration={420}
-                animationEasing="ease-out"
-                connectNulls={false}
-                name={ticker}
-                label={lineEndTag(ticker, DOWN, cmpEndIdx.tk, -7)}
-              />
-            </>
-          )}
-          {!bmActive && inds.has('fair') && (
-            <Line
-              type="stepAfter"
-              dataKey="fv"
-              stroke={FAIR_COLOR}
-              strokeWidth={2}
-              strokeDasharray="5 3"
-              isAnimationActive={false}
-              connectNulls={false}
-              dot={renderFairDot}
-            />
-          )}
-          {!bmActive && inds.has('w52') && hiLo52 && (
-            <>
-              <ReferenceLine
-                y={hiLo52.hi}
-                stroke={REF52}
-                strokeDasharray="6 4"
-                label={{ value: `52W High $${hiLo52.hi.toFixed(2)}`, position: 'insideBottomLeft', fontSize: 10, fill: REF52 }}
-              />
-              <ReferenceLine
-                y={hiLo52.lo}
-                stroke={REF52}
-                strokeDasharray="6 4"
-                label={{ value: `52W Low $${hiLo52.lo.toFixed(2)}`, position: 'insideTopLeft', fontSize: 10, fill: REF52 }}
-              />
-            </>
-          )}
-          {(drawActive || drawings.length > 0) && !bmActive && (
-            <ChartDrawLayer
-              tool={drawActive ? drawTool : null}
-              drawings={drawings}
-              onAdd={addDrawing}
-              onUpdate={updateDrawing}
-              onDelete={removeDrawing}
-              dates={data.map((p) => p.date)}
-            />
-          )}
-        </ComposedChart>
-      </ResponsiveContainer>
-        </div>
       </div>
-      </>
-      )}
-      </div>
-
-      {mode === 'price' && !bmActive && (inds.has('rsi') || inds.has('macd')) && (
-        <PriceOscillatorPanes data={data} narrow={narrow} showRsi={inds.has('rsi')} showMacd={inds.has('macd')} />
-      )}
 
       {drawActive && drawTool && (
         <div className="mt-1 text-[10px] font-semibold text-violet-600 dark:text-violet-400">
@@ -1224,7 +949,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
         </div>
       )}
 
-      {mode === 'price' && !bmActive && fairPremium && (
+      {mode === 'price' && !bmActive && chartStyle !== 'drawdown' && fairPremium && (
         <div className="mt-2 text-xs flex items-center gap-x-2.5 gap-y-1 flex-wrap">
           <span className="flex items-center gap-1.5">
             <span className="w-3.5 border-t-2 border-dashed" style={{ borderColor: FAIR_COLOR }} />
@@ -1276,7 +1001,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
           )}
         </div>
       )}
-      {mode === 'price' && !bmActive && inds.has('fair') && !fairPremium && (fairMeta?.gated || liveFairGated) && (
+      {mode === 'price' && !bmActive && chartStyle !== 'drawdown' && inds.has('fair') && !fairPremium && (fairMeta?.gated || liveFairGated) && (
         <div className="mt-2 text-xs flex items-center gap-1.5 flex-wrap text-gray-500 dark:text-gray-400">
           <span className="w-2 h-2 rounded-full bg-gray-400" />
           <span>Fair value hidden — outside reliable range vs price (distorted earnings or extreme multiple).</span>
@@ -1290,9 +1015,9 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
           </button>
         </div>
       )}
-      {renderFvBreakdown('bottom', mode === 'price', bmActive, inds.has('fair'), fairPremium, fairMeta, liveFairGated)}
+      {renderFvBreakdown('bottom')}
 
-      {mode === 'price' && maDistances && (
+      {mode === 'price' && !bmActive && chartStyle !== 'drawdown' && maDistances && (
         <div className="mt-2 text-xs text-gray-500 dark:text-gray-400 flex items-center gap-3 flex-wrap">
           {maDistances.map((d) => (
             <span key={d.label} className="flex items-center gap-1.5">
@@ -1308,7 +1033,7 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
 
       <p className="mt-2 text-[11px] leading-snug text-gray-400 dark:text-gray-500">
         Historical prices are adjusted for splits and dividends.
-        {mode === 'price' && !bmActive && inds.has('fair') && (fairPremium || fairMeta) && (
+        {mode === 'price' && !bmActive && chartStyle !== 'drawdown' && inds.has('fair') && (fairPremium || fairMeta) && (
           <>
             {' '}Fair value = 50% trailing 5Y historical multiple (growth-capped P/E or P/S) + 50%
             10Y FCF DCF (10% discount, faded to 3%; financials use multiple only); green/red zone = price below/above fair value.
@@ -1318,15 +1043,18 @@ export function PriceCandlestickChart({ ticker, companyName, nav, similar, curre
         )}
         {mode === 'pe' && metricStats && (
           <>
-            {' '}Actual {activeMetric.label} vs its own {Math.max(1, Math.round(metricStats.n / 252))}Y median
-            ({fmtMetric(metricStats.median, activeMetric.unit)}); shaded band = 25th–75th percentile.{' '}
+            {' '}Actual {activeMetric.label} vs its own{' '}
+            {activeMetric.category === 'fundamental'
+              ? `${metricStats.n}-period`
+              : `${Math.max(1, Math.round(metricStats.n / 252))}Y`}{' '}
+            median ({fmtMetric(metricStats.median, activeMetric.unit)}); shaded band = 25th–75th percentile.{' '}
             {activeMetric.gapNote}
             {activeMetric.explain && <> {activeMetric.explain}</>}
           </>
         )}
       </p>
 
-      {similar && (
+      {similar && !fullscreen && (
         <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700/60 flex flex-wrap gap-x-5 gap-y-1 text-[11px]">
           <SimilarChips label="Similar cap" dim="market_cap" items={similar.market_cap} from={ticker} />
           <SimilarChips label={nav?.sector.label ?? 'Sector'} dim="sector" items={similar.sector} from={ticker} />

@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 export interface SectionNavItem {
   id: string;
   label: string;
+  /** Optional workspace tab to activate when jumping to #financial-charts. */
+  workspaceTab?: 'income' | 'cashflow' | 'balance' | 'shares' | 'valuation' | 'scenarios' | 'earnings' | 'peers';
 }
 
 export type AnalysisViewMode = 'all' | 'investor' | 'trader';
@@ -25,9 +27,46 @@ export function AnalysisSectionNav({
   items: SectionNavItem[];
 }) {
   const [activeId, setActiveId] = useState<string>(items[0]?.id ?? 'price-chart');
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<string>('income');
+  const [hiddenTargetIds, setHiddenTargetIds] = useState<Set<string>>(() => new Set());
   const [viewMode, setViewMode] = useState<AnalysisViewMode>('all');
   const stripRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+
+  // Sync active workspace tab from FinancialResearchWorkspace so only ONE pill highlights
+  useEffect(() => {
+    const onActiveTab = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail) setActiveWorkspaceTab(detail);
+    };
+    window.addEventListener('pmp:workspace-tab-active', onActiveTab as EventListener);
+    return () => window.removeEventListener('pmp:workspace-tab-active', onActiveTab as EventListener);
+  }, []);
+
+  // Auto-hide nav links whose target section collapses empty (e.g. #verdict-news when 0 news)
+  useEffect(() => {
+    const checkEmptyTargets = () => {
+      const newsEl = document.getElementById('verdict-news');
+      const isHidden = !newsEl || window.getComputedStyle(newsEl).display === 'none' || newsEl.getBoundingClientRect().height < 4;
+      setHiddenTargetIds((prev) => {
+        const had = prev.has('verdict-news');
+        if (had === isHidden) return prev;
+        const next = new Set(prev);
+        if (isHidden) next.add('verdict-news');
+        else next.delete('verdict-news');
+        return next;
+      });
+    };
+    checkEmptyTargets();
+    const timer = window.setTimeout(checkEmptyTargets, 1200);
+    const newsEl = document.getElementById('verdict-news');
+    const mo = newsEl ? new MutationObserver(checkEmptyTargets) : null;
+    if (newsEl && mo) mo.observe(newsEl, { childList: true, subtree: true, attributes: true });
+    return () => {
+      window.clearTimeout(timer);
+      mo?.disconnect();
+    };
+  }, [ticker]);
 
   useEffect(() => {
     try {
@@ -110,16 +149,28 @@ export function AnalysisSectionNav({
               </span>
             )}
           </span>
-          {items.map((item) => {
-            const active = activeId === item.id;
+          {items
+            .filter((item) => !hiddenTargetIds.has(item.id))
+            .map((item) => {
+            const matchesTab = !item.workspaceTab
+              ? true
+              : item.workspaceTab === 'income'
+                ? activeWorkspaceTab !== 'earnings' && activeWorkspaceTab !== 'peers'
+                : activeWorkspaceTab === item.workspaceTab;
+            const active = activeId === item.id && matchesTab;
+            const refKey = `${item.id}-${item.workspaceTab ?? ''}`;
             return (
               <a
-                key={item.id}
-                ref={(node) => { itemRefs.current[item.id] = node; }}
+                key={refKey}
+                ref={(node) => { itemRefs.current[refKey] = node; }}
                 href={`#${item.id}`}
                 onClick={(e) => {
                   setActiveId(item.id);
                   e.currentTarget.blur();
+                  if (item.workspaceTab) {
+                    setActiveWorkspaceTab(item.workspaceTab);
+                    window.dispatchEvent(new CustomEvent('pmp:workspace-tab', { detail: item.workspaceTab }));
+                  }
                   const target = document.getElementById(item.id);
                   if (target) {
                     // If the clicked section is hidden by Focus Mode (e.g. Investor section

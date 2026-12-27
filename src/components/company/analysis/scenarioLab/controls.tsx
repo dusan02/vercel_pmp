@@ -13,7 +13,7 @@ export function GrowthSlider({ label, value, onChange, accentColor }: { label: s
         <div className="bg-white dark:bg-gray-800/50 rounded-lg p-3 border border-gray-100 dark:border-gray-700/50">
             <label className="flex justify-between items-baseline text-sm font-medium mb-2">
                 <span className={c.text}>{label}</span>
-                <span className={`font-mono tabular-nums text-base font-bold ${c.text}`}>{fmtPct(value)}</span>
+                <span className={`tabular-nums text-base font-bold ${c.text}`}>{fmtPct(value)}</span>
             </label>
             <input
                 type="range" min="-20" max="50" step="1" value={value}
@@ -29,7 +29,7 @@ export function StatCard({ label, value, sublabel }: { label: string; value: str
     return (
         <div className="bg-white dark:bg-gray-800/50 rounded-lg p-3 border border-gray-100 dark:border-gray-700/50">
             <p className="text-[11px] text-gray-500 dark:text-gray-500 mb-0.5">{label}</p>
-            <p className="font-mono tabular-nums font-semibold text-gray-900 dark:text-gray-100 text-sm">{value}</p>
+            <p className="tabular-nums font-semibold text-gray-900 dark:text-gray-100 text-sm">{value}</p>
             {sublabel && <p className="text-[10px] text-gray-500 mt-0.5">{sublabel}</p>}
         </div>
     );
@@ -47,7 +47,7 @@ export function HorizonSlider({
         <div>
             <label className="flex justify-between text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                 <span>Investment Horizon</span>
-                <span className="font-mono tabular-nums text-blue-600 dark:text-blue-400">{years} {years === 1 ? 'year' : 'years'}</span>
+                <span className="tabular-nums text-blue-600 dark:text-blue-400">{years} {years === 1 ? 'year' : 'years'}</span>
             </label>
             <input
                 type="range" min="1" max="5" step="1" value={years}

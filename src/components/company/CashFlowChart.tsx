@@ -20,6 +20,8 @@ import { MetricToggleButtons, toggleMetric as toggle } from './shared/MetricTogg
 
 interface CashFlowChartProps {
     statements: FinancialStatement[];
+    viewMode?: 'annual' | 'quarterly';
+    onViewModeChange?: (mode: 'annual' | 'quarterly') => void;
 }
 
 const METRICS = [
@@ -30,8 +32,13 @@ const METRICS = [
     { key: 'sbc', label: 'SBC', color: '#EC4899' },
 ] as const;
 
-export default function CashFlowChart({ statements }: CashFlowChartProps) {
-    const [viewMode, setViewMode] = useState<'annual' | 'quarterly'>('annual');
+export default function CashFlowChart({ statements, viewMode: controlledViewMode, onViewModeChange }: CashFlowChartProps) {
+    const [viewModeState, setViewModeState] = useState<'annual' | 'quarterly'>('annual');
+    const viewMode = controlledViewMode ?? viewModeState;
+    const setViewMode = (m: 'annual' | 'quarterly') => {
+        setViewModeState(m);
+        onViewModeChange?.(m);
+    };
 
     // Determine which metrics have data
     const availableMetrics = useMemo(() => {

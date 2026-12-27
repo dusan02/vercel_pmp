@@ -217,9 +217,9 @@ export function useScenarioModel({
     if (fwdImplied !== null && fwdImplied > 50) confidenceFlags.push(`Forward implied growth ${fwdImplied.toFixed(0)}% — market expects extreme near-term growth`);
     const hasConfidenceWarning = confidenceFlags.length > 0;
 
-    // ── Chart data ──
-    const chartData = useMemo(() => {
-        const activeYears = mode === 'manual' ? years : ddYears;
+    // ── Chart data (both Data-Driven and Manual series computed independently so split view can render both live) ──
+    const buildChartSeries = useCallback((seriesMode: Mode) => {
+        const activeYears = seriesMode === 'manual' ? years : ddYears;
         const fiveYearsAgo = new Date();
         fiveYearsAgo.setFullYear(fiveYearsAgo.getFullYear() - 5);
         const cutoff = fiveYearsAgo.toISOString().slice(0, 10);
@@ -246,7 +246,7 @@ export function useScenarioModel({
             const bridgePrice = currentPrice > 0 ? currentPrice : hist[hist.length - 1]!.historical;
             hist[hist.length - 1]!.historical = bridgePrice;
             hist[hist.length - 1]!.projection = bridgePrice;
-            if (mode === 'dataDriven') {
+            if (seriesMode === 'dataDriven') {
                 hist[hist.length - 1]!.bear = bridgePrice;
                 hist[hist.length - 1]!.base = bridgePrice;
                 hist[hist.length - 1]!.bull = bridgePrice;
@@ -262,7 +262,7 @@ export function useScenarioModel({
             futureDate.setFullYear(futureDate.getFullYear() + y);
             const label = futureDate.toISOString().slice(0, 10);
 
-            if (mode === 'manual') {
+            if (seriesMode === 'manual') {
                 let priceAtYear: number | null;
                 if (currentPe > 0 && baseEps > 0) {
                     const peAtYear = currentPe + (exitPe - currentPe) * (y / activeYears);
@@ -274,14 +274,6 @@ export function useScenarioModel({
                 }
                 projPoints.push({ date: label, timestamp: futureDate.getTime(), historical: null as any, projection: priceAtYear, bear: null, base: null, bull: null, projected: true });
             } else {
-                // Glide each scenario GEOMETRICALLY from the current price to
-                // its horizon target: currentPrice × (target/currentPrice)^(y/N).
-                // Composing year-1 forward EPS with today's trailing multiple
-                // mixed valuation bases — for stocks where forward EPS is well
-                // above TTM (AMD), the first projected point visibly jumped
-                // above the last historical price. The geometric path is
-                // continuous by construction: y→0 is exactly the current price
-                // and y=N matches the table's target price.
                 const glidePrice = (target: number | null): number | null => {
                     if (target === null || target <= 0) return null;
                     if (currentPrice > 0) {
@@ -297,7 +289,11 @@ export function useScenarioModel({
         }
 
         return [...hist, ...projPoints];
-    }, [priceHistory, currentPrice, mode, years, ddYears, currentPe, baseEps, exitPe, epsGrowth, targetPrice, bearPrice, basePrice, bullPrice]);
+    }, [priceHistory, currentPrice, years, ddYears, currentPe, baseEps, exitPe, epsGrowth, targetPrice, bearPrice, basePrice, bullPrice]);
+
+    const ddChartData = useMemo(() => buildChartSeries('dataDriven'), [buildChartSeries]);
+    const manualChartData = useMemo(() => buildChartSeries('manual'), [buildChartSeries]);
+    const chartData = mode === 'manual' ? manualChartData : ddChartData;
 
     return {
         mode, setMode,
@@ -322,5 +318,7 @@ export function useScenarioModel({
         growthWasCapped, peWasNormalized, isHighGrowth,
         confidenceFlags, hasConfidenceWarning,
         chartData,
+        ddChartData,
+        manualChartData,
     };
 }

@@ -19,12 +19,12 @@ export function ChartBody({ children }: { children: React.ReactNode }) {
     return <div className="w-full h-full flex flex-col">{children}</div>;
 }
 
-/** Controls band under the section title. Uses `min-h-9 flex-wrap` so
- *  single-row cards stay 36px-aligned on desktop while multi-group controls
- *  wrap cleanly on narrow mobile viewports without clipping buttons. */
+/** Controls band under the section title. Uses `min-h-7 flex-wrap` so
+ *  single-row cards stay aligned on desktop while multi-group controls
+ *  wrap cleanly on narrow viewports without clipping buttons. */
 export function ChartControls({ children, className = '' }: { children: React.ReactNode; className?: string }) {
     return (
-        <div className={`flex flex-wrap min-h-9 items-center gap-x-2 gap-y-1.5 mb-3 ${className}`}>
+        <div className={`flex flex-wrap min-h-7 items-center gap-x-1.5 gap-y-1 mb-2 ${className}`}>
             {children}
         </div>
     );
@@ -32,7 +32,7 @@ export function ChartControls({ children, className = '' }: { children: React.Re
 
 /** Plot area — fills all remaining vertical space in the card so chart
  *  bottoms align. Render ResponsiveContainer at height="100%" inside. */
-export function ChartPlot({ children, minHeight = 240, className = '' }: { children: React.ReactNode; minHeight?: number; className?: string }) {
+export function ChartPlot({ children, minHeight = 250, className = '' }: { children: React.ReactNode; minHeight?: number; className?: string }) {
     return (
         <div className={`relative w-full flex-1 min-h-0 ${className}`} style={{ minHeight }}>
             {children}
@@ -41,11 +41,11 @@ export function ChartPlot({ children, minHeight = 240, className = '' }: { child
 }
 
 /** Annotation slot under the plot — conclusions, badges, legends, notes.
- *  Rendered even when empty so every card reserves the same bottom band and
- *  plot heights stay uniform across the grid. */
+ *  Omitted when empty so compact 3-column chart cards don't waste bottom space. */
 export function ChartFootnote({ children }: { children?: React.ReactNode }) {
+    if (!children) return null;
     return (
-        <div className="mt-2 min-h-[3.25rem] flex flex-col justify-center gap-1.5">
+        <div className="mt-1.5 flex flex-col justify-center gap-1">
             {children}
         </div>
     );

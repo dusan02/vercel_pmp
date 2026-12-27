@@ -199,7 +199,7 @@ export function PmpVerdict(props: PmpVerdictProps) {
         >
             <div className={embedded ? 'space-y-2.5' : 'space-y-3'}>
                 <div className="flex items-start justify-between gap-2 flex-wrap">
-                    <h2 className="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mt-0.5">
+                    <h2 className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mt-0.5">
                         PMP Verdict &amp; Thesis
                     </h2>
                     <p className={`flex items-center gap-1.5 text-xs sm:text-sm font-bold leading-snug ${TONE_TEXT[verdict.tone]}`}>
@@ -207,6 +207,12 @@ export function PmpVerdict(props: PmpVerdictProps) {
                         {verdict.headline}
                     </p>
                 </div>
+
+                {props.screenBadges && (
+                    <div>
+                        {props.screenBadges}
+                    </div>
+                )}
 
                 {verdict.bottomLine && (
                     <p className="text-xs font-medium text-gray-800 dark:text-gray-100 border-l-2 border-emerald-500/70 dark:border-emerald-400/70 pl-2.5 leading-snug">
@@ -312,12 +318,6 @@ export function PmpVerdict(props: PmpVerdictProps) {
                                 <span>No financial distress or accounting warning flags detected</span>
                             </div>
                         )}
-                    </div>
-                )}
-
-                {props.screenBadges && (
-                    <div className="pt-2 border-t border-gray-100 dark:border-gray-800">
-                        {props.screenBadges}
                     </div>
                 )}
             </div>

@@ -21,6 +21,8 @@ import { MetricToggleButtons, toggleMetric as toggle } from './shared/MetricTogg
 
 interface DebtCashChartProps {
     statements: FinancialStatement[];
+    viewMode?: 'annual' | 'quarterly';
+    onViewModeChange?: (mode: 'annual' | 'quarterly') => void;
 }
 
 const METRICS = [
@@ -29,8 +31,13 @@ const METRICS = [
     { key: 'netDebt', label: 'Net Debt', color: '#8B5CF6' },
 ] as const;
 
-export default function DebtCashChart({ statements }: DebtCashChartProps) {
-    const [viewMode, setViewMode] = useState<'annual' | 'quarterly'>('annual');
+export default function DebtCashChart({ statements, viewMode: controlledViewMode, onViewModeChange }: DebtCashChartProps) {
+    const [viewModeState, setViewModeState] = useState<'annual' | 'quarterly'>('annual');
+    const viewMode = controlledViewMode ?? viewModeState;
+    const setViewMode = (m: 'annual' | 'quarterly') => {
+        setViewModeState(m);
+        onViewModeChange?.(m);
+    };
     const [selectedMetrics, setSelectedMetrics] = useState<string[]>(['cash', 'totalDebt']);
 
     const chartData = useMemo(() => {

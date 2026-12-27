@@ -19,7 +19,7 @@ export function RelatedOpportunities({ ticker, related, embedded = false }: Prop
 
   return (
     <div className={`${embedded ? '' : 'mb-6 '}bg-white dark:bg-gray-900 rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-200/80 dark:border-gray-800 p-4 sm:p-5`}>
-      <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Related opportunities</h2>
+      <h2 className="text-base font-bold tracking-tight text-gray-900 dark:text-white mb-4">Related opportunities</h2>
       <div className="space-y-4">
         {related.groups.map((g) => (
           <div key={g.key}>

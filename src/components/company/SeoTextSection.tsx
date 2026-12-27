@@ -64,7 +64,7 @@ export function SeoTextSection({
     <section className="mt-8 pt-6 border-t border-gray-100 dark:border-gray-700">
       <details className="group">
         <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center justify-between gap-3 py-1">
-          <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200">
+          <h2 className="text-base font-bold tracking-tight text-gray-900 dark:text-white">
             About {companyName} ({ticker}) Stock
           </h2>
           <svg

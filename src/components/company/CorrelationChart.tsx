@@ -66,7 +66,7 @@ function CustomTooltip({ active, payload, label, fundLabel }: any) {
             <span className="w-2 h-2 rounded-full bg-blue-500" />
             Stock Price
           </span>
-          <span className="font-mono font-semibold text-gray-900 dark:text-white">
+          <span className="tabular-nums font-semibold text-gray-900 dark:text-white">
             {fmtSignedPct(pricePct)}
             {price != null && (
               <span className="text-gray-400 dark:text-gray-500 font-normal ml-1">
@@ -82,7 +82,7 @@ function CustomTooltip({ active, payload, label, fundLabel }: any) {
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
             {fundLabel}
           </span>
-          <span className="font-mono font-semibold text-gray-900 dark:text-white">
+          <span className="tabular-nums font-semibold text-gray-900 dark:text-white">
             {fmtSignedPct(fundPct)}
           </span>
         </div>

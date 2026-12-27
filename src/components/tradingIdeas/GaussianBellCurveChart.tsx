@@ -49,12 +49,12 @@ export function GaussianBellCurveChart({
   }, [activeMetric, distributions]);
 
   // SVG coordinate system for the Gaussian bell curve over Z in [-3.5, +3.5]
-  const width = compact ? 340 : 680;
-  const height = compact ? 152 : 240;
-  const padLeft = compact ? 18 : 36;
-  const padRight = compact ? 18 : 36;
-  const padTop = compact ? 28 : 34;
-  const padBottom = compact ? 42 : 50;
+  const width = compact ? 480 : 680;
+  const height = compact ? 178 : 230;
+  const padLeft = compact ? 22 : 36;
+  const padRight = compact ? 22 : 36;
+  const padTop = compact ? 26 : 34;
+  const padBottom = compact ? 38 : 48;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
 
@@ -288,7 +288,11 @@ export function GaussianBellCurveChart({
       <div className="w-full overflow-x-auto">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-auto select-none"
+          className={
+            compact
+              ? 'w-full max-w-[540px] max-h-[210px] h-auto mx-auto select-none'
+              : 'w-full max-w-[680px] max-h-[245px] h-auto mx-auto select-none'
+          }
           role="img"
           aria-label={`Gaussian bell curve for ${symbol} - ${stats.label}`}
         >

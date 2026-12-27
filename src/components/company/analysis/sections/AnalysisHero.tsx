@@ -7,6 +7,8 @@ import { AddToWatchlist } from '@/components/company/AddToWatchlist';
 import { MoveAlertButton } from '@/components/notifications/MoveAlertButton';
 import { AnalystConsensusStrip } from '@/components/company/analysis/sections/AnalystConsensusSection';
 import type { PriceTargetData, RecommendationData } from '@/components/company/analysis/sections/AnalystConsensusSection';
+import { HeroFearGreedMini, HeroFearGreedPill } from '@/components/company/analysis/sections/StockFearGreedGauge';
+import type { StockFearGreedResult } from '@/lib/analysis/stockSentiment';
 
 interface AnalysisHeroProps {
   ticker: string;
@@ -73,6 +75,8 @@ interface AnalysisHeroProps {
   comparePeers?: Array<{ ticker: string; href: string }>;
   /** Whether to show StockCV company-résumé links (false for ETFs and 0-statement tickers). */
   showStockCv?: boolean;
+  /** Optional stock-specific Fear & Greed composite displayed as a mini speedometer in top-right Hero */
+  sentiment?: StockFearGreedResult | null;
   /** Optional embedded PMP Verdict & Thesis panel rendered in the right half of the Hero cockpit on xl+ */
   verdictPanel?: React.ReactNode;
 }
@@ -128,6 +132,7 @@ export function AnalysisHero({
   screenBadges,
   comparePeers,
   showStockCv = true,
+  sentiment = null,
   verdictPanel,
 }: AnalysisHeroProps) {
   const isClosed = marketSession === 'closed';
@@ -167,6 +172,31 @@ export function AnalysisHero({
   const displayName = formatHeroCompanyName(companyName);
   const hasVerdict = Boolean(verdictPanel);
 
+  const actionButtons = (
+    <div className="flex flex-wrap items-center gap-1 shrink-0 max-w-full">
+      {showStockCv && (
+        <a
+          href={`https://stockcv.com/${ticker}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={`Check full company CV & fundamentals of ${companyName} (${ticker}) on StockCV`}
+          className={`group inline-flex items-center gap-1 rounded-lg border border-indigo-200 dark:border-indigo-800/80 bg-gradient-to-r from-indigo-50/90 to-blue-50/70 dark:from-indigo-950/40 dark:to-blue-950/30 text-indigo-900 dark:text-indigo-200 hover:border-indigo-300 dark:hover:border-indigo-700 hover:shadow-sm transition-all ${
+            hasVerdict ? 'px-2 py-0.5' : 'px-2.5 py-1 sm:py-1.5'
+          }`}
+        >
+          <div className="w-3.5 h-3.5 rounded bg-indigo-100 dark:bg-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0 group-hover:scale-110 transition-transform">
+            <FileText className="w-2.5 h-2.5" />
+          </div>
+          <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 whitespace-nowrap">
+            StockCV ↗
+          </span>
+        </a>
+      )}
+      <AddToWatchlist ticker={ticker} compact={hasVerdict} />
+      <MoveAlertButton symbol={ticker} compact={hasVerdict} />
+    </div>
+  );
+
   return (
     <div
       className={`h-full min-w-0 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)] px-4 py-3 sm:px-4 sm:py-3.5 ${
@@ -176,201 +206,211 @@ export function AnalysisHero({
       }`}
     >
       <div className={`min-w-0 flex flex-col gap-2.5 ${hasVerdict ? 'xl:pr-4' : ''}`}>
-      {/* Tier 1: Logo (left) + 2-row Grid (Title & CTAs on Row 1; Full-width Price & Sector on Row 2) */}
-      <div className="flex items-start gap-3 min-w-0">
-        <div className="w-12 h-12 sm:w-[52px] sm:h-[52px] shrink-0 rounded-xl border border-gray-200/90 dark:border-gray-700/80 bg-white dark:bg-gray-800/90 p-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-center">
-          <img
-            src={`/api/logo/${encodeURIComponent(ticker)}?s=64&prefer=icon`}
-            alt={`${displayName} (${ticker}) logo`}
-            width={52}
-            height={52}
-            className="w-full h-full object-contain rounded-md"
-            loading="eager"
-          />
-        </div>
-
-        <div className="min-w-0 flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1">
-          {/* Row 1 Left: Clean company name + ticker badge */}
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0 lg:col-start-1 lg:row-start-1">
-            <h1
-              title={companyName !== displayName ? companyName : undefined}
-              className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white tracking-tight leading-tight"
-            >
-              {displayName}
-            </h1>
-            <span className="inline-flex items-center rounded-md border border-gray-200/80 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-gray-700 dark:text-gray-200 shrink-0">
-              {ticker}
-            </span>
+      {/* Tier 1: Borderless Logo (left) + 3-row Stack (center) + Mini Fear & Greed Gauge (right) */}
+      <div className="flex items-center justify-between gap-3 min-w-0">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div className="w-14 h-14 sm:w-[68px] sm:h-[68px] shrink-0 rounded-xl dark:bg-white/95 dark:p-1 flex items-center justify-center overflow-hidden">
+            <img
+              src={`/api/logo/${encodeURIComponent(ticker)}?s=128&prefer=icon`}
+              alt={`${displayName} (${ticker}) logo`}
+              width={68}
+              height={68}
+              className="w-full h-full object-contain rounded-xl"
+              loading="eager"
+            />
           </div>
 
-          {/* Row 2 Full Width (spans under CTAs on lg+ so price & sector stay on one clean line) */}
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 lg:col-start-1 lg:row-start-2 lg:col-span-2">
-            {price != null && (
-              <div className="inline-flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                <span className="text-xl font-bold text-gray-900 dark:text-white tabular-nums leading-none">
-                  ${formatPrice(price)}
-                </span>
-                {displayPct != null && (
-                  <span
-                    className={`text-sm font-bold tabular-nums leading-none ${
-                      displayPct > 0
-                        ? 'text-green-600 dark:text-green-400'
-                        : displayPct < 0
-                          ? 'text-red-600 dark:text-red-400'
-                          : 'text-gray-500 dark:text-gray-400'
-                    }`}
-                  >
-                    {formatPercent(displayPct)}
-                  </span>
-                )}
-                {isClosed && (
-                  <span
-                    className="self-center inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300"
-                    title="Market is closed — showing the last completed session"
-                  >
-                    Market Closed
-                  </span>
-                )}
-                {isPre && (
-                  <span
-                    className="self-center inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300"
-                    title="Pre-market session (4:00–9:30 AM ET) — the headline price is the live pre-market price"
-                  >
-                    Pre-market
-                  </span>
-                )}
-              </div>
-            )}
-            {(sector || industry) && (
-              <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-gray-500 dark:text-gray-400">
-                {sector && (
-                  <Link
-                    href={`/screener?sector=${encodeURIComponent(sector)}`}
-                    className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
-                    title={`All ${sector} stocks in the screener`}
-                  >
-                    {sector}
-                  </Link>
-                )}
-                {industry && (
-                  <>
-                    {sector && <span aria-hidden="true">·</span>}
-                    <Link
-                      href={`/screener?industry=${encodeURIComponent(industry)}`}
-                      className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
-                      title={`All ${industry} stocks in the screener`}
-                    >
-                      {industry}
-                    </Link>
-                  </>
-                )}
-              </div>
-            )}
-            {peHistory?.current != null && peHistory?.percentile != null && isPeDistorted(peHistory.current, peHistory.median) && (
-              <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">
-                P/E {formatPrice(peHistory.current)}× (TTM earnings depressed)
-              </span>
-            )}
-            {!hasPeRangeBar && peHistory?.current != null && peHistory?.percentile != null && !isPeDistorted(peHistory.current, peHistory.median) && (
-              <span className="text-xs text-gray-500 dark:text-gray-400">
-                P/E {formatPrice(peHistory.current)}× ({formatOrdinal(peHistory.percentile)} pct)
-              </span>
-            )}
-          </div>
-
-          {/* Row 1 Right on Desktop / Row 3 on Mobile: Action CTAs */}
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0 max-w-full pt-0.5 lg:pt-0 lg:col-start-2 lg:row-start-1 lg:justify-self-end">
-            {showStockCv && (
-              <a
-                href={`https://stockcv.com/${ticker}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={`Check full company CV & fundamentals of ${companyName} (${ticker}) on StockCV`}
-                className={`group inline-flex items-center gap-1 rounded-lg border border-indigo-200 dark:border-indigo-800/80 bg-gradient-to-r from-indigo-50/90 to-blue-50/70 dark:from-indigo-950/40 dark:to-blue-950/30 text-indigo-900 dark:text-indigo-200 hover:border-indigo-300 dark:hover:border-indigo-700 hover:shadow-sm transition-all ${
-                  hasVerdict ? 'px-2 py-1' : 'px-2.5 py-1 sm:py-1.5'
-                }`}
+          <div className="min-w-0 flex-1 flex flex-col gap-1">
+            {/* Row 1 (full width): Clean company name + ticker badge — never wraps ticker alone on long names */}
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
+              <h1
+                title={companyName !== displayName ? companyName : undefined}
+                className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white tracking-tight leading-tight"
               >
-                <div className="w-4 h-4 rounded bg-indigo-100 dark:bg-indigo-900/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0 group-hover:scale-110 transition-transform">
-                  <FileText className="w-3 h-3" />
+                {displayName}
+              </h1>
+              <span className="inline-flex items-center rounded-md border border-gray-200/80 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-gray-700 dark:text-gray-200 shrink-0">
+                {ticker}
+              </span>
+            </div>
+
+            {/* Row 2: Price & session badge */}
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              {price != null ? (
+                <div className="inline-flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                  <span className="text-xl font-bold text-gray-900 dark:text-white tabular-nums leading-none">
+                    ${formatPrice(price)}
+                  </span>
+                  {displayPct != null && (
+                    <span
+                      className={`text-sm font-bold tabular-nums leading-none ${
+                        displayPct > 0
+                          ? 'text-green-600 dark:text-green-400'
+                          : displayPct < 0
+                            ? 'text-red-600 dark:text-red-400'
+                            : 'text-gray-500 dark:text-gray-400'
+                      }`}
+                    >
+                      {formatPercent(displayPct)}
+                    </span>
+                  )}
+                  {isClosed && (
+                    <span
+                      className="self-center inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300"
+                      title="Market is closed — showing the last completed session"
+                    >
+                      Market Closed
+                    </span>
+                  )}
+                  {isPre && (
+                    <span
+                      className="self-center inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300"
+                      title="Pre-market session (4:00–9:30 AM ET) — the headline price is the live pre-market price"
+                    >
+                      Pre-market
+                    </span>
+                  )}
                 </div>
-                <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300 whitespace-nowrap">
-                  StockCV ↗
-                </span>
-              </a>
+              ) : (
+                <span />
+              )}
+
+              {/* When there is no Fear & Greed gauge (e.g. ETFs), keep action buttons here */}
+              {!sentiment && actionButtons}
+            </div>
+
+            {/* Row 3: Sector · Industry + optional P/E note */}
+            {((sector || industry) || (peHistory?.current != null && peHistory?.percentile != null && (isPeDistorted(peHistory.current, peHistory.median) || !hasPeRangeBar))) && (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-gray-500 dark:text-gray-400">
+                {(sector || industry) && (
+                  <div className="flex flex-wrap items-center gap-x-1.5">
+                    {sector && (
+                      <Link
+                        href={`/screener?sector=${encodeURIComponent(sector)}`}
+                        className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                        title={`All ${sector} stocks in the screener`}
+                      >
+                        {sector}
+                      </Link>
+                    )}
+                    {industry && (
+                      <>
+                        {sector && <span aria-hidden="true">·</span>}
+                        <Link
+                          href={`/screener?industry=${encodeURIComponent(industry)}`}
+                          className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                          title={`All ${industry} stocks in the screener`}
+                        >
+                          {industry}
+                        </Link>
+                      </>
+                    )}
+                  </div>
+                )}
+                {peHistory?.current != null && peHistory?.percentile != null && isPeDistorted(peHistory.current, peHistory.median) && (
+                  <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">
+                    P/E {formatPrice(peHistory.current)}× (TTM earnings depressed)
+                  </span>
+                )}
+                {!hasPeRangeBar && peHistory?.current != null && peHistory?.percentile != null && !isPeDistorted(peHistory.current, peHistory.median) && (
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    P/E {formatPrice(peHistory.current)}× ({formatOrdinal(peHistory.percentile)} pct)
+                  </span>
+                )}
+              </div>
             )}
-            <AddToWatchlist ticker={ticker} compact={hasVerdict} />
-            <MoveAlertButton symbol={ticker} compact={hasVerdict} />
           </div>
         </div>
+
+        {/* Top-right Hero slot: Mini Stock Fear & Greed Speedometer */}
+        {sentiment && (
+          <div className="hidden sm:block shrink-0">
+            <HeroFearGreedMini ticker={ticker} sentiment={sentiment} />
+          </div>
+        )}
       </div>
 
-      {/* Tier 2: Key stats strip + Analyst consensus on one horizontal band */}
-      {(hasStats || priceTarget || recommendation) && (
-        <div className="rounded-lg border border-gray-200/80 dark:border-gray-700/70 bg-gray-50/80 dark:bg-gray-800/60 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {overallScore != null && (
-              <span
-                className="text-gray-600 dark:text-gray-400"
-                title="PMP Score (0–100) — equal-weight analytical composite of 5 core pillars (Valuation, Growth, Profitability, Health, Quality). Moat is scored separately as the 6th axis. Analytical model only, not investment advice."
-              >
-                <span className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-gray-400">PMP Score </span>
-                <strong className="font-semibold text-gray-900 dark:text-white tabular-nums">
-                  {Math.round(overallScore)}/100
-                </strong>
-                <span className="ml-1 text-[10px] text-gray-400 dark:text-gray-500">(5-pillar)</span>
-              </span>
-            )}
-            {ewScore?.rank != null && (
-              <span
-                className="text-gray-600 dark:text-gray-400"
-                title={
-                  ewScore.totalScore != null && ewScore.maxPossible != null
-                    ? `Early Winners momentum-quality universe rank (#${ewScore.rank}; raw model ${ewScore.totalScore.toFixed(0)}/${ewScore.maxPossible.toFixed(0)})`
-                    : `Early Winners momentum-quality universe rank (#${ewScore.rank})`
-                }
-              >
-                <span className="text-[10px] uppercase tracking-wider text-gray-500">Alpha Rank </span>
-                <strong className="font-semibold text-gray-900 dark:text-white tabular-nums">
-                  #{ewScore.rank}
-                </strong>
-              </span>
-            )}
-            {marketCap != null && (
-              <span className="text-gray-600 dark:text-gray-400">
-                <span className="text-[10px] uppercase tracking-wider text-gray-500">Mkt Cap </span>
-                <strong className="font-semibold text-gray-900 dark:text-white">{formatMarketCap(marketCap)}</strong>
-              </span>
-            )}
-            {peRatio != null && (
-              <span className="text-gray-600 dark:text-gray-400">
-                <span className="text-[10px] uppercase tracking-wider text-gray-500">P/E </span>
-                <strong className="font-semibold text-gray-900 dark:text-white">{peRatio.toFixed(1)}</strong>
-              </span>
-            )}
-            {dividendYield != null && dividendYield > 0 && (
-              <span className="text-gray-600 dark:text-gray-400">
-                <span className="text-[10px] uppercase tracking-wider text-gray-500">Div Yield </span>
-                <strong className="font-semibold text-gray-900 dark:text-white">{dividendYield.toFixed(2)}%</strong>
-              </span>
-            )}
-            {roe != null && (
-              <span className="text-gray-600 dark:text-gray-400">
-                <span className="text-[10px] uppercase tracking-wider text-gray-500">ROE </span>
-                <strong className="font-semibold text-gray-900 dark:text-white">{roe.toFixed(1)}%</strong>
-              </span>
-            )}
-            {earningsLabel && (
-              <span className="text-gray-600 dark:text-gray-400" title={earningsDate ? `Next earnings report: ${earningsDate}` : undefined}>
-                <span className="text-[10px] uppercase tracking-wider text-gray-500">Earnings </span>
-                <strong className="font-semibold text-indigo-600 dark:text-indigo-400">{earningsLabel}</strong>
-              </span>
-            )}
-          </div>
-          <AnalystConsensusStrip
-            priceTarget={priceTarget ?? null}
-            recommendation={recommendation ?? null}
-            fallbackPrice={price}
-          />
+      {/* Tier 2: Key stats strip + Analyst consensus + Action CTAs (StockCV / Save) filling the empty right side */}
+      {(hasStats || priceTarget || recommendation || sentiment) && (
+        <div className="rounded-lg border border-gray-200/80 dark:border-gray-700/70 bg-gray-50/80 dark:bg-gray-800/60 px-2.5 py-1.5 flex flex-col gap-1.5 text-xs">
+          {hasStats && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {overallScore != null && (
+                <span
+                  className="text-gray-600 dark:text-gray-400"
+                  title="PMP Score (0–100) — equal-weight analytical composite of 5 core pillars (Valuation, Growth, Profitability, Health, Quality). Moat is scored separately as the 6th axis. Analytical model only, not investment advice."
+                >
+                  <span className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-gray-400">PMP Score </span>
+                  <strong className="font-semibold text-gray-900 dark:text-white tabular-nums">
+                    {Math.round(overallScore)}/100
+                  </strong>
+                  <span className="ml-1 text-[10px] text-gray-400 dark:text-gray-500">(5-pillar)</span>
+                </span>
+              )}
+              {ewScore?.rank != null && (
+                <span
+                  className="text-gray-600 dark:text-gray-400"
+                  title={
+                    ewScore.totalScore != null && ewScore.maxPossible != null
+                      ? `Early Winners momentum-quality universe rank (#${ewScore.rank}; raw model ${ewScore.totalScore.toFixed(0)}/${ewScore.maxPossible.toFixed(0)})`
+                      : `Early Winners momentum-quality universe rank (#${ewScore.rank})`
+                  }
+                >
+                  <span className="text-[10px] uppercase tracking-wider text-gray-500">Alpha Rank </span>
+                  <strong className="font-semibold text-gray-900 dark:text-white tabular-nums">
+                    #{ewScore.rank}
+                  </strong>
+                </span>
+              )}
+              {marketCap != null && (
+                <span className="text-gray-600 dark:text-gray-400">
+                  <span className="text-[10px] uppercase tracking-wider text-gray-500">Mkt Cap </span>
+                  <strong className="font-semibold text-gray-900 dark:text-white">{formatMarketCap(marketCap)}</strong>
+                </span>
+              )}
+              {peRatio != null && (
+                <span className="text-gray-600 dark:text-gray-400">
+                  <span className="text-[10px] uppercase tracking-wider text-gray-500">P/E </span>
+                  <strong className="font-semibold text-gray-900 dark:text-white">{peRatio.toFixed(1)}</strong>
+                </span>
+              )}
+              {dividendYield != null && dividendYield > 0 && (
+                <span className="text-gray-600 dark:text-gray-400">
+                  <span className="text-[10px] uppercase tracking-wider text-gray-500">Div Yield </span>
+                  <strong className="font-semibold text-gray-900 dark:text-white">{dividendYield.toFixed(2)}%</strong>
+                </span>
+              )}
+              {roe != null && (
+                <span className="text-gray-600 dark:text-gray-400">
+                  <span className="text-[10px] uppercase tracking-wider text-gray-500">ROE </span>
+                  <strong className="font-semibold text-gray-900 dark:text-white">{roe.toFixed(1)}%</strong>
+                </span>
+              )}
+              {earningsLabel && (
+                <span className="text-gray-600 dark:text-gray-400" title={earningsDate ? `Next earnings report: ${earningsDate}` : undefined}>
+                  <span className="text-[10px] uppercase tracking-wider text-gray-500">Earnings </span>
+                  <strong className="font-semibold text-indigo-600 dark:text-indigo-400">{earningsLabel}</strong>
+                </span>
+              )}
+            </div>
+          )}
+          {(priceTarget || recommendation || sentiment) && (
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <AnalystConsensusStrip
+                  priceTarget={priceTarget ?? null}
+                  recommendation={recommendation ?? null}
+                  fallbackPrice={price}
+                />
+                {sentiment && (
+                  <span className="sm:hidden">
+                    <HeroFearGreedPill ticker={ticker} sentiment={sentiment} />
+                  </span>
+                )}
+              </div>
+              {sentiment && <div className="ml-auto">{actionButtons}</div>}
+            </div>
+          )}
         </div>
       )}
 
@@ -543,7 +583,7 @@ export function AnalysisHero({
               </details>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px]">
+            <div className="flex flex-col gap-1.5 text-[11px]">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mr-0.5">
                   Reports:
@@ -572,24 +612,24 @@ export function AnalysisHero({
                 >
                   Capex Tracker
                 </Link>
-                {comparePeers && comparePeers.length > 0 && (
-                  <>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 ml-1 mr-0.5">
-                      Compare:
-                    </span>
-                    {comparePeers.map((cp) => (
-                      <Link
-                        key={cp.ticker}
-                        href={cp.href}
-                        prefetch={false}
-                        className="px-2 py-0.5 rounded-md bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-800/60 text-blue-700 dark:text-blue-300 hover:border-blue-400 font-semibold transition-colors whitespace-nowrap"
-                      >
-                        vs {cp.ticker}
-                      </Link>
-                    ))}
-                  </>
-                )}
               </div>
+              {comparePeers && comparePeers.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mr-0.5">
+                    Compare:
+                  </span>
+                  {comparePeers.map((cp) => (
+                    <Link
+                      key={cp.ticker}
+                      href={cp.href}
+                      prefetch={false}
+                      className="px-2 py-0.5 rounded-md bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-800/60 text-blue-700 dark:text-blue-300 hover:border-blue-400 font-semibold transition-colors whitespace-nowrap"
+                    >
+                      vs {cp.ticker}
+                    </Link>
+                  ))}
+                </div>
+              )}
               {screenBadges}
             </div>
           </div>

@@ -4,11 +4,13 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import type { DipIdeaItem, SemaforStatus } from '@/lib/tradingIdeas/dipEngine';
 import { GaussianBellCurveChart } from '@/components/tradingIdeas/GaussianBellCurveChart';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Info } from 'lucide-react';
 
 interface TechnicalDipSectionProps {
   ticker: string;
   initialItem?: DipIdeaItem | null | undefined;
+  /** Wide 2-column layout when rendered inside the full-width Research Workspace tab. */
+  wide?: boolean;
 }
 
 const BADGE_STYLES: Record<SemaforStatus, string> = {
@@ -29,9 +31,11 @@ const SHORT_HEADLINE: Record<SemaforStatus, string> = {
   NEUTRAL_WAIT: 'Neutral Zone',
 };
 
-export function TechnicalDipSection({ ticker, initialItem = null }: TechnicalDipSectionProps) {
+export function TechnicalDipSection({ ticker, initialItem = null, wide = false }: TechnicalDipSectionProps) {
   const [item, setItem] = useState<DipIdeaItem | null>(initialItem ?? null);
   const [loading, setLoading] = useState<boolean>(!initialItem);
+  const [showInfo, setShowInfo] = useState<boolean>(false);
+  const [useLeveragedPlan, setUseLeveragedPlan] = useState<boolean>(false);
 
   useEffect(() => {
     if (initialItem && initialItem.queriedSymbol === ticker.toUpperCase()) {
@@ -75,10 +79,12 @@ export function TechnicalDipSection({ ticker, initialItem = null }: TechnicalDip
   if (!item) return null;
 
   const badgeCls = BADGE_STYLES[item.semafor.status];
+  const hasSlaveOption = Boolean(item.pair.slaveSymbol && item.queriedRole !== 'slave');
+  // Default to underlying spot prices when viewing a stock (e.g. META); allow 1-click toggle to leveraged 2x ETF
   const activePlan =
-    item.queriedRole === 'slave' && item.pair.slaveSymbol
+    item.queriedRole === 'slave'
       ? item.tranchePlanSlave
-      : item.pair.slaveSymbol
+      : useLeveragedPlan && item.pair.slaveSymbol
         ? item.tranchePlanSlave
         : item.tranchePlanMaster;
 
@@ -87,24 +93,157 @@ export function TechnicalDipSection({ ticker, initialItem = null }: TechnicalDip
     item.semafor.status === 'WAIT_RETEST' ||
     item.semafor.status === 'WATCH_APPROACHING';
 
+  const explainerBox = (
+    <div className="rounded-lg border border-gray-200/70 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/35 p-3 space-y-2">
+      <div className="text-[11px] font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">
+        How to read Gaussian RSI &amp; Dip
+      </div>
+      <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-300">
+        Maps today&apos;s RSI (or distance from the 200-week / 200-day SMA) onto a ~10-year bell curve to measure how statistically rare the current price move is — shown in standard deviations (<strong className="font-semibold text-gray-800 dark:text-gray-100">Z-Score σ</strong>) and historical percentile.
+      </p>
+      <ul className="space-y-1 text-[11.5px] leading-snug text-gray-600 dark:text-gray-300">
+        <li className="flex items-start gap-1.5">
+          <span className="mt-1 h-2 w-2 rounded-xs bg-emerald-500 shrink-0" />
+          <span><strong className="font-semibold text-gray-900 dark:text-white">Green left tail (≤ −2.1σ · &lt;2%):</strong> Rare oversold dip zones (<strong className="font-semibold">T1 / T2 / T3</strong>) where staged entries have historically offered asymmetric upside.</span>
+        </li>
+        <li className="flex items-start gap-1.5">
+          <span className="mt-1 h-2 w-2 rounded-xs bg-slate-400 shrink-0" />
+          <span><strong className="font-semibold text-gray-900 dark:text-white">Center (−1σ to +1σ):</strong> Normal trading range — no statistical timing edge.</span>
+        </li>
+        <li className="flex items-start gap-1.5">
+          <span className="mt-1 h-2 w-2 rounded-xs bg-rose-500 shrink-0" />
+          <span><strong className="font-semibold text-gray-900 dark:text-white">Red right tail (≥ +2.0σ · &gt;98.5%):</strong> Stretched euphoria — elevated pullback risk (trim or hedge zone).</span>
+        </li>
+      </ul>
+      <p className="text-[10.5px] text-gray-400 dark:text-gray-500 pt-1 border-t border-gray-200/60 dark:border-gray-700/60">
+        Purely statistical price-timing model — completely separate from the fundamental PMP Score.
+      </p>
+    </div>
+  );
+
+  const signalAndTrancheBlock = (
+    <div className="space-y-2.5">
+      {/* Actionable summary line */}
+      <div className="rounded-lg border border-gray-100 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-800/40 px-3 py-2">
+        <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-0.5">
+          Current Signal
+        </div>
+        <p className="text-xs leading-relaxed text-gray-700 dark:text-gray-200">
+          <strong className="font-semibold text-gray-900 dark:text-white">
+            {item.semafor.actionSk}
+          </strong>
+          {item.masterTechnicals.weeklySma200 != null && (
+            <span className="text-gray-500 dark:text-gray-400">
+              {' '}· 200W SMA: ${item.masterTechnicals.weeklySma200.toFixed(2)} (
+              {item.masterTechnicals.distWeeklySma200Pct != null &&
+              item.masterTechnicals.distWeeklySma200Pct >= 0
+                ? '+'
+                : ''}
+              {item.masterTechnicals.distWeeklySma200Pct?.toFixed(1)}%)
+            </span>
+          )}
+        </p>
+      </div>
+
+      {/* Compact 3-Column Tranche Strip */}
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-gray-400 dark:text-gray-500 mb-1.5">
+          <div className="flex items-center gap-1.5">
+            <span
+              className="font-bold uppercase tracking-wider"
+              title={
+                activePlan.instrumentSymbol !== ticker
+                  ? `Entry levels shown for leveraged ETF ${activePlan.instrumentSymbol} (${item.pair.leverage}× daily target tracking ${ticker}), not ${ticker} share price.`
+                  : undefined
+              }
+            >
+              3-Tranche Plan ({activePlan.instrumentSymbol})
+            </span>
+            {hasSlaveOption && item.pair.slaveSymbol && (
+              <div className="inline-flex rounded border border-gray-200 dark:border-gray-700 bg-gray-100/80 dark:bg-gray-800 p-0.5 text-[9.5px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setUseLeveragedPlan(false)}
+                  className={`px-1.5 py-0.5 rounded-xs transition-colors ${!useLeveragedPlan ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-xs' : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'}`}
+                >
+                  {item.pair.masterSymbol}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUseLeveragedPlan(true)}
+                  className={`px-1.5 py-0.5 rounded-xs transition-colors ${useLeveragedPlan ? 'bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-xs' : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'}`}
+                >
+                  {item.pair.slaveSymbol} {item.pair.leverage}×
+                </button>
+              </div>
+            )}
+          </div>
+          <Link
+            href={`/trading-ideas?ticker=${encodeURIComponent(ticker)}`}
+            className="font-semibold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+          >
+            <span>Tranche Calculator</span>
+            <ExternalLink size={10} />
+          </Link>
+        </div>
+        <div className="grid grid-cols-3 gap-1.5">
+          {activePlan.levels.map((lvl) => (
+            <div
+              key={lvl.trancheNumber}
+              className="rounded-lg bg-gray-50 dark:bg-gray-800/50 px-2 py-2 border border-gray-200/70 dark:border-gray-700/60"
+            >
+              <div className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 whitespace-nowrap truncate">
+                T{lvl.trancheNumber} <span className="hidden sm:inline">({lvl.weightPct}%) </span>· {lvl.trancheNumber === 3 ? '200W' : lvl.trancheNumber === 1 ? '50W' : 'Sup'}
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1 text-xs font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                <span className="whitespace-nowrap">${lvl.slaveEntryPrice.toFixed(2)}</span>
+                <span className="text-[10px] font-normal text-gray-400 whitespace-nowrap">
+                  {lvl.slaveDropFromCurrentPct.toFixed(0)}%
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <section
       aria-label="Gaussian RSI & Dip Timing"
-      className="flex-1 flex flex-col justify-between rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
+      className="flex-1 flex flex-col justify-between rounded-xl border border-gray-200/80 bg-white p-4 dark:border-gray-800 dark:bg-gray-900 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
     >
-      {/* Top header matching PillarsRadar */}
+      {/* Top header */}
       <div className="flex items-start justify-between gap-2 mb-2.5">
-        <div>
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-            Gaussian RSI &amp; Dip
-          </h2>
-          <p className="text-[10px] text-gray-400 dark:text-gray-500">
-            Technical timing model · separate from fundamental PMP Score
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            <h3 className="text-sm font-bold tracking-tight text-gray-900 dark:text-white">
+              Gaussian RSI &amp; Dip Timing
+            </h3>
+            {!wide && (
+              <button
+                type="button"
+                onClick={() => setShowInfo((v) => !v)}
+                aria-expanded={showInfo}
+                aria-label="How to read Gaussian RSI & Dip"
+                title="How to read Gaussian RSI & Dip"
+                className={`inline-flex items-center justify-center w-4 h-4 rounded-full transition-colors ${
+                  showInfo
+                    ? 'bg-blue-100 text-blue-600 dark:bg-blue-900/50 dark:text-blue-300'
+                    : 'text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                }`}
+              >
+                <Info size={13} />
+              </button>
+            )}
+          </div>
+          <p className="text-[11px] text-gray-500 dark:text-gray-400">
+            10-year statistical extremes &amp; phased dip-buying model
           </p>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border ${badgeCls}`}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap shrink-0 ${badgeCls}`}
           >
             <span>{item.semafor.emoji}</span>
             <span>{SHORT_HEADLINE[item.semafor.status]}</span>
@@ -119,73 +258,39 @@ export function TechnicalDipSection({ ticker, initialItem = null }: TechnicalDip
         </div>
       </div>
 
-      {/* Compact Gaussian Bell Curve */}
-      <GaussianBellCurveChart
-        symbol={ticker}
-        masterSymbol={item.pair.masterSymbol}
-        distributions={item.gaussian}
-        compact
-      />
+      {!wide && showInfo && (
+        <div className="mb-2.5">{explainerBox}</div>
+      )}
 
-      {/* Actionable summary line */}
-      <p className="mt-2 text-xs leading-relaxed text-gray-600 dark:text-gray-300">
-        <strong className="font-semibold text-gray-900 dark:text-white">
-          {item.semafor.actionSk}
-        </strong>
-        {item.masterTechnicals.weeklySma200 != null && (
-          <span className="text-gray-500 dark:text-gray-400">
-            {' '}· 200W SMA: ${item.masterTechnicals.weeklySma200.toFixed(2)} (
-            {item.masterTechnicals.distWeeklySma200Pct != null &&
-            item.masterTechnicals.distWeeklySma200Pct >= 0
-              ? '+'
-              : ''}
-            {item.masterTechnicals.distWeeklySma200Pct?.toFixed(1)}%)
-          </span>
-        )}
-      </p>
+      {wide ? (
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-4 items-start">
+          {/* Left: Compact Gaussian Bell Curve (constrained ≤210px height) */}
+          <div className="min-w-0">
+            <GaussianBellCurveChart
+              symbol={ticker}
+              masterSymbol={item.pair.masterSymbol}
+              distributions={item.gaussian}
+              compact
+            />
+          </div>
 
-      {/* Compact 3-Column Tranche Strip (fixed height, always visible) */}
-      <div className="mt-2 pt-2 border-t border-gray-100 dark:border-gray-800">
-        <div className="flex items-center justify-between text-[10px] text-gray-400 dark:text-gray-500 mb-1.5">
-          <span
-            className="font-bold uppercase tracking-wider"
-            title={
-              activePlan.instrumentSymbol !== ticker
-                ? `Entry levels shown for leveraged ETF ${activePlan.instrumentSymbol} (${item.pair.leverage}× daily target tracking ${ticker}), not ${ticker} share price.`
-                : undefined
-            }
-          >
-            {activePlan.instrumentSymbol !== ticker
-              ? `3-Tranche Plan · ${activePlan.instrumentSymbol} (${item.pair.leverage}× ETF)`
-              : `3-Tranche Plan (${activePlan.instrumentSymbol})`}
-          </span>
-          <Link
-            href={`/trading-ideas?ticker=${encodeURIComponent(ticker)}`}
-            className="font-semibold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1"
-          >
-            <span>Tranche Calculator</span>
-            <ExternalLink size={10} />
-          </Link>
+          {/* Right: Signal + 3-Tranche Plan + Concise Explanation */}
+          <div className="min-w-0 space-y-3">
+            {signalAndTrancheBlock}
+            {explainerBox}
+          </div>
         </div>
-        <div className="grid grid-cols-3 gap-1.5">
-          {activePlan.levels.map((lvl) => (
-            <div
-              key={lvl.trancheNumber}
-              className="rounded-lg bg-gray-50 dark:bg-gray-800/50 px-2 py-1.5 border border-gray-200/70 dark:border-gray-700/60"
-            >
-              <div className="text-[9.5px] font-semibold text-gray-500 dark:text-gray-400 truncate">
-                T{lvl.trancheNumber} ({lvl.weightPct}%) · {lvl.trancheNumber === 3 ? '200W' : lvl.trancheNumber === 1 ? '50W' : 'Sup.'}
-              </div>
-              <div className="mt-0.5 text-xs font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                ${lvl.slaveEntryPrice.toFixed(2)}
-                <span className="ml-1 text-[9.5px] font-normal text-gray-400">
-                  {lvl.slaveDropFromCurrentPct.toFixed(0)}%
-                </span>
-              </div>
-            </div>
-          ))}
+      ) : (
+        <div className="flex flex-col justify-between gap-2.5 flex-1">
+          <GaussianBellCurveChart
+            symbol={ticker}
+            masterSymbol={item.pair.masterSymbol}
+            distributions={item.gaussian}
+            compact
+          />
+          {signalAndTrancheBlock}
         </div>
-      </div>
+      )}
     </section>
   );
 }

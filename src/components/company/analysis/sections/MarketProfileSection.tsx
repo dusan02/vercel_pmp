@@ -26,6 +26,8 @@ interface Props {
   /** Unified headline quote from page hero so the self-row in peers never diverges. */
   currentPrice?: number | null;
   currentChangePct?: number | null;
+  /** Omit outer bottom margin when embedded inside FinancialResearchWorkspace tab */
+  embedded?: boolean;
 }
 
 function FactsBadgeStrip({ facts, refYear }: { facts: CompanyFacts; refYear: number }) {
@@ -74,7 +76,7 @@ function PerformanceAlphaGrid({
 }) {
   return (
     <div>
-      <div className="flex items-center justify-between gap-2 mb-2.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 mb-2.5">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
           Performance vs. S&amp;P 500 (SPY)
         </h3>
@@ -385,7 +387,7 @@ function DividendsCard({
   );
 }
 
-export function MarketProfileSection({ ticker, companyName, initialData, isEtf = false, currentPrice, currentChangePct }: Props) {
+export function MarketProfileSection({ ticker, companyName, initialData, isEtf = false, currentPrice, currentChangePct, embedded = false }: Props) {
   const [data, setData] = useState<MarketProfile | null>(initialData);
   const [loading, setLoading] = useState(!initialData);
 
@@ -417,7 +419,7 @@ export function MarketProfileSection({ ticker, companyName, initialData, isEtf =
     return (
       <section
         id="market-profile"
-        className="mb-6 scroll-mt-16 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] animate-pulse"
+        className={`${embedded ? '' : 'mb-6 '}scroll-mt-16 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] animate-pulse`}
       >
         <div className="h-5 w-56 rounded bg-gray-200 dark:bg-gray-700 mb-4" />
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
@@ -450,11 +452,11 @@ export function MarketProfileSection({ ticker, companyName, initialData, isEtf =
   return (
     <section
       id="market-profile"
-      className="mb-6 scroll-mt-16 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-5"
+      className={`${embedded ? '' : 'mb-6 '}scroll-mt-16 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-5`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">
+          <h2 className="text-base font-bold tracking-tight text-gray-900 dark:text-white">
             Market Profile, Peers &amp; Dividends
           </h2>
           <p className="text-xs text-gray-500 dark:text-gray-400">

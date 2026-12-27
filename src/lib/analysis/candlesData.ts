@@ -4,6 +4,11 @@ import { readCandlesSqliteData, type ReadonlyCandlesDbData } from '@/lib/db/read
 import { TICKER_RENAMES, foreignCutoffMs, spliceContinuous } from '@/lib/tickerRenames';
 import { quarterlyEpsSeries, ntmEpsAt } from '@/lib/utils/forwardEps';
 import { analyzeFairValueSeries, FAIR_CFG, hasValuationInputs, type FairMethod } from '@/lib/valuation/fairValue';
+import {
+  buildFundamentalSeries,
+  FUNDAMENTAL_METRIC_KEYS,
+  type FundamentalMetricKey,
+} from '@/lib/analysis/fundamentalSeries';
 
 const CANDLES_FRESH_MS = 3600 * 1000;   // 1 hour fresh window
 const CANDLES_STALE_TTL_S = 86400;      // 24 hours Redis retention for SWR
@@ -68,6 +73,17 @@ export interface Candle {
   fvBear?: number | null;
   fvBull?: number | null;
   fvMethod?: FairMethod | null;
+  /** Point-in-time TTM fundamental ratios (decimals, e.g. 0.427 = 42.7%). */
+  grossMargin?: number | null;
+  operatingMargin?: number | null;
+  netMargin?: number | null;
+  fcfMargin?: number | null;
+  trueFcfMargin?: number | null;
+  roic?: number | null;
+  roe?: number | null;
+  roa?: number | null;
+  revGrowth?: number | null;
+  sbcRev?: number | null;
 }
 
 export interface MetricStats {
@@ -77,7 +93,14 @@ export interface MetricStats {
   n: number;
 }
 
-export type ValuationMetricKey = 'pe' | 'peFwd' | 'ps' | 'pb' | 'evEbit' | 'fcfYield';
+export type ValuationMetricKey =
+  | 'pe'
+  | 'peFwd'
+  | 'ps'
+  | 'pb'
+  | 'evEbit'
+  | 'fcfYield'
+  | FundamentalMetricKey;
 
 export interface FairValueSummary {
   method: FairMethod;
@@ -96,6 +119,24 @@ export interface FairValueSummary {
   };
 }
 
+export interface ChartEarningsEvent {
+  t: number;
+  date: string;
+  epsActual: number | null;
+  epsEstimate: number | null;
+  surprisePct: number | null;
+}
+
+export interface ChartInsiderEvent {
+  t: number;
+  date: string;
+  kind: 'buy' | 'sell';
+  count: number;
+  netShares: number;
+  totalValue: number | null;
+  topName: string | null;
+}
+
 export interface CandlesPayload {
   symbol: string;
   candles: Candle[];
@@ -109,6 +150,10 @@ export interface CandlesPayload {
   fwdPeAsOf?: string | null;
   sector?: string | null;
   sectorEtf?: string | null;
+  events?: {
+    earnings: ChartEarningsEvent[];
+    insiders: ChartInsiderEvent[];
+  };
 }
 
 type StoredCandlesEntry = CandlesPayload & { _cachedAt?: number };
@@ -175,7 +220,8 @@ async function loadCandlesDbData(symbol: string, fromDate: Date): Promise<Readon
   const fast = readCandlesSqliteData(symbol, fromDate);
   if (fast) return fast;
 
-  const [valRows, bs, stmts, fm, tickerRow] = await Promise.all([
+  const fromIso = fromDate.toISOString().slice(0, 10);
+  const [valRows, bs, stmts, fm, tickerRow, earnings, insiders] = await Promise.all([
     prisma.dailyValuationHistory.findMany({
       where: { symbol, date: { gte: fromDate } },
       orderBy: { date: 'asc' },
@@ -193,7 +239,10 @@ async function loadCandlesDbData(symbol: string, fromDate: Date): Promise<Readon
       where: { symbol },
       select: {
         endDate: true, fiscalPeriod: true, fiscalYear: true,
-        netIncome: true, sharesOutstanding: true,
+        revenue: true, grossProfit: true, ebit: true, netIncome: true,
+        operatingCashFlow: true, capex: true, sbc: true,
+        totalEquity: true, totalDebt: true, cashAndEquivalents: true,
+        totalAssets: true, sharesOutstanding: true,
       },
     }).catch(() => []),
     prisma.finnhubMetrics.findUnique({
@@ -204,6 +253,17 @@ async function loadCandlesDbData(symbol: string, fromDate: Date): Promise<Readon
       where: { symbol },
       select: { sector: true },
     }).catch(() => null),
+    prisma.earningsCalendar.findMany({
+      where: { ticker: symbol, date: { gte: fromDate } },
+      orderBy: { date: 'asc' },
+      select: { date: true, epsActual: true, epsEstimate: true, epsSurprisePercent: true },
+    }).catch(() => []),
+    prisma.finnhubInsiderTransaction.findMany({
+      where: { symbol, transactionDate: { gte: fromIso }, transactionCode: { in: ['P', 'S'] } },
+      orderBy: { transactionDate: 'asc' },
+      take: 400,
+      select: { transactionDate: true, transactionCode: true, change: true, transactionPrice: true, name: true },
+    }).catch(() => []),
   ]);
 
   return {
@@ -212,6 +272,8 @@ async function loadCandlesDbData(symbol: string, fromDate: Date): Promise<Readon
     stmts,
     fm,
     sector: tickerRow?.sector ?? null,
+    earnings,
+    insiders,
   };
 }
 
@@ -264,7 +326,7 @@ async function buildCandlesPayload(symbol: string): Promise<CandlesPayload> {
     }
   }
 
-  const cacheKey = `candles:v2:${symbol}`;
+  const cacheKey = `candles:v5:${symbol}`;
 
   if (!aggs.length) {
     const emptyResponse: CandlesPayload = { symbol, candles: [] };
@@ -425,8 +487,36 @@ async function buildCandlesPayload(symbol: string): Promise<CandlesPayload> {
         valuationStats ??= {};
         valuationStats.peFwd = { median: q(0.5), p25: q(0.25), p75: q(0.75), n: fwdVals.length };
       }
+
+      // Attach point-in-time TTM fundamental ratios (margins, returns, growth, SBC)
+      const fundSnaps = buildFundamentalSeries(stmts);
+      if (fundSnaps.length) {
+        let fi = 0;
+        for (const c of candles) {
+          const cutoff = c.t + 4 * MS_DAY;
+          while (fi + 1 < fundSnaps.length && fundSnaps[fi + 1]!.t <= cutoff) fi++;
+          const snap = fundSnaps[fi]!;
+          if (snap.t <= cutoff) {
+            for (const key of FUNDAMENTAL_METRIC_KEYS) {
+              if (snap[key] != null) c[key] = snap[key];
+            }
+          }
+        }
+        // Snapshot-level distribution stats so each reporting period has equal weight
+        for (const key of FUNDAMENTAL_METRIC_KEYS) {
+          const vals = fundSnaps
+            .map((s) => s[key])
+            .filter((v): v is number => v != null && Number.isFinite(v))
+            .sort((a, b) => a - b);
+          if (vals.length >= 3) {
+            const q = (p: number) => vals[Math.min(vals.length - 1, Math.floor(vals.length * p))]!;
+            valuationStats ??= {};
+            valuationStats[key] = { median: q(0.5), p25: q(0.25), p75: q(0.75), n: vals.length };
+          }
+        }
+      }
     }
-  } catch { /* NTM overlay is optional */ }
+  } catch { /* NTM & fundamental overlays are optional */ }
 
   const sector = dbData.sector ?? null;
   const sectorEtf = (sector && SECTOR_ETF[sector]) || null;
@@ -512,6 +602,90 @@ async function buildCandlesPayload(symbol: string): Promise<CandlesPayload> {
       };
     });
 
+  // Build compact chart event markers (Earnings beats/misses & Open-Market Insider buys/sells)
+  const earningsEvents: ChartEarningsEvent[] = (dbData.earnings ?? [])
+    .filter((e) => e.epsActual != null || e.epsEstimate != null)
+    .map((e) => {
+      const t = e.date.getTime();
+      const surprise =
+        e.epsSurprisePercent != null && Number.isFinite(e.epsSurprisePercent)
+          ? Number(e.epsSurprisePercent.toFixed(1))
+          : e.epsActual != null && e.epsEstimate != null && e.epsEstimate !== 0
+            ? Number((((e.epsActual - e.epsEstimate) / Math.abs(e.epsEstimate)) * 100).toFixed(1))
+            : null;
+      return {
+        t,
+        date: e.date.toISOString().slice(0, 10),
+        epsActual: e.epsActual != null ? Number(e.epsActual.toFixed(2)) : null,
+        epsEstimate: e.epsEstimate != null ? Number(e.epsEstimate.toFixed(2)) : null,
+        surprisePct: surprise,
+      };
+    });
+
+  // Group open-market insider trades by calendar week so cluster buys/sells form one clean badge
+  const insiderByWeek = new Map<string, {
+    t: number;
+    date: string;
+    buyShares: number;
+    sellShares: number;
+    buyValue: number;
+    sellValue: number;
+    buyCount: number;
+    sellCount: number;
+    topVal: number;
+    topName: string | null;
+  }>();
+  for (const tx of dbData.insiders ?? []) {
+    const t = Date.parse(`${tx.transactionDate}T12:00:00Z`);
+    if (!Number.isFinite(t)) continue;
+    const wkKey = String(Math.floor((t - MS_MONDAY_OFFSET) / MS_WEEK));
+    const isBuy = tx.transactionCode === 'P';
+    const shares = Math.abs(tx.change || 0);
+    if (shares <= 0) continue;
+    const val = tx.transactionPrice != null && tx.transactionPrice > 0 ? shares * tx.transactionPrice : 0;
+    const cur = insiderByWeek.get(wkKey) ?? {
+      t,
+      date: tx.transactionDate,
+      buyShares: 0,
+      sellShares: 0,
+      buyValue: 0,
+      sellValue: 0,
+      buyCount: 0,
+      sellCount: 0,
+      topVal: 0,
+      topName: null,
+    };
+    if (isBuy) {
+      cur.buyShares += shares;
+      cur.buyValue += val;
+      cur.buyCount += 1;
+    } else {
+      cur.sellShares += shares;
+      cur.sellValue += val;
+      cur.sellCount += 1;
+    }
+    if (val >= cur.topVal && tx.name) {
+      cur.topVal = val;
+      cur.topName = tx.name;
+    }
+    insiderByWeek.set(wkKey, cur);
+  }
+  const insiderEvents: ChartInsiderEvent[] = Array.from(insiderByWeek.values())
+    .sort((a, b) => a.t - b.t)
+    .map((g) => {
+      const isBuy = g.buyCount > 0 && (g.buyValue >= g.sellValue || g.sellCount === 0);
+      const totalVal = isBuy ? g.buyValue : g.sellValue;
+      return {
+        t: g.t,
+        date: g.date,
+        kind: isBuy ? 'buy' : 'sell',
+        count: isBuy ? g.buyCount : g.sellCount,
+        netShares: Math.round(isBuy ? g.buyShares : g.sellShares),
+        totalValue: totalVal > 0 ? Math.round(totalVal) : null,
+        topName: g.topName,
+      };
+    });
+
   const responseBody: CandlesPayload = {
     symbol,
     candles,
@@ -526,6 +700,10 @@ async function buildCandlesPayload(symbol: string): Promise<CandlesPayload> {
     fwdPeAsOf,
     sector,
     sectorEtf,
+    events: {
+      earnings: earningsEvents,
+      insiders: insiderEvents,
+    },
   };
 
   const now = Date.now();
@@ -569,7 +747,7 @@ export async function getCandlesPayload(symbolInput: string): Promise<CandlesPay
     return mem.payload;
   }
 
-  const cacheKey = `candles:v2:${symbol}`;
+  const cacheKey = `candles:v5:${symbol}`;
   try {
     const raw = (await getCachedData(cacheKey)) as StoredCandlesEntry | null;
     if (raw && Array.isArray(raw.candles)) {

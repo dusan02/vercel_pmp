@@ -315,6 +315,17 @@ const KINDS = {
 
 export type FlowKind = keyof typeof KINDS;
 
+/** True when at least one of annual or quarterly produces a valid Sankey flow. */
+export function hasFlowData(
+    kind: FlowKind,
+    annual: FlowPeriod | null | undefined,
+    quarterly: FlowPeriod | null | undefined,
+): boolean {
+    if (annual && KINDS[kind].build(annual)) return true;
+    if (quarterly && KINDS[kind].build(quarterly)) return true;
+    return false;
+}
+
 /**
  * Export an inline Sankey SVG as a 2x Retina PNG share card with header and
  * subtle premarketprice.com watermark for organic sharing on Reddit/X/Discord.
@@ -433,10 +444,11 @@ export function SankeyCell({ kind, annual, quarterly, ticker }: { kind: FlowKind
     // viewH so the rendered diagram exactly fills the measured slot height.
     // Compact column gaps on narrow viewports — a 560px+ viewBox rendered
     // into ~350px shrinks labels to ~7px and forces horizontal scrolling.
-    const compact = slot ? slot.w < 520 : true;
+    const compact = slot ? slot.w < 480 : true;
     const viewW = sankeyViewBoxWidth(spec.columns.length, compact);
     const svgW = slot ? Math.max(viewW, slot.w) : viewW;
-    const chartH = compact ? (spec.columns.length >= 5 ? 275 : 245) : (slot ? Math.min(360, Math.max(240, Math.floor(slot.h * (viewW / svgW)))) : 280);
+    const targetH = Math.min(265, Math.max(220, slot ? Math.floor(slot.h * (viewW / svgW)) : 240));
+    const chartH = compact ? (spec.columns.length >= 5 ? 235 : 210) : targetH;
     return (
         <ChartBody>
             {/* Fixed-height controls band — rendered even when a single period
@@ -446,7 +458,7 @@ export function SankeyCell({ kind, annual, quarterly, ticker }: { kind: FlowKind
                     <button
                         key={p.label}
                         onClick={() => setSelectedLabel(p.label)}
-                        className={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-medium border transition-colors ${activePeriod.label === p.label
+                        className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-medium border transition-colors ${activePeriod.label === p.label
                             ? 'bg-blue-600 text-white border-blue-600'
                             : 'bg-gray-50 dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-blue-400'}`}
                     >
@@ -462,8 +474,8 @@ export function SankeyCell({ kind, annual, quarterly, ticker }: { kind: FlowKind
                     ↓ PNG
                 </button>
             </ChartControls>
-            <ChartPlot minHeight={compact ? 200 : 240}>
-                <div ref={boxRef} className="h-full overflow-x-auto">
+            <ChartPlot minHeight={compact ? 190 : 250}>
+                <div ref={boxRef} className="h-full max-h-[268px] flex items-center overflow-x-auto">
                     <SankeyChart columns={spec.columns} links={spec.links} total={spec.total} formatValue={fmt$} height={chartH} compact={compact} />
                 </div>
                 {overflows && (
@@ -472,7 +484,6 @@ export function SankeyCell({ kind, annual, quarterly, ticker }: { kind: FlowKind
                     </div>
                 )}
             </ChartPlot>
-            <ChartFootnote />
         </ChartBody>
     );
 }

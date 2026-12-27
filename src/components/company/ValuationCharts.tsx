@@ -340,8 +340,8 @@ export default function ValuationCharts({ ticker, peHistory, psHistory, current:
             )}
 
             <ChartFootnote>
-                {/* Current + percentile stats — compact nowrap row */}
-                <div className="flex items-center gap-3 overflow-x-auto flex-nowrap text-[10px]">
+                {/* Current + percentile stats — wraps cleanly inside compact 3-col cards */}
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px]">
                     <span className="flex items-baseline gap-1 shrink-0">
                         <span className="text-gray-500 uppercase tracking-wide">Current {cfg.label.split(' ')[0]}</span>
                         <span className="text-sm font-bold tabular-nums" style={{ color: cfg.color }}>

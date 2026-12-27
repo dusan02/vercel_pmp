@@ -23,6 +23,7 @@ import type { NavDimension, NavNeighbor } from '@/lib/analysis/tickerNav';
 import { formatFairDollar } from '@/lib/valuation/fairValue';
 import {
   type ChartPoint,
+  type ChartStyle,
   type MetricDef,
   type MetricField,
   type MetricStats,
@@ -34,6 +35,7 @@ import {
   UP,
   DOWN,
   FWD_CONS,
+  DUAL_COLOR,
   MA20,
   MA50,
   MA200,
@@ -244,7 +246,7 @@ export function MetricTooltip({ active, payload, metric, stats }: MetricTooltipP
       <div className="text-gray-500 dark:text-gray-400 mb-2 font-medium">
         {new Date(p.date).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
       </div>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1 font-mono">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1 tabular-nums">
         {val != null ? (
           <>
             <span style={{ color: PE_LINE }}>{seriesLabel}</span>
@@ -361,6 +363,9 @@ export const PriceReadoutStrip = React.forwardRef<
     bmLabel: string;
     inds: Set<IndKey>;
     medianPe: number | null;
+    chartStyle?: ChartStyle;
+    isCloseOnly?: boolean;
+    dualDef?: MetricDef | null;
     onOpenPe?: (() => void) | undefined;
   }
 >(function PriceReadoutStrip({
@@ -371,6 +376,9 @@ export const PriceReadoutStrip = React.forwardRef<
   bmLabel,
   inds,
   medianPe,
+  chartStyle = 'candles',
+  isCloseOnly = false,
+  dualDef = null,
   onOpenPe,
 }, ref) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -388,10 +396,12 @@ export const PriceReadoutStrip = React.forwardRef<
   );
 
   const isHovering = hoverIdx != null && data?.[hoverIdx] != null;
+  const activeIdx = isHovering ? hoverIdx! : (data ? data.length - 1 : -1);
   const point = (isHovering ? data?.[hoverIdx!] : undefined) ?? hd;
   if (!point) return null;
-  const up = point.c >= point.o;
-  const chg = point.o > 0 ? ((point.c - point.o) / point.o) * 100 : 0;
+  const prevClose = isCloseOnly && data && activeIdx > 0 ? data[activeIdx - 1]!.c : point.o;
+  const up = point.c >= prevClose;
+  const chg = prevClose > 0 ? ((point.c - prevClose) / prevClose) * 100 : 0;
 
   return (
     <div className="mb-1 flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-0.5 sm:overflow-x-auto sm:whitespace-nowrap text-[11px] tabular-nums text-gray-500 dark:text-gray-400 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -420,22 +430,54 @@ export const PriceReadoutStrip = React.forwardRef<
             </span>
           )}
         </span>
+      ) : chartStyle === 'drawdown' ? (
+        <span className="flex items-center gap-x-2.5 border-l border-gray-200 dark:border-gray-700 pl-2">
+          <span className="font-semibold text-rose-600 dark:text-rose-400">
+            Drawdown {(point.ddPct ?? 0).toFixed(1)}%
+          </span>
+          <span className="text-gray-600 dark:text-gray-300">
+            Close <b className="font-semibold text-gray-900 dark:text-white">${point.c.toFixed(2)}</b>
+          </span>
+          {point.ddPeak != null && point.ddPeak > 0 && (
+            <span className="text-gray-500 dark:text-gray-400">
+              Peak ${point.ddPeak.toFixed(2)}
+            </span>
+          )}
+        </span>
       ) : (
         <>
-          <span className="flex items-center gap-x-2 border-l border-gray-200 dark:border-gray-700 pl-2">
-            <span><span className="text-gray-400 dark:text-gray-500 mr-0.5">O</span><span className="text-gray-800 dark:text-gray-200 font-medium">${point.o.toFixed(2)}</span></span>
-            <span><span className="text-gray-400 dark:text-gray-500 mr-0.5">H</span><span className="text-gray-800 dark:text-gray-200 font-medium">${point.h.toFixed(2)}</span></span>
-            <span><span className="text-gray-400 dark:text-gray-500 mr-0.5">L</span><span className="text-gray-800 dark:text-gray-200 font-medium">${point.l.toFixed(2)}</span></span>
-            <span>
-              <span className="text-gray-400 dark:text-gray-500 mr-0.5">C</span>
-              <b className="font-semibold" style={{ color: up ? UP : DOWN }}>${point.c.toFixed(2)} ({chg >= 0 ? '+' : ''}{chg.toFixed(2)}%)</b>
+          {isCloseOnly ? (
+            <span className="flex items-center gap-x-2 border-l border-gray-200 dark:border-gray-700 pl-2">
+              <span>
+                <span className="text-gray-400 dark:text-gray-500 mr-1">Close</span>
+                <b className="font-semibold" style={{ color: up ? UP : DOWN }}>
+                  ${point.c.toFixed(2)} ({chg >= 0 ? '+' : ''}{chg.toFixed(2)}%)
+                </b>
+              </span>
             </span>
-          </span>
-          <span className="border-l border-gray-200 dark:border-gray-700 pl-2">
-            <span className="text-gray-500 dark:text-gray-400 mr-0.5">Vol</span>
-            <span className="text-gray-700 dark:text-gray-300 font-medium">{point.v > 0 ? fmtVol(point.v) : '—'}</span>
-            {point.v > 0 && point.volSpike ? ' ⚡' : ''}
-          </span>
+          ) : (
+            <span className="flex items-center gap-x-2 border-l border-gray-200 dark:border-gray-700 pl-2">
+              <span><span className="text-gray-400 dark:text-gray-500 mr-0.5">O</span><span className="text-gray-800 dark:text-gray-200 font-medium">${point.o.toFixed(2)}</span></span>
+              <span><span className="text-gray-400 dark:text-gray-500 mr-0.5">H</span><span className="text-gray-800 dark:text-gray-200 font-medium">${point.h.toFixed(2)}</span></span>
+              <span><span className="text-gray-400 dark:text-gray-500 mr-0.5">L</span><span className="text-gray-800 dark:text-gray-200 font-medium">${point.l.toFixed(2)}</span></span>
+              <span>
+                <span className="text-gray-400 dark:text-gray-500 mr-0.5">C</span>
+                <b className="font-semibold" style={{ color: up ? UP : DOWN }}>${point.c.toFixed(2)} ({chg >= 0 ? '+' : ''}{chg.toFixed(2)}%)</b>
+              </span>
+            </span>
+          )}
+          {point.v > 0 && (
+            <span className="border-l border-gray-200 dark:border-gray-700 pl-2">
+              <span className="text-gray-500 dark:text-gray-400 mr-0.5">Vol</span>
+              <span className="text-gray-700 dark:text-gray-300 font-medium">{fmtVol(point.v)}</span>
+              {point.volSpike ? ' ⚡' : ''}
+            </span>
+          )}
+          {dualDef && point.dualVal != null && (
+            <span className="border-l border-gray-200 dark:border-gray-700 pl-2 font-semibold" style={{ color: DUAL_COLOR }}>
+              {dualDef.label} {fmtMetric(point.dualVal, dualDef.unit)}
+            </span>
+          )}
           {point.pe != null && point.pe > 0 && (
             onOpenPe ? (
               <button

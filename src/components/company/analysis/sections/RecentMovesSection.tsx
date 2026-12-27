@@ -51,7 +51,7 @@ export function RecentMovesSection({ ticker, moves, embedded = false }: RecentMo
   return (
     <div className={`${marginClass}bg-white dark:bg-gray-900 rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.03)] border border-gray-200/80 dark:border-gray-800 p-4 sm:p-5`}>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Recent Market Moves</h2>
+        <h2 className="text-base font-bold tracking-tight text-gray-900 dark:text-white">Recent Market Moves</h2>
         <Link href={`/premarket/${ticker}`} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
           See all {ticker} moves →
         </Link>

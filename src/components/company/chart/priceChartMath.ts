@@ -25,6 +25,17 @@ export interface Candle {
   fvBear?: number | null;
   fvBull?: number | null;
   fvMethod?: FairMethod | null;
+  /** Point-in-time TTM fundamental ratios (decimals, e.g. 0.427 = 42.7%). */
+  grossMargin?: number | null;
+  operatingMargin?: number | null;
+  netMargin?: number | null;
+  fcfMargin?: number | null;
+  trueFcfMargin?: number | null;
+  roic?: number | null;
+  roe?: number | null;
+  roa?: number | null;
+  revGrowth?: number | null;
+  sbcRev?: number | null;
 }
 
 export interface ChartPoint extends Candle {
@@ -59,25 +70,69 @@ export interface ChartPoint extends Candle {
   /** Divergence bands — [lo, hi] range-area tuples; green ahead, red behind */
   bandG?: [number, number] | null;
   bandR?: [number, number] | null;
+  /** Drawdown % from running peak in visible window (<= 0) + running peak price */
+  ddPct?: number | null;
+  ddPeak?: number | null;
+  /** Optional secondary-axis overlay value in Price mode (e.g. P/E, ROIC, Gross Margin) */
+  dualVal?: number | null;
 }
 
-// ── Valuation metrics ───────────────────────────────────────────────────────
-export type MetricKey = 'pe' | 'peFwd' | 'ps' | 'pb' | 'evEbit' | 'fcfYield';
+export interface ChartEarningsEvent {
+  t: number;
+  date: string;
+  epsActual: number | null;
+  epsEstimate: number | null;
+  surprisePct: number | null;
+}
+
+export interface ChartInsiderEvent {
+  t: number;
+  date: string;
+  kind: 'buy' | 'sell';
+  count: number;
+  netShares: number;
+  totalValue: number | null;
+  topName: string | null;
+}
+
+export interface ChartEventBundle {
+  earnings: ChartEarningsEvent[];
+  insiders: ChartInsiderEvent[];
+}
+
+export type ChartStyle = 'candles' | 'area' | 'drawdown';
+
+// ── Valuation & Fundamental metrics ─────────────────────────────────────────
+export type ValuationMetricKey = 'pe' | 'peFwd' | 'ps' | 'pb' | 'evEbit' | 'fcfYield';
+export type FundamentalMetricKey =
+  | 'grossMargin'
+  | 'operatingMargin'
+  | 'netMargin'
+  | 'fcfMargin'
+  | 'trueFcfMargin'
+  | 'roic'
+  | 'roe'
+  | 'roa'
+  | 'revGrowth'
+  | 'sbcRev';
+export type MetricKey = ValuationMetricKey | FundamentalMetricKey;
 export type MetricField = MetricKey;
 
 export interface MetricDef {
   label: string;
+  category: 'valuation' | 'fundamental';
+  group?: 'Margins' | 'Returns' | 'Growth & Dilution';
   /** Tooltip/caption name for the drawn series — P/E NTM's line is realized
       history ("what the market paid for the next four quarters"), not the
       consensus estimate, and must never be labelled plain "Fwd P/E". */
   seriesLabel?: string;
-  /** unit suffix — '×' multiples, '%' yields (stored as decimal, ×100 shown) */
+  /** unit suffix — '×' multiples, '%' yields & fundamental ratios (stored as decimal, ×100 shown) */
   unit: '×' | '%';
   field: MetricField;
-  /** lower multiple = cheaper → falling change badge is green. FCF yield
-      inverts this (higher yield = cheaper). */
+  /** lower multiple = cheaper → falling change badge is green. FCF yield &
+      margins/returns invert this (higher = stronger). */
   lowerIsBetter: boolean;
-  /** negative values are real signal (negative FCF) — others are null-stored */
+  /** negative values are real signal (negative FCF, margins, growth) */
   allowNegative: boolean;
   formula: string;
   gapNote: string;
@@ -86,31 +141,98 @@ export interface MetricDef {
   explain?: string;
 }
 
-export const METRICS: MetricDef[] = [
-  { label: 'P/E', unit: '×', field: 'pe', lowerIsBetter: true, allowNegative: false,
+export const VALUATION_METRICS: MetricDef[] = [
+  { label: 'P/E', category: 'valuation', unit: '×', field: 'pe', lowerIsBetter: true, allowNegative: false,
     formula: 'close ÷ TTM EPS', gapNote: 'Gaps mark periods with negative or unavailable earnings.' },
-  { label: 'P/E NTM', unit: '×', field: 'peFwd', lowerIsBetter: true, allowNegative: false,
+  { label: 'P/E NTM', category: 'valuation', unit: '×', field: 'peFwd', lowerIsBetter: true, allowNegative: false,
     seriesLabel: 'NTM P/E (realized)',
     formula: 'close ÷ EPS of the next 4 reported quarters (realized — not a historical estimate)',
     gapNote: 'The realized series ends ~3–4 quarters before today — later earnings are not reported yet; the amber dot is today\'s Finnhub consensus.',
     explain: 'Every point prices the four quarters that actually arrived — earnings no analyst had seen yet. When realized NTM P/E sat low while the trailing P/E looked rich, the market had already paid for profits that later showed up. Judge today\'s amber consensus dot against this history.' },
-  { label: 'P/S', unit: '×', field: 'ps', lowerIsBetter: true, allowNegative: false,
+  { label: 'P/S', category: 'valuation', unit: '×', field: 'ps', lowerIsBetter: true, allowNegative: false,
     formula: 'close ÷ TTM revenue/share', gapNote: 'Gaps mark periods with missing revenue data.' },
-  { label: 'P/B', unit: '×', field: 'pb', lowerIsBetter: true, allowNegative: false,
+  { label: 'P/B', category: 'valuation', unit: '×', field: 'pb', lowerIsBetter: true, allowNegative: false,
     formula: 'close ÷ book value/share', gapNote: 'Gaps mark periods with missing or negative equity.' },
-  { label: 'EV/EBIT', unit: '×', field: 'evEbit', lowerIsBetter: true, allowNegative: false,
+  { label: 'EV/EBIT', category: 'valuation', unit: '×', field: 'evEbit', lowerIsBetter: true, allowNegative: false,
     formula: 'enterprise value ÷ TTM EBIT', gapNote: 'Gaps mark periods with negative or unavailable EBIT.' },
-  { label: 'FCF yield', unit: '%', field: 'fcfYield', lowerIsBetter: false, allowNegative: true,
+  { label: 'FCF yield', category: 'valuation', unit: '%', field: 'fcfYield', lowerIsBetter: false, allowNegative: true,
     formula: 'TTM FCF ÷ market cap', gapNote: 'Dips below zero mark negative-FCF periods.' },
 ];
 
+export const FUNDAMENTAL_METRICS: MetricDef[] = [
+  { label: 'Gross Margin', category: 'fundamental', group: 'Margins', unit: '%', field: 'grossMargin', lowerIsBetter: false, allowNegative: true,
+    formula: 'TTM gross profit ÷ TTM revenue', gapNote: 'Steps on each reported SEC period; banks/insurers without gross profit are omitted.' },
+  { label: 'Operating Margin', category: 'fundamental', group: 'Margins', unit: '%', field: 'operatingMargin', lowerIsBetter: false, allowNegative: true,
+    formula: 'TTM EBIT ÷ TTM revenue', gapNote: 'Steps on each reported SEC period.' },
+  { label: 'Net Margin', category: 'fundamental', group: 'Margins', unit: '%', field: 'netMargin', lowerIsBetter: false, allowNegative: true,
+    formula: 'TTM net income ÷ TTM revenue', gapNote: 'Steps on each reported SEC period.' },
+  { label: 'FCF Margin', category: 'fundamental', group: 'Margins', unit: '%', field: 'fcfMargin', lowerIsBetter: false, allowNegative: true,
+    formula: 'TTM (operating CF − CapEx) ÷ TTM revenue', gapNote: 'Steps on each reported SEC period; dips below zero mark cash burn.' },
+  { label: 'True FCF Margin', category: 'fundamental', group: 'Margins', unit: '%', field: 'trueFcfMargin', lowerIsBetter: false, allowNegative: true,
+    formula: 'TTM (FCF − SBC) ÷ TTM revenue', gapNote: 'Free cash flow margin after deducting stock-based compensation.' },
+  { label: 'ROIC', category: 'fundamental', group: 'Returns', unit: '%', field: 'roic', lowerIsBetter: false, allowNegative: true,
+    formula: 'TTM EBIT × (1 − 21%) ÷ (debt + equity − cash)', gapNote: 'Suppressed when invested capital is non-positive.' },
+  { label: 'ROE', category: 'fundamental', group: 'Returns', unit: '%', field: 'roe', lowerIsBetter: false, allowNegative: true,
+    formula: 'TTM net income ÷ shareholder equity', gapNote: 'Suppressed when shareholder equity is negative or zero.' },
+  { label: 'ROA', category: 'fundamental', group: 'Returns', unit: '%', field: 'roa', lowerIsBetter: false, allowNegative: true,
+    formula: 'TTM net income ÷ total assets', gapNote: 'Steps on each reported SEC period.' },
+  { label: 'Rev Growth YoY', category: 'fundamental', group: 'Growth & Dilution', unit: '%', field: 'revGrowth', lowerIsBetter: false, allowNegative: true,
+    formula: 'TTM revenue ÷ prior-year TTM revenue − 1', gapNote: 'Trailing-12-month revenue growth rate over time.' },
+  { label: 'SBC / Revenue', category: 'fundamental', group: 'Growth & Dilution', unit: '%', field: 'sbcRev', lowerIsBetter: true, allowNegative: false,
+    formula: 'TTM stock-based compensation ÷ TTM revenue', gapNote: 'Lower is cleaner for shareholders — tracks real dilution load.' },
+];
+
+export const METRICS: MetricDef[] = [...VALUATION_METRICS, ...FUNDAMENTAL_METRICS];
+
 export const METRIC_BY_KEY = Object.fromEntries(METRICS.map(m => [m.field, m])) as Record<MetricField, MetricDef>;
+
+export const DUAL_OVERLAY_FIELDS: MetricField[] = [
+  'pe', 'ps', 'evEbit', 'fcfYield',
+  'grossMargin', 'operatingMargin', 'netMargin', 'fcfMargin',
+  'roic', 'roe', 'revGrowth',
+];
+
+export const DUAL_COLOR = '#9333ea'; // purple-600 — distinct secondary Y-axis line
 
 export interface MetricStats { median: number; p25: number; p75: number; n: number }
 
 /** Format a metric value in display units (× multiple or % yield). */
 export function fmtMetric(v: number, unit: '×' | '%', digits = 1): string {
   return unit === '%' ? `${(v * 100).toFixed(digits)}%` : `${v.toFixed(digits)}×`;
+}
+
+/**
+ * Format delta vs historical median cleanly:
+ * - Fundamental % ratios (margins, ROIC, ROE, growth, SBC/Rev): percentage points ("+1.2 pp")
+ * - Valuation multiples & yields: relative % ("-4.3%")
+ */
+export function formatDeltaVsMedian(
+  val: number,
+  median: number,
+  def: MetricDef,
+  digits = 1,
+): { text: string; isBetter: boolean } | null {
+  if (!Number.isFinite(val) || !Number.isFinite(median)) return null;
+  if (def.category === 'fundamental') {
+    const pp = (val - median) * 100;
+    const isBetter = def.lowerIsBetter ? pp <= 0 : pp >= 0;
+    return { text: `${pp >= 0 ? '+' : ''}${pp.toFixed(digits)} pp`, isBetter };
+  }
+  if (median === 0) return null;
+  const pct = ((val - median) / Math.abs(median)) * 100;
+  const isBetter = def.lowerIsBetter ? pct <= 0 : pct >= 0;
+  return { text: `${pct >= 0 ? '+' : ''}${pct.toFixed(digits)}%`, isBetter };
+}
+
+/** Compute running peak-to-trough drawdown % (<= 0) over the visible window. */
+export function attachDrawdown(points: ChartPoint[]): ChartPoint[] {
+  let peak = 0;
+  return points.map((p) => {
+    const hi = p.h > 0 ? p.h : p.c;
+    if (hi > peak) peak = hi;
+    const ddPct = peak > 0 ? Math.min(0, ((p.c - peak) / peak) * 100) : 0;
+    return { ...p, ddPct: Number(ddPct.toFixed(2)), ddPeak: peak };
+  });
 }
 
 /** Implied per-share denominator for price-linear multiples (EPS, rev/share,
@@ -121,7 +243,7 @@ export function impliedPerShare(p: ChartPoint, field: MetricField): number | nul
 }
 
 export type PeriodLabel = '3M' | '6M' | 'YTD' | '1Y' | '3Y' | '5Y' | 'All';
-export type IndKey = 'ma20' | 'ma50' | 'ma200' | 'fair' | 'w52' | 'volspike' | 'bb' | 'rsi' | 'macd';
+export type IndKey = 'ma20' | 'ma50' | 'ma200' | 'fair' | 'w52' | 'volspike' | 'bb' | 'rsi' | 'macd' | 'events';
 export type ModeKey = 'price' | 'pe';
 
 export const UP = '#16a34a'; // green
@@ -148,7 +270,7 @@ export const weekKeyOf = (t: number) => Math.floor((t - MS_MONDAY_OFFSET) / MS_W
 
 // User-togglable indicator set; persisted per-browser, Fair value on by default.
 export const IND_KEY = 'pmp:pricechart:indicators';
-export const DEFAULT_INDS: IndKey[] = ['fair'];
+export const DEFAULT_INDS: IndKey[] = ['fair', 'events'];
 // Chart view (price vs valuation mode, metric, period) persisted per-browser
 // so the ticker slider keeps the same lens when the page navigates — and a
 // hard reload lands back on the last view too.
@@ -175,6 +297,7 @@ export const TOOL_HINT: Record<string, string> = {
 };
 
 export const INDICATORS: { key: IndKey; label: string; color: string }[] = [
+  { key: 'events', label: 'Events (E / I)', color: '#10b981' },
   { key: 'ma20', label: 'MA 20w', color: MA20 },
   { key: 'ma50', label: 'MA 50w', color: MA50 },
   { key: 'ma200', label: 'MA 200d', color: MA200 },

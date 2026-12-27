@@ -26,14 +26,6 @@ const inter = localFont({
   display: 'swap',
 })
 
-const spaceGrotesk = localFont({
-  src: './fonts/space-grotesk-latin.woff2',
-  weight: '400 700',
-  style: 'normal',
-  variable: '--font-space-grotesk',
-  display: 'swap',
-})
-
 export const metadata: Metadata = {
   title: {
     default: 'PreMarketPrice - Real-time Stock Data & Earnings Calendar',
@@ -162,7 +154,7 @@ export default function RootLayout({
         {/* Preconnect to Google Analytics for faster loading */}
         <link rel="preconnect" href="https://www.googletagmanager.com" crossOrigin="anonymous" />
       </head>
-      <body className={`${inter.variable} ${spaceGrotesk.variable} ${inter.className} lg:mb-0 mb-20`}>
+      <body className={`${inter.variable} ${inter.className} lg:mb-0 mb-20`}>
         {/* Global recovery for deploy-time chunk 404s (stale cached HTML/SW) */}
         <ChunkLoadRecovery />
         {/* RUM: Core Web Vitals reporting (sampled) */}

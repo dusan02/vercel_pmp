@@ -19,8 +19,33 @@ export interface ReadonlyStatementRow {
   endDate: Date;
   fiscalPeriod: string;
   fiscalYear: number;
+  revenue: number | null;
+  grossProfit: number | null;
+  ebit: number | null;
   netIncome: number | null;
+  operatingCashFlow: number | null;
+  capex: number | null;
+  sbc: number | null;
+  totalEquity: number | null;
+  totalDebt: number | null;
+  cashAndEquivalents: number | null;
+  totalAssets: number | null;
   sharesOutstanding: number | null;
+}
+
+export interface ReadonlyCandleEarningsRow {
+  date: Date;
+  epsActual: number | null;
+  epsEstimate: number | null;
+  epsSurprisePercent: number | null;
+}
+
+export interface ReadonlyCandleInsiderRow {
+  transactionDate: string;
+  transactionCode: string;
+  change: number;
+  transactionPrice: number | null;
+  name: string | null;
 }
 
 export interface ReadonlyCandlesDbData {
@@ -29,6 +54,8 @@ export interface ReadonlyCandlesDbData {
   stmts: ReadonlyStatementRow[];
   fm: { forwardPe: number | null; fetchedAt: Date } | null;
   sector: string | null;
+  earnings?: ReadonlyCandleEarningsRow[];
+  insiders?: ReadonlyCandleInsiderRow[];
 }
 
 export interface ReadonlyHistoryValRow {
@@ -230,7 +257,17 @@ interface RawStatementRow {
   endDate: number | string;
   fiscalPeriod: string;
   fiscalYear: number;
+  revenue: number | null;
+  grossProfit: number | null;
+  ebit: number | null;
   netIncome: number | null;
+  operatingCashFlow: number | null;
+  capex: number | null;
+  sbc: number | null;
+  totalEquity: number | null;
+  totalDebt: number | null;
+  cashAndEquivalents: number | null;
+  totalAssets: number | null;
   sharesOutstanding: number | null;
 }
 
@@ -362,6 +399,8 @@ interface PreparedReadonlyStmts {
   stmts: Database.Statement<[string], RawStatementRow>;
   fm: Database.Statement<[string], RawFinnhubMetricsRow>;
   sector: Database.Statement<[string], { sector: string | null }>;
+  candleEarnings: Database.Statement<[string, number], { date: number | string; epsActual: number | null; epsEstimate: number | null; epsSurprisePercent: number | null }>;
+  candleInsiders: Database.Statement<[string, string], ReadonlyCandleInsiderRow>;
   histValRows: Database.Statement<[string, number], RawHistValRow>;
   histStmts: Database.Statement<[string, number], RawFullStatementRow>;
   histTickerInfo: Database.Statement<[string], { sharesOutstanding: number | null; sector: string | null }>;
@@ -447,7 +486,8 @@ function getReadonlyState(): ReadonlySqliteState | null {
         'ORDER BY endDate DESC LIMIT 1',
       ),
       stmts: db.prepare(
-        'SELECT endDate, fiscalPeriod, fiscalYear, netIncome, sharesOutstanding ' +
+        'SELECT endDate, fiscalPeriod, fiscalYear, revenue, grossProfit, ebit, netIncome, ' +
+        'operatingCashFlow, capex, sbc, totalEquity, totalDebt, cashAndEquivalents, totalAssets, sharesOutstanding ' +
         'FROM FinancialStatement WHERE symbol = ?',
       ),
       fm: db.prepare(
@@ -455,6 +495,15 @@ function getReadonlyState(): ReadonlySqliteState | null {
       ),
       sector: db.prepare(
         'SELECT sector FROM Ticker WHERE symbol = ? LIMIT 1',
+      ),
+      candleEarnings: db.prepare(
+        'SELECT date, epsActual, epsEstimate, epsSurprisePercent ' +
+        'FROM EarningsCalendar WHERE ticker = ? AND date >= ? ORDER BY date ASC',
+      ),
+      candleInsiders: db.prepare(
+        "SELECT transactionDate, transactionCode, change, transactionPrice, name " +
+        "FROM FinnhubInsiderTransaction WHERE symbol = ? AND transactionDate >= ? AND transactionCode IN ('P', 'S') " +
+        'ORDER BY transactionDate ASC LIMIT 400',
       ),
       histValRows: db.prepare(
         'SELECT date, peRatio, psRatio, fcfYield, closePrice, marketCap ' +
@@ -622,7 +671,17 @@ export function readCandlesSqliteData(
       endDate: toDate(s.endDate),
       fiscalPeriod: s.fiscalPeriod,
       fiscalYear: s.fiscalYear,
+      revenue: s.revenue ?? null,
+      grossProfit: s.grossProfit ?? null,
+      ebit: s.ebit ?? null,
       netIncome: s.netIncome ?? null,
+      operatingCashFlow: s.operatingCashFlow ?? null,
+      capex: s.capex ?? null,
+      sbc: s.sbc ?? null,
+      totalEquity: s.totalEquity ?? null,
+      totalDebt: s.totalDebt ?? null,
+      cashAndEquivalents: s.cashAndEquivalents ?? null,
+      totalAssets: s.totalAssets ?? null,
       sharesOutstanding: s.sharesOutstanding ?? null,
     }));
 
@@ -637,7 +696,28 @@ export function readCandlesSqliteData(
     const sectorRow = state.prepared.sector.get(symbol);
     const sector = sectorRow?.sector ?? null;
 
-    return { valRows, bs, stmts, fm, sector };
+    const fromIso = fromDate.toISOString().slice(0, 10);
+    const earnings: ReadonlyCandleEarningsRow[] = state.prepared.candleEarnings
+      .all(symbol, fromDate.getTime())
+      .map((e) => ({
+        date: toDate(e.date),
+        epsActual: e.epsActual ?? null,
+        epsEstimate: e.epsEstimate ?? null,
+        epsSurprisePercent: e.epsSurprisePercent ?? null,
+      }))
+      .filter((e) => !Number.isNaN(e.date.getTime()));
+
+    const insiders: ReadonlyCandleInsiderRow[] = state.prepared.candleInsiders
+      .all(symbol, fromIso)
+      .map((i) => ({
+        transactionDate: i.transactionDate,
+        transactionCode: i.transactionCode,
+        change: i.change,
+        transactionPrice: i.transactionPrice ?? null,
+        name: i.name ?? null,
+      }));
+
+    return { valRows, bs, stmts, fm, sector, earnings, insiders };
   } catch {
     return null;
   }

@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import ShareButtons from '@/components/ShareButtons';
 import { buildCompareSlug } from '@/lib/seo/comparePairs';
+import { shortCompanyName } from '@/lib/analysis/marketProfileMath';
+import type { RelatedOpportunities as RelatedOpportunitiesData } from '@/lib/analysis/relatedOpportunities';
+import { RelatedTickerLink } from './RelatedTickerLink';
 
 interface AnalysisCrossLinksProps {
   ticker: string;
@@ -8,133 +11,116 @@ interface AnalysisCrossLinksProps {
   description: string | null | undefined;
   peers?: string[];
   showStockCv?: boolean;
+  /** Optional related tickers & sector groups folded into one compact Explore strip */
+  related?: RelatedOpportunitiesData | null;
 }
 
-/** Cross-links to the related per-ticker report pages + share buttons in a compact 4-column grid. */
-export function AnalysisCrossLinks({ ticker, companyName, description, peers = [], showStockCv = true }: AnalysisCrossLinksProps) {
+/**
+ * Compact Compare, Explore & Share footer strip.
+ * Replaces bulky duplicate 4-card "Deep-Dive Reports" + standalone "Related opportunities"
+ * boxes while keeping every crawlable internal link (/compare/*, /premarket/*, /sectors/*,
+ * /premarket-movers, related tickers) intact for SSR SEO.
+ */
+export function AnalysisCrossLinks({
+  ticker,
+  companyName,
+  description,
+  peers = [],
+  showStockCv = true,
+  related = null,
+}: AnalysisCrossLinksProps) {
+  const tickerUp = ticker.toUpperCase();
+  const cleanName = shortCompanyName(tickerUp, companyName) ?? companyName;
   const comparePeers = peers
     .map((p) => p.trim().toUpperCase())
-    .filter((p) => p && p !== ticker.toUpperCase())
+    .filter((p) => p && p !== tickerUp)
     .slice(0, 4);
+
   return (
-    <section className="mb-6 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4" aria-label="Related ticker reports">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <div>
-          <h2 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-            Deep-Dive Reports for {companyName} ({ticker})
-          </h2>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {showStockCv && (
-            <a
-              href="https://stockcv.com/embed"
-              rel="noopener"
-              className="text-xs text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 hover:underline"
-            >
-              Embed {ticker} CV card →
-            </a>
-          )}
-          <ShareButtons
-            url={`https://premarketprice.com/analysis/${ticker}`}
-            title={`${companyName} (${ticker}) Stock Analysis | PreMarketPrice`}
-            description={description?.slice(0, 100)}
-          />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-sm">
-        <a
-          href="#price-chart"
-          className="group flex flex-col justify-between rounded-lg border border-gray-200/80 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 px-3.5 py-2.5 hover:border-blue-300 dark:hover:border-blue-700 hover:bg-blue-50/40 dark:hover:bg-blue-950/20 transition-colors"
-        >
-          <span className="text-xs font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400">
-            {ticker} Valuation &amp; P/E History ↑
-          </span>
-          <span className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
-            10Y historical multiples &amp; percentiles
-          </span>
-        </a>
-
-        <a
-          href="#financial-charts"
-          className="group flex flex-col justify-between rounded-lg border border-gray-200/80 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 px-3.5 py-2.5 hover:border-blue-300 dark:hover:border-blue-700 hover:bg-blue-50/40 dark:hover:bg-blue-950/20 transition-colors"
-        >
-          <span className="text-xs font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400">
-            {ticker} Financial Statements ↑
-          </span>
-          <span className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
-            Income, balance sheet &amp; cash flow
-          </span>
-        </a>
-
-        <Link
-          href={`/premarket/${ticker}`}
-          className="group flex flex-col justify-between rounded-lg border border-gray-200/80 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 px-3.5 py-2.5 hover:border-blue-300 dark:hover:border-blue-700 hover:bg-blue-50/40 dark:hover:bg-blue-950/20 transition-colors"
-        >
-          <span className="text-xs font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400">
-            {ticker} Premarket &amp; Session →
-          </span>
-          <span className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
-            Extended-hours quote &amp; session gaps
-          </span>
-        </Link>
-
-        {showStockCv ? (
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/50 dark:bg-indigo-950/30 px-3.5 py-2.5">
-            <a
-              href={`https://stockcv.com/${ticker}`}
-              rel="noopener"
-              className="min-w-0 flex-1 hover:underline"
-            >
-              <span className="block text-xs font-bold text-indigo-900 dark:text-indigo-200">
-                {ticker} Stock CV ↗
-              </span>
-              <span className="block mt-0.5 text-[11px] text-indigo-600/80 dark:text-indigo-300/80 truncate">
-                One-page résumé · stockcv.com
-              </span>
-            </a>
-            <a
-              href={`https://gainerslosers.com/ticker/${ticker}`}
-              rel="noopener"
-              title={`${ticker} Unusual Moves on GainersLosers`}
-              className="shrink-0 text-[10px] font-semibold px-2 py-1 rounded bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:text-blue-600"
-            >
-              Movers ↗
-            </a>
-          </div>
-        ) : (
-          <a
-            href={`https://gainerslosers.com/ticker/${ticker}`}
-            rel="noopener"
-            className="group flex flex-col justify-between rounded-lg border border-gray-200/80 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 px-3.5 py-2.5 hover:border-blue-300 dark:hover:border-blue-700 hover:bg-blue-50/40 dark:hover:bg-blue-950/20 transition-colors"
-          >
-            <span className="text-xs font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400">
-              {ticker} Unusual Moves ↗
-            </span>
-            <span className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
-              Session spikes · gainerslosers.com
-            </span>
-          </a>
-        )}
-      </div>
-
-      {comparePeers.length > 0 && (
-        <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mr-1">
-            Compare {ticker}:
+    <section
+      className="mb-6 rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3"
+      aria-label="Compare, explore related stocks and share"
+    >
+      {/* Row 1: Compare chips + Share */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mr-1">
+            Compare {tickerUp}
           </span>
           {comparePeers.map((peer) => (
             <Link
               key={peer}
-              href={`/compare/${buildCompareSlug(ticker, peer)}`}
+              href={`/compare/${buildCompareSlug(tickerUp, peer)}`}
               className="text-xs font-semibold px-2.5 py-1 rounded-md border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/70 text-gray-700 dark:text-gray-200 hover:border-blue-400 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
             >
-              {ticker} vs {peer} →
+              vs {peer}
             </Link>
           ))}
+          <Link
+            href={`/premarket/${tickerUp}`}
+            className="text-xs font-medium px-2.5 py-1 rounded-md border border-gray-200/80 dark:border-gray-700/80 text-gray-600 dark:text-gray-300 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+          >
+            Premarket →
+          </Link>
+          {showStockCv && (
+            <a
+              href={`https://stockcv.com/${tickerUp}`}
+              rel="noopener"
+              className="text-xs font-medium px-2.5 py-1 rounded-md border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 hover:border-indigo-400 transition-colors"
+            >
+              Stock CV ↗
+            </a>
+          )}
+        </div>
+
+        <ShareButtons
+          url={`https://premarketprice.com/analysis/${tickerUp}`}
+          title={`${cleanName} (${tickerUp}) Stock Analysis | PreMarketPrice`}
+          description={description?.slice(0, 100)}
+        />
+      </div>
+
+      {/* Row 2: Compact related stocks & sector exploration strip (all crawlable <a href> links) */}
+      {related && related.groups.length > 0 && (
+        <div className="pt-2.5 border-t border-gray-100 dark:border-gray-800 space-y-2">
+          {related.groups.map((g) => (
+            <div key={g.key} className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10.5px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 mr-1">
+                {g.label}:
+              </span>
+              {g.items.map((s) => (
+                <RelatedTickerLink
+                  key={s.symbol}
+                  symbol={s.symbol}
+                  name={s.name}
+                  changePct={s.changePct}
+                  badge={s.badge}
+                  from={tickerUp}
+                />
+              ))}
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+            <Link
+              href="/premarket-movers"
+              className="font-medium text-blue-600 dark:text-blue-400 hover:underline"
+            >
+              All movers today →
+            </Link>
+            {related.sector && related.sector !== 'ETF' && (
+              <>
+                <span className="text-gray-300 dark:text-gray-700">·</span>
+                <Link
+                  href={`/sectors/${encodeURIComponent(related.sector)}`}
+                  className="font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                >
+                  {related.sector} sector overview →
+                </Link>
+              </>
+            )}
+          </div>
         </div>
       )}
     </section>
   );
 }
-

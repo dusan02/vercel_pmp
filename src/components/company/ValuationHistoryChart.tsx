@@ -105,7 +105,7 @@ function CustomTooltip({ active, payload, label }: any) {
             <span className="w-2 h-2 rounded-full" style={{ background: undervalued != null && undervalued > 0 ? '#10b981' : '#ef4444' }} />
             Price
           </span>
-          <span className="font-mono font-semibold">{fmtDollar(price)}</span>
+          <span className="tabular-nums font-semibold">{fmtDollar(price)}</span>
         </div>
       )}
       {typeof intrinsic === 'number' && (
@@ -114,7 +114,7 @@ function CustomTooltip({ active, payload, label }: any) {
             <span className="w-2 h-2 rounded-full bg-gray-400" />
             Intrinsic
           </span>
-          <span className="font-mono font-semibold">{fmtDollar(intrinsic)}</span>
+          <span className="tabular-nums font-semibold">{fmtDollar(intrinsic)}</span>
         </div>
       )}
       {undervalued != null ? (

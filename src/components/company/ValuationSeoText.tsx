@@ -65,7 +65,7 @@ export function ValuationSeoText({
   return (
     <section className="mt-8 pt-6 border-t border-gray-100 dark:border-gray-700">
       <div className="prose prose-sm dark:prose-invert max-w-none text-gray-600 dark:text-gray-400">
-        <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-200">
+        <h2 className="text-base font-bold tracking-tight text-gray-900 dark:text-white">
           {companyName} ({ticker}) Valuation & P/E History
         </h2>
         <p>
