@@ -39,6 +39,7 @@ import {
   type CompareAnnualPoint,
   type CompareMarginBar,
 } from '@/components/compare/CompareFundamentalsCharts';
+import { CompareMetricsGrid } from '@/components/compare/CompareMetricsGrid';
 
 export const revalidate = 300;
 
@@ -921,7 +922,6 @@ export default async function CompareStocksPage({ params }: PageProps) {
             revCagrA={mA?.revenueCagr ?? null}
             revCagrB={mB?.revenueCagr ?? null}
           />
-          </ComparePaletteProvider>
 
           {/* Executive Scorecard Summary */}
           <section className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/90 p-4 sm:p-5">
@@ -953,66 +953,13 @@ export default async function CompareStocksPage({ params }: PageProps) {
             </p>
           </section>
 
-          {/* Grouped Side-by-Side Comparison Tables */}
-          {sections.map((section) => (
-            <section
-              key={section.title}
-              className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/90 overflow-hidden"
-            >
-              <div className="px-4 sm:px-5 py-3.5 border-b border-gray-100 dark:border-gray-700/70">
-                <h2 className="text-base font-bold text-gray-900 dark:text-white">{section.title}</h2>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{section.subtitle}</p>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="bg-gray-50/80 dark:bg-gray-900/40 text-xs font-semibold text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-700/70">
-                      <th className="text-left py-2.5 px-4 sm:px-5 w-1/2">Metric</th>
-                      <th className="text-right py-2.5 px-3 sm:px-5 w-1/4">
-                        <Link href={`/analysis/${sideA.symbol}`} className="hover:text-blue-600 dark:hover:text-blue-400">
-                          {sideA.symbol}
-                        </Link>
-                      </th>
-                      <th className="text-right py-2.5 px-4 sm:px-5 w-1/4">
-                        <Link href={`/analysis/${sideB.symbol}`} className="hover:text-blue-600 dark:hover:text-blue-400">
-                          {sideB.symbol}
-                        </Link>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-gray-700/60">
-                    {section.rows.map((row) => (
-                      <tr key={row.label} className="hover:bg-gray-50/60 dark:hover:bg-gray-700/20">
-                        <td className="py-2.5 px-4 sm:px-5 text-gray-700 dark:text-gray-300 font-medium">
-                          {row.label}
-                        </td>
-                        <td
-                          className={`py-2.5 px-3 sm:px-5 text-right tabular-nums ${
-                            row.winner === 'a'
-                              ? 'font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20'
-                              : 'text-gray-800 dark:text-gray-200'
-                          }`}
-                        >
-                          {row.valA}
-                          {row.winner === 'a' && <span className="ml-1 text-[11px]" aria-label="Better">✓</span>}
-                        </td>
-                        <td
-                          className={`py-2.5 px-4 sm:px-5 text-right tabular-nums ${
-                            row.winner === 'b'
-                              ? 'font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20'
-                              : 'text-gray-800 dark:text-gray-200'
-                          }`}
-                        >
-                          {row.valB}
-                          {row.winner === 'b' && <span className="ml-1 text-[11px]" aria-label="Better">✓</span>}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          ))}
+          {/* Grouped Side-by-Side Comparison Bento Grid */}
+          <CompareMetricsGrid
+            symbolA={sideA.symbol}
+            symbolB={sideB.symbol}
+            sections={sections}
+          />
+          </ComparePaletteProvider>
 
           {/* FAQ Section (matches FAQPage JSON-LD) */}
           <section className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/90 p-4 sm:p-5">
