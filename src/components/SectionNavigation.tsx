@@ -21,6 +21,7 @@ interface TabConfig {
 }
 
 const TABS: TabConfig[] = [
+  { id: 'home',      label: 'Home',       icon: 'home',     href: '/' },
   { id: 'heatmap',   label: 'Heatmap',    icon: 'heatmap',  href: '/heatmap' },
   { id: 'analysis',  label: 'Analysis',   icon: 'analysis', href: '/analysis' },
   { id: 'movers',    label: 'Movers',     icon: 'zap',      href: '/premarket-movers' },
@@ -56,7 +57,7 @@ export function SectionNavigation({ onTabChange, activeTab }: SectionNavigationP
     if (pathname === '/heatmap' || pathname.startsWith('/heatmap/')) return 'heatmap';
     if (pathname === '/favorites' || pathname.startsWith('/favorites/')) return 'favorites';
     if (pathname === '/portfolio' || pathname.startsWith('/portfolio/')) return 'portfolio';
-    if (pathname === '/') return activeTab ?? 'heatmap';
+    if (pathname === '/') return activeTab && activeTab !== 'heatmap' ? activeTab : 'home';
     return '';
   };
 
@@ -81,6 +82,14 @@ export function SectionNavigation({ onTabChange, activeTab }: SectionNavigationP
               prefetch={false}
               title={showFavBadge ? favSignalTitle : undefined}
               onClick={(e) => {
+                // Home always navigates to `/` (or resets homepage tab to default view).
+                if (tab.id === 'home') {
+                  if (onTabChange && pathname === '/') {
+                    e.preventDefault();
+                    onTabChange('heatmap');
+                  }
+                  return;
+                }
                 // When onTabChange is provided (homepage), do client-side tab
                 // switching via pushState instead of a full Next.js navigation.
                 // Standalone routes (like /brief) navigate normally.
@@ -90,7 +99,7 @@ export function SectionNavigation({ onTabChange, activeTab }: SectionNavigationP
                 }
               }}
               className={`
-                flex-none flex items-center justify-center gap-1.5 px-3 py-3 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors relative
+                flex-none ${tab.id === 'home' ? 'hidden lg:flex' : 'flex'} items-center justify-center gap-1.5 px-3 py-3 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors relative
                 ${isActive
                   ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/10'
                   : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'

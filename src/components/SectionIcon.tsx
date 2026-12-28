@@ -5,7 +5,7 @@
 
 import React from 'react';
 
-export type SectionIconType = 'star' | 'pie' | 'globe' | 'calendar' | 'grid' | 'heatmap' | 'zap' | 'analysis' | 'screener' | 'book' | 'brief' | 'ideas';
+export type SectionIconType = 'home' | 'star' | 'pie' | 'globe' | 'calendar' | 'grid' | 'heatmap' | 'zap' | 'analysis' | 'screener' | 'book' | 'brief' | 'ideas';
 
 interface SectionIconProps {
   type: SectionIconType;
@@ -20,6 +20,22 @@ export function SectionIcon({ type, size = 20, className = '' }: SectionIconProp
   const stroke = 'currentColor';
 
   const icons = {
+    home: (
+      <svg
+        width={iconSize}
+        height={iconSize}
+        viewBox="0 0 24 24"
+        fill={fill}
+        stroke={stroke}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={className}
+        aria-hidden="true"
+      >
+        <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1V9.5z" />
+      </svg>
+    ),
     star: (
       <svg
         width={iconSize}
