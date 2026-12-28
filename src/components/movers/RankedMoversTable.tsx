@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import CompanyLogo from '@/components/CompanyLogo';
 import {
   formatCompactNumber,
   formatMarketCapDiff,
@@ -9,6 +10,7 @@ import {
   formatPrice,
 } from '@/lib/utils/heatmapFormat';
 import { formatSectorName } from '@/lib/utils/format';
+import { shortName } from '@/lib/seo/metadata';
 import type { AssetClass } from '@/lib/universe/assetClassification';
 
 export interface RankedMoverRow {
@@ -145,31 +147,36 @@ export function RankedMoversTable({
                     className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50/60 dark:hover:bg-slate-950/60"
                   >
                     <td className="px-3 sm:px-4 py-2.5 font-semibold">
-                      <div className="flex items-center gap-1.5">
-                        {eligibleSet.has(r.symbol) ? (
-                          <Link
-                            className="hover:underline text-slate-900 dark:text-slate-100"
-                            href={`/analysis/${r.symbol}`}
-                          >
-                            {r.symbol}
-                          </Link>
-                        ) : (
-                          <span className="text-slate-900 dark:text-slate-100">{r.symbol}</span>
-                        )}
-                        {isEtf && (
-                          <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wide bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60">
-                            {isLevEtf ? 'Lev ETF' : 'ETF'}
-                          </span>
-                        )}
-                      </div>
-                      {r.name && (
-                        <div className="sm:hidden text-[11px] font-normal text-slate-400 truncate max-w-[130px]">
-                          {r.name}
+                      <div className="flex items-center gap-2">
+                        <CompanyLogo ticker={r.symbol} size={22} className="rounded shrink-0" />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            {eligibleSet.has(r.symbol) ? (
+                              <Link
+                                className="hover:underline text-slate-900 dark:text-slate-100"
+                                href={`/analysis/${r.symbol}`}
+                              >
+                                {r.symbol}
+                              </Link>
+                            ) : (
+                              <span className="text-slate-900 dark:text-slate-100">{r.symbol}</span>
+                            )}
+                            {isEtf && (
+                              <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wide bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60">
+                                {isLevEtf ? 'Lev ETF' : 'ETF'}
+                              </span>
+                            )}
+                          </div>
+                          {r.name && (
+                            <div className="sm:hidden text-[11px] font-normal text-slate-400 truncate max-w-[130px]">
+                              {shortName(r.name)}
+                            </div>
+                          )}
                         </div>
-                      )}
+                      </div>
                     </td>
                     <td className="px-4 py-2.5 text-slate-700 dark:text-slate-300 hidden sm:table-cell">
-                      {r.name ?? ''}
+                      {r.name ? shortName(r.name) : ''}
                     </td>
                     <td className="px-4 py-2.5 hidden md:table-cell">
                       <Link

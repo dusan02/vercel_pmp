@@ -1,7 +1,6 @@
 import { Suspense } from 'react';
 import { PageHeader } from '@/components/PageHeader';
 import { SectionNavigation } from '@/components/SectionNavigation';
-import { MoversSubNav } from '@/components/movers/MoversSubNav';
 
 export default function BriefLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -13,7 +12,6 @@ export default function BriefLayout({ children }: { children: React.ReactNode })
           </Suspense>
         }
       />
-      <MoversSubNav />
       {children}
     </>
   );

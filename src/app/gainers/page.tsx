@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { generatePageMetadata } from '@/lib/seo/metadata';
+import { generatePageMetadata, shortName } from '@/lib/seo/metadata';
 import { detectSession, getSessionDateStr, mapToRedisSession } from '@/lib/utils/timeUtils';
 import { formatPercent } from '@/lib/utils/heatmapFormat';
 import { getManyLastWithDate, getRankedSymbols } from '@/lib/redis/ranking';
 import { prisma } from '@/lib/db/prisma';
-import { SsrMoverLinks } from '@/components/seo/SsrMoverLinks';
 import { getEligibleAnalysisSet } from '@/lib/seo/eligibleTickers';
 import { getPremarketDateSummaries } from '@/lib/seo/premarketArchive';
 import { SsrFreshnessGuard } from '@/components/SsrFreshnessGuard';
@@ -119,7 +118,7 @@ export default async function GainersPage() {
   const eligibleAnalysis = await getEligibleAnalysisSet();
   const archiveDates = await getPremarketDateSummaries(7);
   const today = getTodayFormatted();
-  const topGainer = rows[0];
+  const topGainer = rows.find((r) => r.assetClass === 'PUBLIC_EQUITY') ?? rows[0];
 
   const itemListSchema = {
     '@context': 'https://schema.org',
@@ -149,16 +148,13 @@ export default async function GainersPage() {
           </h1>
           <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed">
             The strongest movers by percentage change for the current market session.
-            {topGainer && ` Leading today's gainers is ${topGainer.name ?? topGainer.symbol} (${topGainer.symbol}), up ${formatPercent(topGainer.changePct ?? 0)} in pre-market trading.`}
+            {topGainer && ` Leading today's gainers is ${shortName(topGainer.name ?? topGainer.symbol)} (${topGainer.symbol}), up ${formatPercent(topGainer.changePct ?? 0)} in pre-market trading.`}
             {' '}For the full two-sided view including losers, use{' '}
             <Link className="text-blue-600 dark:text-blue-400 hover:underline" href="/premarket-movers">
               Premarket Movers
             </Link>.
           </p>
         </div>
-
-        {/* SSR discovery section — shares canonical rows with intro and table */}
-        <SsrMoverLinks direction="gainers" limit={25} title="Today's Top Gainers — Stock Analysis" items={rows} />
 
         <RankedMoversTable
           rows={rows}

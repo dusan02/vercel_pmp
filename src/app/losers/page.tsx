@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { generatePageMetadata } from '@/lib/seo/metadata';
+import { generatePageMetadata, shortName } from '@/lib/seo/metadata';
 import { detectSession, getSessionDateStr, mapToRedisSession } from '@/lib/utils/timeUtils';
 import { formatPercent } from '@/lib/utils/heatmapFormat';
 import { getManyLastWithDate, getRankedSymbols } from '@/lib/redis/ranking';
 import { prisma } from '@/lib/db/prisma';
-import { SsrMoverLinks } from '@/components/seo/SsrMoverLinks';
 import { getEligibleAnalysisSet } from '@/lib/seo/eligibleTickers';
 import { getPremarketDateSummaries } from '@/lib/seo/premarketArchive';
 import { SsrFreshnessGuard } from '@/components/SsrFreshnessGuard';
@@ -116,7 +115,7 @@ export default async function LosersPage() {
   const eligibleAnalysis = await getEligibleAnalysisSet();
   const archiveDates = await getPremarketDateSummaries(7);
   const today = getTodayFormatted();
-  const topLoser = rows[0];
+  const topLoser = rows.find((r) => r.assetClass === 'PUBLIC_EQUITY') ?? rows[0];
 
   const itemListSchema = {
     '@context': 'https://schema.org',
@@ -146,16 +145,13 @@ export default async function LosersPage() {
           </h1>
           <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed">
             The weakest movers by percentage change for the current market session.
-            {topLoser && ` The biggest decliner today is ${topLoser.name ?? topLoser.symbol} (${topLoser.symbol}), down ${formatPercent(topLoser.changePct ?? 0)} in pre-market trading.`}
+            {topLoser && ` The biggest decliner today is ${shortName(topLoser.name ?? topLoser.symbol)} (${topLoser.symbol}), down ${formatPercent(topLoser.changePct ?? 0)} in pre-market trading.`}
             {' '}For the full two-sided view including gainers, use{' '}
             <Link className="text-blue-600 dark:text-blue-400 hover:underline" href="/premarket-movers">
               Premarket Movers
             </Link>.
           </p>
         </div>
-
-        {/* SSR discovery section — shares canonical rows with intro and table */}
-        <SsrMoverLinks direction="losers" limit={25} title="Today's Top Losers — Stock Analysis" items={rows} />
 
         <RankedMoversTable
           rows={rows}

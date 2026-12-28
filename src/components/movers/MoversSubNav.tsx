@@ -29,11 +29,6 @@ const ITEMS: SubNavItem[] = [
     tone: 'rose',
   },
   {
-    href: '/brief',
-    label: 'Market Brief',
-    match: (p) => p === '/brief',
-  },
-  {
     href: '/unusual-volume',
     label: 'Unusual Volume',
     match: (p) => p === '/unusual-volume',
