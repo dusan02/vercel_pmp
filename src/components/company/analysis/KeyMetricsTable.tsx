@@ -73,10 +73,14 @@ export function buildMetrics(data: AnalysisData) {
     const pick = <T,>(ours: T | null, fhVal: T | null): T | null =>
         ours ?? fhVal;
 
-    // ROE: own TTM when statements are fresh, else Finnhub (returns %).
-    // If equity is negative, ROE is misleading — show 'Neg. Equity' instead
-    const ourRoe = (ttm?.netIncome != null && bs?.totalEquity != null && bs.totalEquity > 0) ? ttm.netIncome / bs.totalEquity : null;
-    const roe = hasNegEquity ? null : pick(ourRoe, fh?.roe != null ? fh.roe / 100 : null);
+    // ROE: canonical server value (Average Equity, Phase D) first, else own TTM ending fallback, else Finnhub.
+    // If equity is negative, ROE is suppressed — show 'Neg. Equity' instead.
+    const ourRoe = m?.roe !== undefined
+        ? m.roe
+        : ((ttm?.netIncome != null && bs?.totalEquity != null && bs.totalEquity > 0) ? ttm.netIncome / bs.totalEquity : null);
+    const roe = (hasNegEquity || m?.roeStatus === 'negative_equity')
+        ? null
+        : pick(ourRoe, fh?.roe != null ? fh.roe / 100 : null);
     const ourNm = (ttm?.netIncome != null && ttm?.revenue != null && ttm.revenue > 0) ? ttm.netIncome / ttm.revenue : null;
     const netMar = pick(ourNm, fh?.netMargin != null ? fh.netMargin / 100 : null);
     const ourGm = (ttm?.grossProfit != null && ttm?.revenue != null && ttm.revenue > 0) ? ttm.grossProfit / ttm.revenue : null;
@@ -113,15 +117,21 @@ export function buildMetrics(data: AnalysisData) {
     const lossHistory = summarizeLossYears(data.statements ?? []);
     const dil    = bs?.dilution5y;
     const sbc    = bs?.sbcRatio;
-    // ROIC — Finnhub's roicTTM is a premium field (never populated on our
-    // tier), so compute it: NOPAT (EBIT × (1 − 21% statutory)) / invested
-    // capital (equity + debt − cash). Finnhub value stays as fallback.
-    const investedCap = (bs?.totalEquity ?? 0) + (bs?.totalDebt ?? 0) - (bs?.cash ?? 0);
-    const ourRoic = (ttm?.ebit != null && investedCap > 0) ? (ttm.ebit * 0.79) / investedCap : null;
-    const roic = pick(ourRoic, fh?.roic != null ? fh.roic / 100 : null);
-    // Forward P/E sanity-guarded the same way computeMetrics does (junk <1
-    // values appear for illiquid names)
-    const fpe = fh?.forwardPe != null && fh.forwardPe >= 1 ? fh.forwardPe : null;
+    // ROIC: canonical server value (Average Invested Capital + sector gating, Phase D).
+    // When sector-inapplicable (banks, insurers, capital markets, REITs), suppress ROIC completely
+    // rather than falling back to a distorted industrial multiple.
+    const roicNotApplicable = m?.roicStatus === 'not_applicable_sector';
+    const investedCap = (bs?.totalEquity != null && bs?.cash != null)
+        ? bs.totalEquity + (bs.totalDebt ?? 0) - bs.cash
+        : null;
+    const ourRoic = m?.roic !== undefined
+        ? m.roic
+        : (ttm?.ebit != null && investedCap != null && investedCap > 0 ? (ttm.ebit * 0.79) / investedCap : null);
+    const roic = roicNotApplicable ? null : pick(ourRoic, fh?.roic != null ? fh.roic / 100 : null);
+    // Forward P/E: prefer canonical server-computed value (m?.forwardPe) so Key Metrics,
+    // Verdict, Valuation Pillar, Compare, and Scenario Lab always share one validated NTM P/E.
+    const fpe = m?.forwardPe
+        ?? (fh?.forwardPe != null && fh.forwardPe >= 1 && fh.forwardPe <= 500 ? fh.forwardPe : null);
     // EV/EBIT: own TTM value (D&A not in our data → EBIT, not EBITDA). Finnhub's
     // EV/EBITDA fills the gap but stays labeled as its own metric.
     const evEbit = m?.evEbit ?? null;
@@ -209,7 +219,9 @@ export function buildMetrics(data: AnalysisData) {
     const divY = fh?.dividendYield ?? null;
     const payout = fh?.payoutRatio ?? null;
     const beta = fh?.beta ?? null;
-    const roa = fh?.roa != null ? fh.roa / 100 : null;
+    const roa = m?.roa !== undefined
+        ? (m.roa ?? (fh?.roa != null ? fh.roa / 100 : null))
+        : (fh?.roa != null ? fh.roa / 100 : null);
     const quick = fh?.quickRatio ?? null;
     const aturn = fh?.assetTurnover ?? null;
 
@@ -305,13 +317,16 @@ export function buildMetrics(data: AnalysisData) {
     const niPs = m?.currentEps ?? fh?.netIncomePerShare ?? null;
     const perShare: MetricCardDef[] = [
         def('EPS (TTM)', niPs != null && Number.isFinite(niPs) ? `$${niPs.toFixed(2)}` : 'N/A', 'neutral', '-', m?.currentEps != null ? 'Derived TTM EPS (own TTM net income / basic shares — may differ from SEC diluted EPS when convertibles exist); same earnings basis as P/E' : 'TTM net income per share (Finnhub fallback)'),
+        def('FCF / Share', m?.fcfComparable === false ? 'N/A (Sector)' : (m?.fcfPerShare != null && Number.isFinite(m.fcfPerShare) ? `$${m.fcfPerShare.toFixed(2)}` : 'N/A'), 'neutral', m?.fcfComparable === false ? 'Sector N/A' : '-', m?.fcfComparable === false ? 'Industrial Free Cash Flow per share is not comparable for banks, insurers, and brokers' : 'TTM Free Cash Flow (OCF − |CapEx|) per share from SEC filings'),
         def('Cash / Share', cps != null ? `$${cps.toFixed(2)}` : 'N/A', 'neutral', '-', ourCps != null ? 'Cash & short-term investments per share (own SEC balance sheet / shares)' : 'Cash & short-term investments per share (Finnhub fallback)'),
         def('Book Value / Share', bvps != null ? `$${bvps.toFixed(2)}` : 'N/A', bvps == null ? 'neutral' : bvps < 0 ? 'warn' : 'neutral', bvps == null ? '-' : bvps < 0 ? 'Negative' : '-', ourBvps != null ? "Shareholders' equity per share (own SEC balance sheet / shares — same basis as P/B)" : "Shareholders' equity per share (Finnhub fallback). Negative = accumulated losses / heavy buybacks"),
     ];
 
+    const epsCagr3y = m?.epsCagr3y ?? null;
     const growth: MetricCardDef[] = [
         def('Revenue CAGR', rCagr != null ? `${rCagr.toFixed(1)}%` : 'N/A', rCagr == null ? 'neutral' : rCagr > 15 ? 'good' : rCagr > 5 ? 'warn' : 'bad', rCagr == null ? '-' : rCagr > 15 ? 'High' : rCagr > 5 ? 'Ok' : 'Low', 'Compound annual revenue growth (up to 5Y depending on data availability)', true),
         def('Net Income CAGR', niCagr != null ? `${niCagr.toFixed(1)}%` : 'N/A', niCagr == null ? 'neutral' : niCagr > 15 ? 'good' : niCagr > 5 ? 'warn' : 'bad', niCagr == null ? '-' : niCagr > 15 ? 'High' : niCagr > 5 ? 'Ok' : 'Low', 'Compound annual net income growth (up to 5Y depending on data availability)'),
+        ...(epsCagr3y != null ? [def('EPS CAGR (3Y)', `${epsCagr3y.toFixed(1)}%`, epsCagr3y > 15 ? 'good' : epsCagr3y > 5 ? 'warn' : 'bad', epsCagr3y > 15 ? 'High' : epsCagr3y > 5 ? 'Ok' : 'Low', 'Compound annual EPS growth over 3 completed fiscal years (own SEC filings). Null when either endpoint EPS ≤ 0')] : []),
         def('EPS CAGR (5Y)', epsCagr != null ? `${epsCagr.toFixed(1)}%` : 'N/A', epsCagr == null ? 'neutral' : epsCagr > 15 ? 'good' : epsCagr > 5 ? 'warn' : 'bad', epsCagr == null ? '-' : epsCagr > 15 ? 'High' : epsCagr > 5 ? 'Ok' : 'Low', 'Compound annual EPS growth over up to 5Y of per-share earnings (own statements). Null when either endpoint EPS ≤ 0'),
         def('Implied EPS Growth', fwdGrowth != null ? `${fwdGrowth.toFixed(1)}%` : 'N/A', fwdGrowth == null ? 'neutral' : fwdGrowth > 30 ? 'good' : fwdGrowth > 15 ? 'warn' : fwdGrowth > 0 ? 'neutral' : 'bad', fwdGrowth == null ? '-' : fwdGrowth > 30 ? 'High' : fwdGrowth > 15 ? 'Med' : fwdGrowth > 0 ? 'Low' : 'Decl.', 'Analyst forward EPS (normalized basis) vs our GAAP TTM EPS — different bases, so extreme values usually mark cyclically depressed TTM earnings, not real growth'),
         def('Dilution (5Y)', dil != null ? `${dil > 0 ? '+' : ''}${dil.toFixed(1)}%` : 'N/A', dil == null ? 'neutral' : dil < -2 ? 'good' : dil <= 2 ? 'neutral' : dil <= 10 ? 'warn' : 'bad', dil == null ? '-' : dil < -2 ? 'Buybacks' : dil <= 2 ? 'Flat' : 'Dilutive', 'Share count change over 5Y'),
@@ -319,22 +334,33 @@ export function buildMetrics(data: AnalysisData) {
         def('SBC / Revenue', pct(sbcRev), sbcRev == null ? 'neutral' : sbcRev < 0.03 ? 'good' : sbcRev < 0.08 ? 'warn' : 'bad', sbcRev == null ? '-' : sbcRev < 0.03 ? 'Low' : sbcRev < 0.08 ? 'Med' : 'High', 'TTM stock-based comp / TTM Revenue'),
     ];
 
+    const capitalBasisLabel = m?.capitalBasis === 'average' ? 'average beginning/ending' : 'ending';
     const profitability: MetricCardDef[] = [
-        def('ROIC', roic != null ? pct(roic) : 'N/A', roic == null ? 'neutral' : roic > 0.15 ? 'good' : roic > 0.08 ? 'warn' : 'bad', roic == null ? '-' : roic > 0.15 ? 'Moat' : roic > 0.08 ? 'Average' : 'Low', 'NOPAT (EBIT less ~21% tax) / invested capital (equity + debt − cash). Flagship quality metric — durable >15% signals a moat', true),
-        def('ROE', roe != null ? pct(roe) : (hasNegEquity ? 'Neg. Equity' : 'N/A'), roe == null ? (hasNegEquity ? 'warn' : 'neutral') : roe > 0.20 ? 'good' : roe > 0.10 ? 'warn' : 'bad', roe == null ? (hasNegEquity ? 'Buybacks' : '-') : roe > 0.2 ? 'Strong' : roe > 0.1 ? 'Average' : 'Weak', 'Return on Equity. Neg. equity = heavy buybacks'),
-        def('ROA', roa != null ? pct(roa) : 'N/A', roa == null ? 'neutral' : roa > 0.10 ? 'good' : roa > 0.05 ? 'warn' : 'bad', roa == null ? '-' : roa > 0.1 ? 'Strong' : roa > 0.05 ? 'Average' : 'Weak', 'Return on Assets (Finnhub) — Net Income / Total Assets; how efficiently assets produce profit'),
+        def(
+            'ROIC',
+            roic != null ? pct(roic) : (roicNotApplicable ? 'N/A (Sector)' : 'N/A'),
+            roic == null ? 'neutral' : roic > 0.15 ? 'good' : roic > 0.08 ? 'warn' : 'bad',
+            roic == null ? (roicNotApplicable ? 'Sector N/A' : '-') : roic > 0.15 ? 'Moat' : roic > 0.08 ? 'Average' : 'Low',
+            roicNotApplicable
+                ? `Industrial EBIT-based ROIC is not meaningful for this sector (${m?.roicInapplicableReason ?? 'financials/REIT'}) — use ROE & ROA instead`
+                : `NOPAT (EBIT less ~21% tax) / ${capitalBasisLabel} invested capital (equity + debt − cash). Flagship quality metric — durable >15% signals a moat`,
+            true,
+        ),
+        def('ROE', roe != null ? pct(roe) : (hasNegEquity ? 'Neg. Equity' : 'N/A'), roe == null ? (hasNegEquity ? 'warn' : 'neutral') : roe > 0.20 ? 'good' : roe > 0.10 ? 'warn' : 'bad', roe == null ? (hasNegEquity ? 'Buybacks' : '-') : roe > 0.2 ? 'Strong' : roe > 0.1 ? 'Average' : 'Weak', `Return on Equity (Net Income / ${capitalBasisLabel} equity). Neg. equity = heavy buybacks`),
+        def('ROA', roa != null ? pct(roa) : 'N/A', roa == null ? 'neutral' : roa > 0.10 ? 'good' : roa > 0.05 ? 'warn' : 'bad', roa == null ? '-' : roa > 0.1 ? 'Strong' : roa > 0.05 ? 'Average' : 'Weak', m?.roa != null ? `Return on Assets (Net Income / ${capitalBasisLabel} total assets) — own SEC statements` : 'Return on Assets (Finnhub) — Net Income / Total Assets; how efficiently assets produce profit'),
         def('Net Margin', pct(netMar), netMar == null ? 'neutral' : netMar > 0.10 ? 'good' : netMar > 0.05 ? 'warn' : 'bad', netMar == null ? '-' : netMar > 0.1 ? 'High' : netMar > 0.05 ? 'Average' : 'Low', 'Net Income / Revenue'),
-        def('Operating Margin', pct(opMargin), opMargin == null ? 'neutral' : opMargin > 0.25 ? 'good' : opMargin > 0.10 ? 'warn' : 'bad', opMargin == null ? '-' : opMargin > 0.25 ? 'High' : opMargin > 0.10 ? 'Average' : 'Low', 'TTM EBIT / TTM Revenue'),
-        def('Gross Margin', pct(grossMar), grossMar == null ? 'neutral' : grossMar > 0.50 ? 'good' : grossMar > 0.30 ? 'warn' : 'bad', grossMar == null ? '-' : grossMar > 0.5 ? 'Premium' : grossMar > 0.3 ? 'Average' : 'Low', 'Gross Profit / Revenue'),
-        def('FCF Margin', pct(fcfMar), fcfMar == null ? 'neutral' : fcfMar > 0.15 ? 'good' : fcfMar > 0.08 ? 'warn' : 'bad', fcfMar == null ? '-' : fcfMar > 0.15 ? 'High' : fcfMar > 0.08 ? 'Average' : 'Low', `FCF / Revenue${capexTip}`),
-        def('True FCF Margin', pct(trueFcfM), trueFcfM == null ? 'neutral' : trueFcfM > 0.12 ? 'good' : trueFcfM > 0.05 ? 'warn' : 'bad', trueFcfM == null ? '-' : trueFcfM > 0.12 ? 'High' : trueFcfM > 0.05 ? 'Average' : 'Low', `TTM (OCF − CapEx − SBC) / TTM Revenue — SBC treated as a real cost${capexTip}`),
+        def('Operating Margin', pct(opMargin), opMargin == null ? 'neutral' : opMargin > 0.25 ? 'good' : opMargin > 0.10 ? 'warn' : 'bad', opMargin == null ? '-' : opMargin > 0.25 ? 'High' : opMargin > 0.10 ? 'Average' : 'Low', `TTM EBIT / TTM Revenue${m?.operatingExpansionBps != null ? ` · ${m.operatingExpansionBps >= 0 ? '+' : ''}${(m.operatingExpansionBps / 100).toFixed(1)}pp vs 5Y avg (${m.operatingMarginTrend})` : ''}`),
+        def('Gross Margin', pct(grossMar), grossMar == null ? 'neutral' : grossMar > 0.50 ? 'good' : grossMar > 0.30 ? 'warn' : 'bad', grossMar == null ? '-' : grossMar > 0.5 ? 'Premium' : grossMar > 0.3 ? 'Average' : 'Low', `Gross Profit / Revenue${m?.grossExpansionBps != null ? ` · ${m.grossExpansionBps >= 0 ? '+' : ''}${(m.grossExpansionBps / 100).toFixed(1)}pp vs 5Y avg` : ''}`),
+        def('FCF Margin', m?.fcfComparable === false ? 'N/A (Sector)' : pct(fcfMar), m?.fcfComparable === false || fcfMar == null ? 'neutral' : fcfMar > 0.15 ? 'good' : fcfMar > 0.08 ? 'warn' : 'bad', m?.fcfComparable === false ? 'Sector N/A' : fcfMar == null ? '-' : fcfMar > 0.15 ? 'High' : fcfMar > 0.08 ? 'Average' : 'Low', m?.fcfComparable === false ? 'Industrial FCF Margin is not comparable for banks, insurers, and brokers' : `FCF / Revenue${capexTip}`),
+        def('True FCF Margin', m?.fcfComparable === false ? 'N/A (Sector)' : pct(trueFcfM), m?.fcfComparable === false || trueFcfM == null ? 'neutral' : trueFcfM > 0.12 ? 'good' : trueFcfM > 0.05 ? 'warn' : 'bad', m?.fcfComparable === false ? 'Sector N/A' : trueFcfM == null ? '-' : trueFcfM > 0.12 ? 'High' : trueFcfM > 0.05 ? 'Average' : 'Low', m?.fcfComparable === false ? 'Industrial True FCF Margin is not comparable for banks, insurers, and brokers' : `TTM (OCF − CapEx − SBC) / TTM Revenue — SBC treated as a real cost${capexTip}`),
     ];
 
+    const isFinInst = m?.leverageSector === 'financial_institution';
     const solvency: MetricCardDef[] = [
-        def('Altman Z-Score', altZ != null ? altZ.toFixed(2) : 'N/A', altZ == null ? 'neutral' : altZ > 3 ? 'good' : altZ < 1.8 ? 'bad' : 'warn', altZ == null ? '-' : altZ > 3 ? 'Safe' : altZ < 1.8 ? 'Distress' : 'Gray zone', 'Bankruptcy risk. >3 Safe, <1.8 Distress', true),
-        def('Current Ratio', mul(cr), cr == null ? 'neutral' : cr > 2 ? 'good' : cr > 1 ? 'warn' : 'bad', cr == null ? '-' : cr > 2 ? 'High' : cr > 1 ? 'Ok' : 'Low', 'Current Assets/Liabilities'),
-        def('Quick Ratio', quick != null ? mul(quick) : 'N/A', quick == null ? 'neutral' : quick > 1 ? 'good' : quick > 0.5 ? 'warn' : 'bad', quick == null ? '-' : quick > 1 ? 'High' : quick > 0.5 ? 'Ok' : 'Low', '(Current Assets − Inventory) / Current Liabilities (Finnhub) — stricter liquidity test, excludes inventory'),
-        def('Interest Coverage', intCov != null ? `${intCov.toFixed(1)}x` : 'N/A', intCov == null ? 'neutral' : intCov > 10 ? 'good' : intCov > 3 ? 'warn' : 'bad', intCov == null ? '-' : intCov > 10 ? 'Strong' : intCov > 3 ? 'Ok' : 'Risky', 'EBIT/Interest. >10 Strong'),
+        def('Altman Z-Score', isFinInst ? 'N/A (Sector)' : (altZ != null ? altZ.toFixed(2) : 'N/A'), isFinInst || altZ == null ? 'neutral' : altZ > 3 ? 'good' : altZ < 1.8 ? 'bad' : 'warn', isFinInst ? 'Sector N/A' : altZ == null ? '-' : altZ > 3 ? 'Safe' : altZ < 1.8 ? 'Distress' : 'Gray zone', isFinInst ? 'Industrial Altman Z-Score is not applicable to banks, insurers, and brokers' : 'Bankruptcy risk. >3 Safe, <1.8 Distress', true),
+        def('Current Ratio', isFinInst ? 'N/A (Sector)' : mul(cr), isFinInst || cr == null ? 'neutral' : cr > 2 ? 'good' : cr > 1 ? 'warn' : 'bad', isFinInst ? 'Sector N/A' : cr == null ? '-' : cr > 2 ? 'High' : cr > 1 ? 'Ok' : 'Low', isFinInst ? 'Unclassified financial balance sheet — Current Ratio is not applicable' : 'Current Assets/Liabilities'),
+        def('Quick Ratio', isFinInst ? 'N/A (Sector)' : (quick != null ? mul(quick) : 'N/A'), isFinInst || quick == null ? 'neutral' : quick > 1 ? 'good' : quick > 0.5 ? 'warn' : 'bad', isFinInst ? 'Sector N/A' : quick == null ? '-' : quick > 1 ? 'High' : quick > 0.5 ? 'Ok' : 'Low', isFinInst ? 'Unclassified financial balance sheet — Quick Ratio is not applicable' : '(Current Assets − Inventory) / Current Liabilities (Finnhub) — stricter liquidity test, excludes inventory'),
+        def('Interest Coverage', isFinInst ? 'N/A (Sector)' : (intCov != null ? `${intCov.toFixed(1)}x` : 'N/A'), isFinInst || intCov == null ? 'neutral' : intCov > 10 ? 'good' : intCov > 3 ? 'warn' : 'bad', isFinInst ? 'Sector N/A' : intCov == null ? '-' : intCov > 10 ? 'Strong' : intCov > 3 ? 'Ok' : 'Risky', isFinInst ? 'Deposit/funding interest is an operating cost for financial institutions — industrial Interest Coverage is not applicable' : 'EBIT/Interest. >10 Strong'),
         def('Debt Repayment', yr(debtRp), debtRp == null ? 'neutral' : debtRp <= 3 ? 'good' : debtRp > 10 ? 'bad' : 'warn', debtRp == null ? '-' : debtRp <= 3 ? 'Fast' : debtRp > 10 ? 'Slow' : 'Average', `Years to repay net debt via FCF${capexTip}`),
         def(
             'Net Debt/EBIT',

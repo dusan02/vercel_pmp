@@ -280,23 +280,19 @@ export default async function CompareStocksPage({ params }: PageProps) {
         ? mB.finnhub.netMargin / 100
         : null;
 
-  // Own TTM ROE first (matching Hero & KeyMetricsTable), Finnhub fallback only when unavailable.
+  // Canonical ROE from computeMetrics (Average Equity, Phase D) first, Finnhub fallback only when unavailable.
   const roeA =
-    mA?.balanceSheet?.totalEquity != null && mA.balanceSheet.totalEquity <= 0
+    (mA?.balanceSheet?.totalEquity != null && mA.balanceSheet.totalEquity <= 0) || mA?.metrics?.roeStatus === 'negative_equity'
       ? null
-      : mA?.ttm?.netIncome != null && mA?.balanceSheet?.totalEquity != null && mA.balanceSheet.totalEquity > 0
-        ? mA.ttm.netIncome / mA.balanceSheet.totalEquity
-        : (mA?.finnhub?.roe != null ? mA.finnhub.roe / 100 : null);
+      : (mA?.metrics?.roe ?? (mA?.finnhub?.roe != null ? mA.finnhub.roe / 100 : null));
   const roeB =
-    mB?.balanceSheet?.totalEquity != null && mB.balanceSheet.totalEquity <= 0
+    (mB?.balanceSheet?.totalEquity != null && mB.balanceSheet.totalEquity <= 0) || mB?.metrics?.roeStatus === 'negative_equity'
       ? null
-      : mB?.ttm?.netIncome != null && mB?.balanceSheet?.totalEquity != null && mB.balanceSheet.totalEquity > 0
-        ? mB.ttm.netIncome / mB.balanceSheet.totalEquity
-        : (mB?.finnhub?.roe != null ? mB.finnhub.roe / 100 : null);
+      : (mB?.metrics?.roe ?? (mB?.finnhub?.roe != null ? mB.finnhub.roe / 100 : null));
 
-  // Both AnalysisCache.roic and FinnhubMetrics.roic are stored as percentages (e.g. 23.1 = 23.1%)
-  const roicA = mA?.roic ?? mA?.finnhub?.roic ?? null;
-  const roicB = mB?.roic ?? mB?.finnhub?.roic ?? null;
+  // Respect sector-inapplicable ROIC gating (banks, insurers, REITs) — never fall back to Finnhub ROIC when suppressed.
+  const roicA = mA?.metrics?.roicStatus === 'not_applicable_sector' ? null : (mA?.roic ?? mA?.finnhub?.roic ?? null);
+  const roicB = mB?.metrics?.roicStatus === 'not_applicable_sector' ? null : (mB?.roic ?? mB?.finnhub?.roic ?? null);
 
   // Forensic & capital allocation metrics derived from TTM statements
   const safeRatio = (num: number | null | undefined, den: number | null | undefined) =>
@@ -348,10 +344,18 @@ export default async function CompareStocksPage({ params }: PageProps) {
           winner: pickMetricWinner(mA?.metrics?.forwardPe, mB?.metrics?.forwardPe, { lowerIsBetter: true, positiveOnly: true }),
         },
         {
-          label: 'PEG Ratio (Consensus)',
-          valA: fmtNum(pegA, 2),
-          valB: fmtNum(pegB, 2),
-          winner: pickMetricWinner(pegA, pegB, { lowerIsBetter: true, positiveOnly: true }),
+          label: 'PEG Ratio',
+          valA: fmtNum(mA?.metrics?.canonicalPeg ?? pegA, 2),
+          valB: fmtNum(mB?.metrics?.canonicalPeg ?? pegB, 2),
+          winner: pickMetricWinner(mA?.metrics?.canonicalPeg ?? pegA, mB?.metrics?.canonicalPeg ?? pegB, { lowerIsBetter: true, positiveOnly: true }),
+        },
+        {
+          label: 'FCF / Share',
+          valA: mA?.metrics?.fcfComparable === false ? 'N/A (Sector)' : (mA?.metrics?.fcfPerShare != null ? `$${mA.metrics.fcfPerShare.toFixed(2)}` : '—'),
+          valB: mB?.metrics?.fcfComparable === false ? 'N/A (Sector)' : (mB?.metrics?.fcfPerShare != null ? `$${mB.metrics.fcfPerShare.toFixed(2)}` : '—'),
+          winner: (mA?.metrics?.fcfComparable === false || mB?.metrics?.fcfComparable === false)
+            ? 'tie'
+            : pickMetricWinner(mA?.metrics?.fcfPerShare, mB?.metrics?.fcfPerShare),
         },
         {
           label: 'Price / Free Cash Flow',
@@ -396,6 +400,12 @@ export default async function CompareStocksPage({ params }: PageProps) {
           valA: fmtPct(mA?.revenueCagr, false),
           valB: fmtPct(mB?.revenueCagr, false),
           winner: pickMetricWinner(mA?.revenueCagr, mB?.revenueCagr),
+        },
+        {
+          label: 'EPS CAGR (3Y)',
+          valA: fmtPct(mA?.metrics?.epsCagr3y, false),
+          valB: fmtPct(mB?.metrics?.epsCagr3y, false),
+          winner: pickMetricWinner(mA?.metrics?.epsCagr3y, mB?.metrics?.epsCagr3y),
         },
         {
           label: 'Net Income CAGR',
@@ -545,9 +555,11 @@ export default async function CompareStocksPage({ params }: PageProps) {
         },
         {
           label: 'Current Ratio',
-          valA: mA?.balanceSheet?.currentRatio != null ? `${mA.balanceSheet.currentRatio.toFixed(2)}x` : 'N/A',
-          valB: mB?.balanceSheet?.currentRatio != null ? `${mB.balanceSheet.currentRatio.toFixed(2)}x` : 'N/A',
-          winner: pickMetricWinner(mA?.balanceSheet?.currentRatio, mB?.balanceSheet?.currentRatio),
+          valA: mA?.metrics?.leverageSector === 'financial_institution' ? 'N/A (Sector)' : (mA?.balanceSheet?.currentRatio != null ? `${mA.balanceSheet.currentRatio.toFixed(2)}x` : 'N/A'),
+          valB: mB?.metrics?.leverageSector === 'financial_institution' ? 'N/A (Sector)' : (mB?.balanceSheet?.currentRatio != null ? `${mB.balanceSheet.currentRatio.toFixed(2)}x` : 'N/A'),
+          winner: (mA?.metrics?.leverageSector === 'financial_institution' || mB?.metrics?.leverageSector === 'financial_institution')
+            ? 'tie'
+            : pickMetricWinner(mA?.balanceSheet?.currentRatio, mB?.balanceSheet?.currentRatio),
         },
         {
           label: 'Debt / Equity',
@@ -557,9 +569,11 @@ export default async function CompareStocksPage({ params }: PageProps) {
         },
         {
           label: 'Altman Z-Score',
-          valA: fmtNum(mA?.metrics?.altmanZ, 2),
-          valB: fmtNum(mB?.metrics?.altmanZ, 2),
-          winner: pickMetricWinner(mA?.metrics?.altmanZ, mB?.metrics?.altmanZ),
+          valA: mA?.metrics?.leverageSector === 'financial_institution' ? 'N/A (Sector)' : fmtNum(mA?.metrics?.altmanZ, 2),
+          valB: mB?.metrics?.leverageSector === 'financial_institution' ? 'N/A (Sector)' : fmtNum(mB?.metrics?.altmanZ, 2),
+          winner: (mA?.metrics?.leverageSector === 'financial_institution' || mB?.metrics?.leverageSector === 'financial_institution')
+            ? 'tie'
+            : pickMetricWinner(mA?.metrics?.altmanZ, mB?.metrics?.altmanZ),
         },
         {
           label: 'Piotroski F-Score',

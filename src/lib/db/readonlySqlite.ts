@@ -54,6 +54,7 @@ export interface ReadonlyCandlesDbData {
   stmts: ReadonlyStatementRow[];
   fm: { forwardPe: number | null; fetchedAt: Date } | null;
   sector: string | null;
+  industry?: string | null;
   earnings?: ReadonlyCandleEarningsRow[];
   insiders?: ReadonlyCandleInsiderRow[];
 }

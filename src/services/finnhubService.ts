@@ -10,6 +10,7 @@
 import { prisma } from '@/lib/db/prisma';
 import { redisOps } from '@/lib/redis/enhancedOperations';
 import { getFinnhubClient, FinnhubMetric } from '@/lib/clients/finnhubClient';
+import { resolveForwardEarningsForSync } from '@/lib/clients/yahooConsensusClient';
 
 // Cache TTL configuration (in seconds)
 const CACHE_TTL = {
@@ -133,9 +134,23 @@ async function saveMetrics(symbol: string, metrics: FinnhubMetric): Promise<void
             week52Position = pos >= -5 && pos <= 105 ? Math.max(0, Math.min(100, pos)) : null;
         }
     }
+    // Phase C: Enrich forwardPe with time-weighted NTM consensus (handles non-calendar
+    // fiscal years like NVDA/MSFT/CRM/DELL where Finnhub forwardPE stays pinned to FY0).
+    let resolvedForwardPe = metrics.forwardPe;
+    try {
+        const fwd = await resolveForwardEarningsForSync(symbol, price ?? null, metrics.forwardPe);
+        if (fwd.status === 'ok' && fwd.forwardPe !== null) {
+            resolvedForwardPe = parseFloat(fwd.forwardPe.toFixed(4));
+        } else if (fwd.status === 'negative_eps' || fwd.status === 'zero_eps') {
+            // Loss-making / breakeven forward consensus: never store a bogus positive Forward P/E
+            resolvedForwardPe = null;
+        }
+    } catch {
+        // Non-fatal: retain Finnhub forwardPe if Yahoo consensus is temporarily unreachable
+    }
     const data = {
         peRatio: metrics.peRatio,
-        forwardPe: metrics.forwardPe,
+        forwardPe: resolvedForwardPe,
         pbRatio: metrics.pbRatio,
         psRatio: metrics.psRatio,
         evEbitda: metrics.evEbitda,

@@ -15,6 +15,12 @@
  * - Missing components stay null — never coerced to zero.
  */
 
+import {
+  computeReturnRatios,
+  findPriorYearBalanceSheet,
+  type BalanceSheetCapitalRow,
+} from '@/lib/analysis/returnRatios';
+
 export type FundamentalMetricKey =
   | 'grossMargin'
   | 'operatingMargin'
@@ -72,7 +78,6 @@ export interface FundamentalSnapshot {
 }
 
 const MS_DAY = 24 * 60 * 60 * 1000;
-const TAX_RATE = 0.21;
 
 function sum4(vals: Array<number | null | undefined>): number | null {
   let acc = 0;
@@ -97,10 +102,10 @@ function buildSnapshot(
   ocf: number | null,
   capex: number | null,
   sbc: number | null,
-  equity: number | null,
-  debt: number | null,
-  cash: number | null,
-  assets: number | null,
+  endingBs: BalanceSheetCapitalRow | null,
+  beginningBs: BalanceSheetCapitalRow | null,
+  sector?: string | null,
+  industry?: string | null,
 ): { snap: FundamentalSnapshot; rev: number | null } {
   const validRev = rev != null && Number.isFinite(rev) && rev > 0 ? rev : null;
 
@@ -135,31 +140,18 @@ function buildSnapshot(
       ? round4((fcf - sbc) / validRev)
       : null;
 
-  // Suppress ROE on negative/zero shareholder equity (meaningless/inverted sign)
-  const rawRoe =
-    ni != null && Number.isFinite(ni) && equity != null && Number.isFinite(equity) && equity > 0
-      ? ni / equity
-      : null;
-  const roe = rawRoe != null && Math.abs(rawRoe) <= 5 ? round4(rawRoe) : null;
-
-  // ROIC = NOPAT / Invested Capital (Debt + Equity - Cash)
-  const investedCapital =
-    equity != null && Number.isFinite(equity)
-      ? (debt != null && Number.isFinite(debt) ? debt : 0) +
-        equity -
-        (cash != null && Number.isFinite(cash) ? cash : 0)
-      : null;
-  const rawRoic =
-    ebit != null && Number.isFinite(ebit) && investedCapital != null && investedCapital > 0
-      ? (ebit * (1 - TAX_RATE)) / investedCapital
-      : null;
-  const roic = rawRoic != null && Math.abs(rawRoic) <= 3 ? round4(rawRoic) : null;
-
-  const rawRoa =
-    ni != null && Number.isFinite(ni) && assets != null && Number.isFinite(assets) && assets > 0
-      ? ni / assets
-      : null;
-  const roa = rawRoa != null && Math.abs(rawRoa) <= 3 ? round4(rawRoa) : null;
+  // Canonical ROIC, ROE, ROA using Average Beginning/Ending Capital (Phase D)
+  const ratios = computeReturnRatios({
+    ebit,
+    netIncome: ni,
+    endingBs,
+    beginningBs,
+    sector,
+    industry,
+  });
+  const roe = round4(ratios.roe);
+  const roic = round4(ratios.roic);
+  const roa = round4(ratios.roa);
 
   const sbcRev =
     validRev != null && sbc != null && Number.isFinite(sbc) && sbc >= 0
@@ -275,7 +267,10 @@ function buildDiscreteQuarters(
 /**
  * Build chronological TTM fundamental snapshots from raw FinancialStatement rows.
  */
-export function buildFundamentalSeries(stmts: FundamentalStatementInput[]): FundamentalSnapshot[] {
+export function buildFundamentalSeries(
+  stmts: FundamentalStatementInput[],
+  options?: { sector?: string | null; industry?: string | null },
+): FundamentalSnapshot[] {
   if (!stmts.length) return [];
 
   const annuals = stmts
@@ -289,6 +284,20 @@ export function buildFundamentalSeries(stmts: FundamentalStatementInput[]): Fund
   const uniqQ = buildDiscreteQuarters(stmts, fyMap);
 
   const combined: Array<{ t: number; rev: number | null; snap: FundamentalSnapshot; source: 'q' | 'fy' }> = [];
+
+  const toBsRow = (s: FundamentalStatementInput | null | undefined): BalanceSheetCapitalRow | null =>
+    s
+      ? {
+          endDate: s.endDate,
+          fiscalPeriod: s.fiscalPeriod,
+          fiscalYear: s.fiscalYear,
+          totalEquity: s.totalEquity ?? null,
+          totalDebt: s.totalDebt ?? null,
+          cashAndEquivalents: s.cashAndEquivalents ?? null,
+          totalAssets: s.totalAssets ?? null,
+        }
+      : null;
+  const allBsRows = stmts.map((s) => toBsRow(s)!);
 
   // Rolling 4-quarter TTM snapshots (strictly from discrete 3M quarters)
   for (let i = 3; i < uniqQ.length; i++) {
@@ -304,6 +313,8 @@ export function buildFundamentalSeries(stmts: FundamentalStatementInput[]): Fund
     const ocf = sum4(win.map((w) => w.operatingCashFlow));
     const capex = sum4(win.map((w) => (w.capex != null ? Math.abs(w.capex) : null)));
     const sbc = sum4(win.map((w) => w.sbc));
+    const endBs = toBsRow(latest);
+    const begBs = findPriorYearBalanceSheet(endBs, allBsRows);
     const built = buildSnapshot(
       latest.endDate.getTime(),
       rev,
@@ -313,10 +324,10 @@ export function buildFundamentalSeries(stmts: FundamentalStatementInput[]): Fund
       ocf,
       capex,
       sbc,
-      latest.totalEquity ?? null,
-      latest.totalDebt ?? null,
-      latest.cashAndEquivalents ?? null,
-      latest.totalAssets ?? null,
+      endBs,
+      begBs,
+      options?.sector,
+      options?.industry,
     );
     combined.push({ t: latest.endDate.getTime(), rev: built.rev, snap: built.snap, source: 'q' });
   }
@@ -326,6 +337,8 @@ export function buildFundamentalSeries(stmts: FundamentalStatementInput[]): Fund
     const t = fy.endDate.getTime();
     const hasNearbyQ = combined.some((c) => Math.abs(c.t - t) <= 45 * MS_DAY);
     if (hasNearbyQ) continue;
+    const endBs = toBsRow(fy);
+    const begBs = toBsRow(fyMap.get(fy.fiscalYear - 1));
     const built = buildSnapshot(
       t,
       fy.revenue ?? null,
@@ -335,10 +348,10 @@ export function buildFundamentalSeries(stmts: FundamentalStatementInput[]): Fund
       fy.operatingCashFlow ?? null,
       fy.capex ?? null,
       fy.sbc ?? null,
-      fy.totalEquity ?? null,
-      fy.totalDebt ?? null,
-      fy.cashAndEquivalents ?? null,
-      fy.totalAssets ?? null,
+      endBs,
+      begBs,
+      options?.sector,
+      options?.industry,
     );
     combined.push({ t, rev: built.rev, snap: built.snap, source: 'fy' });
   }

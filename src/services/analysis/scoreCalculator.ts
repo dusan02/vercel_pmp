@@ -112,7 +112,7 @@ export async function calculateScores(symbol: string, opts: CalculateScoresOptio
     }
     const tickerData = await prisma.ticker.findUnique({
         where: { symbol },
-        select: { lastPrice: true, lastMarketCap: true, sharesOutstanding: true }
+        select: { lastPrice: true, lastMarketCap: true, sharesOutstanding: true, sector: true, industry: true }
     });
 
     // Fetch Finnhub pre-computed metrics for scoring

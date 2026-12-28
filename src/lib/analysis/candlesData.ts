@@ -251,7 +251,7 @@ async function loadCandlesDbData(symbol: string, fromDate: Date): Promise<Readon
     }).catch(() => null),
     prisma.ticker.findUnique({
       where: { symbol },
-      select: { sector: true },
+      select: { sector: true, industry: true },
     }).catch(() => null),
     prisma.earningsCalendar.findMany({
       where: { ticker: symbol, date: { gte: fromDate } },
@@ -272,6 +272,7 @@ async function loadCandlesDbData(symbol: string, fromDate: Date): Promise<Readon
     stmts,
     fm,
     sector: tickerRow?.sector ?? null,
+    industry: tickerRow?.industry ?? null,
     earnings,
     insiders,
   };
@@ -489,7 +490,10 @@ async function buildCandlesPayload(symbol: string): Promise<CandlesPayload> {
       }
 
       // Attach point-in-time TTM fundamental ratios (margins, returns, growth, SBC)
-      const fundSnaps = buildFundamentalSeries(stmts);
+      const fundSnaps = buildFundamentalSeries(stmts, {
+        sector: dbData.sector,
+        industry: dbData.industry ?? null,
+      });
       if (fundSnaps.length) {
         let fi = 0;
         for (const c of candles) {

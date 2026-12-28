@@ -60,6 +60,9 @@ export interface PillarInputs {
     forwardImpliedGrowth: number | null; // percent
     // Profitability
     roic: number | null;           // decimal
+    /** True when industrial ROIC is sector-inapplicable (banks, insurers, brokers, REITs) —
+     *  re-normalizes the remaining 3 Profitability legs so those sectors aren't penalized -25 pts. */
+    roicNotApplicable?: boolean;
     roe: number | null;            // decimal
     netMargin: number | null;      // decimal
     operatingMargin: number | null;// decimal
@@ -71,6 +74,11 @@ export interface PillarInputs {
     interestCoverage: number | null;
     netCash: boolean | null;       // netDebt <= 0
     debtRatio: number | null;      // netDebt / totalAssets (only when netDebt > 0)
+    /** Sector profile for Health scoring — prevents industrial Altman Z / Current Ratio /
+     *  Deposit Interest Coverage from unfairly penalizing Banks, Insurers, and REITs. */
+    leverageSector?: 'standard' | 'financial_institution' | 'reit';
+    /** Equity / Total Assets (capital adequacy proxy for financial institutions). */
+    equityToAssets?: number | null;
     // Quality
     piotroski: number | null;      // 0–9
     beneish: number | null;        // lower = safer
@@ -322,19 +330,76 @@ export function computePillars(i: PillarInputs): PillarScores {
             leg('epsCagr5y', 'EPS CAGR 5Y', i.epsCagr5y, score(i.epsCagr5y, CAGR), pctDisplay(i.epsCagr5y)),
             leg('forwardImpliedGrowth', 'Fwd implied growth', i.forwardImpliedGrowth, score(i.forwardImpliedGrowth, FWD_GROWTH), pctDisplay(i.forwardImpliedGrowth)),
         ]),
-        profitability: assemble('profitability', 'Profitability', [
-            leg('roic', 'ROIC', i.roic, score(i.roic, ROIC), fmtPct(i.roic)),
-            leg('roe', 'ROE', i.roe, score(i.roe, ROE), fmtPct(i.roe)),
-            leg('netMargin', 'Net margin', i.netMargin, score(i.netMargin, NET_MARGIN), fmtPct(i.netMargin)),
-            leg('operatingMargin', 'Operating margin', i.operatingMargin, score(i.operatingMargin, OP_MARGIN), fmtPct(i.operatingMargin)),
-        ]),
-        health: assemble('health', 'Financial Health', [
-            leg('altmanZ', 'Altman Z', i.altmanZ, score(i.altmanZ, ALTMAN), fmtNum(i.altmanZ)),
-            leg('currentRatio', 'Current ratio', i.currentRatio, score(i.currentRatio, CURRENT_RATIO), fmtNum(i.currentRatio)),
-            leg('interestCoverage', 'Interest coverage', i.interestCoverage, interestCoveragePoints(i.interestCoverage), i.interestCoverage == null ? 'no interest expense' : `${i.interestCoverage.toFixed(1)}x`),
-            leg('balance', 'Net cash / debt', i.debtRatio, balanceSheetPoints(i.netCash, i.debtRatio),
-                i.netCash === true ? 'Net cash' : i.debtRatio == null ? 'n/a' : `Net D/A ${(i.debtRatio * 100).toFixed(0)}%`),
-        ]),
+        profitability: (() => {
+            const roeLeg = leg('roe', 'ROE', i.roe, score(i.roe, ROE), fmtPct(i.roe));
+            const nmLeg = leg('netMargin', 'Net margin', i.netMargin, score(i.netMargin, NET_MARGIN), fmtPct(i.netMargin));
+            const opLeg = leg('operatingMargin', 'Operating margin', i.operatingMargin, score(i.operatingMargin, OP_MARGIN), fmtPct(i.operatingMargin));
+            if (i.roicNotApplicable) {
+                const roicNaLeg = leg('roic', 'ROIC', null, 0, 'n/a (sector)', 'Industrial ROIC is not applicable for this sector — Profitability score is re-normalized across ROE, Net Margin, and Operating Margin.');
+                const raw3 = roeLeg.points + nmLeg.points + opLeg.points;
+                const renormScore = Math.max(0, Math.min(100, Math.round((raw3 / 75) * 100)));
+                return {
+                    key: 'profitability' as PillarKey,
+                    label: 'Profitability',
+                    score: renormScore,
+                    legs: [roicNaLeg, roeLeg, nmLeg, opLeg],
+                };
+            }
+            return assemble('profitability', 'Profitability', [
+                leg('roic', 'ROIC', i.roic, score(i.roic, ROIC), fmtPct(i.roic)),
+                roeLeg,
+                nmLeg,
+                opLeg,
+            ]);
+        })(),
+        health: (() => {
+            const icLeg = leg('interestCoverage', 'Interest coverage', i.interestCoverage, interestCoveragePoints(i.interestCoverage), i.interestCoverage == null ? 'no interest expense' : `${i.interestCoverage.toFixed(1)}x`);
+            const balLeg = leg('balance', 'Net cash / debt', i.debtRatio, balanceSheetPoints(i.netCash, i.debtRatio),
+                i.netCash === true ? 'Net cash' : i.debtRatio == null ? 'n/a' : `Net D/A ${(i.debtRatio * 100).toFixed(0)}%`);
+            if (i.leverageSector === 'financial_institution') {
+                const eqToAssetsAnchors = [[0.03, 0], [0.06, 12], [0.08, 17], [0.10, 21], [0.15, 25]] as const;
+                const capLeg = leg(
+                    'equityToAssets',
+                    'Capital ratio (Eq/Assets)',
+                    i.equityToAssets ?? null,
+                    score(i.equityToAssets ?? null, eqToAssetsAnchors),
+                    fmtPct(i.equityToAssets ?? null),
+                );
+                const roeBufLeg = leg('roeBuffer', 'Earnings buffer (ROE)', i.roe, score(i.roe, ROE), fmtPct(i.roe));
+                const azNa = leg('altmanZ', 'Altman Z', null, 0, 'n/a (sector)', 'Industrial Altman Z-Score is not applicable to financial institutions.');
+                const crNa = leg('currentRatio', 'Current ratio', null, 0, 'n/a (sector)', 'Unclassified financial balance sheet — Current Ratio is not applicable.');
+                const raw2 = capLeg.points + roeBufLeg.points;
+                const renorm = Math.max(0, Math.min(100, Math.round((raw2 / 50) * 100)));
+                return {
+                    key: 'health' as PillarKey,
+                    label: 'Financial Health',
+                    score: renorm,
+                    legs: [capLeg, roeBufLeg, azNa, crNa],
+                };
+            }
+            if (i.leverageSector === 'reit') {
+                const azNa = leg('altmanZ', 'Altman Z', null, 0, 'n/a (sector)', 'Industrial Altman Z-Score is not applicable to REITs.');
+                const crNa = leg('currentRatio', 'Current ratio', null, 0, 'n/a (sector)', 'REITs operate with low working capital — Current Ratio is not applicable.');
+                // Guard against missing interestCoverage giving a levered REIT an unearned +25 pts
+                const reitIcLeg = (i.interestCoverage == null && i.netCash !== true)
+                    ? leg('interestCoverage', 'Interest coverage', null, 0, 'n/a', 'Interest expense missing — scored conservatively rather than assuming debt-free.')
+                    : icLeg;
+                const raw2 = reitIcLeg.points + balLeg.points;
+                const renorm = Math.max(0, Math.min(100, Math.round((raw2 / 50) * 100)));
+                return {
+                    key: 'health' as PillarKey,
+                    label: 'Financial Health',
+                    score: renorm,
+                    legs: [reitIcLeg, balLeg, azNa, crNa],
+                };
+            }
+            return assemble('health', 'Financial Health', [
+                leg('altmanZ', 'Altman Z', i.altmanZ, score(i.altmanZ, ALTMAN), fmtNum(i.altmanZ)),
+                leg('currentRatio', 'Current ratio', i.currentRatio, score(i.currentRatio, CURRENT_RATIO), fmtNum(i.currentRatio)),
+                icLeg,
+                balLeg,
+            ]);
+        })(),
         quality: assemble('quality', 'Quality', [
             leg('piotroski', 'Piotroski F', i.piotroski, score(i.piotroski, PIOTROSKI), i.piotroski == null ? 'n/a' : `${i.piotroski}/9`),
             beneishLeg(i),

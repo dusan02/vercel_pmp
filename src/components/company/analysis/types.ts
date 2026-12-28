@@ -93,6 +93,29 @@ export interface AnalysisMetrics {
     fcfConversion: number | null;
     /** Own-statement EBIT / |interest expense|, Finnhub fallback. */
     interestCoverage?: number | null;
+    /** Canonical return ratios (Phase D — Average Beginning/Ending Capital, decimal e.g. 0.25 = 25%). */
+    roic?: number | null;
+    roe?: number | null;
+    roa?: number | null;
+    roicStatus?: string | null;
+    roeStatus?: string | null;
+    roaStatus?: string | null;
+    roicInapplicableReason?: string | null;
+    capitalBasis?: 'average' | 'ending_fallback' | 'unavailable' | null;
+    /** Canonical PEG, 3Y EPS CAGR, FCF/Share, Sector Gating & Margin Trends (Phases E–J). */
+    epsCagr3y?: number | null;
+    trailingPeg?: number | null;
+    forwardPeg?: number | null;
+    canonicalPeg?: number | null;
+    pegBasis?: 'forward' | 'trailing' | 'unavailable' | null;
+    fcfPerShare?: number | null;
+    fcfComparable?: boolean;
+    cashConversionQuality?: string | null;
+    leverageSector?: 'standard' | 'financial_institution' | 'reit' | null;
+    operatingMarginAvg5y?: number | null;
+    operatingExpansionBps?: number | null;
+    grossExpansionBps?: number | null;
+    operatingMarginTrend?: 'expanding' | 'stable' | 'contracting' | 'unavailable' | null;
 }
 
 

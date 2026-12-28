@@ -123,7 +123,7 @@ export async function computeMetrics(symbol: string, tickerRecord?: any) {
     // mixing the two produced the KKR 23-vs-26 health divergence.
     const tickerForDerive = tickerRecord ?? await prisma.ticker.findUnique({
         where: { symbol },
-        select: { lastPrice: true, lastMarketCap: true, sharesOutstanding: true },
+        select: { lastPrice: true, lastMarketCap: true, sharesOutstanding: true, sector: true, industry: true },
     });
     const deriveArgs = {
         stmts,
@@ -132,6 +132,8 @@ export async function computeMetrics(symbol: string, tickerRecord?: any) {
                 lastPrice: tickerForDerive.lastPrice ?? null,
                 lastMarketCap: tickerForDerive.lastMarketCap ?? null,
                 sharesOutstanding: tickerForDerive.sharesOutstanding ?? null,
+                sector: tickerForDerive.sector ?? null,
+                industry: tickerForDerive.industry ?? null,
             }
             : null,
         finnhubMetrics,
@@ -370,7 +372,28 @@ export async function computeMetrics(symbol: string, tickerRecord?: any) {
             forwardImpliedGrowth,
             fcfMargin: d.fcfMargin,
             fcfConversion: d.fcfConversion,
-            interestCoverage
+            interestCoverage,
+            roic: d.roic,
+            roe: d.roe,
+            roa: d.roa,
+            roicStatus: d.roicStatus,
+            roeStatus: d.roeStatus,
+            roaStatus: d.roaStatus,
+            roicInapplicableReason: d.roicInapplicableReason,
+            capitalBasis: d.capitalBasis,
+            epsCagr3y: d.epsCagr3y,
+            trailingPeg: d.trailingPeg,
+            forwardPeg: d.forwardPeg,
+            canonicalPeg: d.canonicalPeg,
+            pegBasis: d.pegBasis,
+            fcfPerShare: d.fcfPerShare,
+            fcfComparable: d.fcfComparable,
+            cashConversionQuality: d.cashConversionQuality,
+            leverageSector: d.leverageSector,
+            operatingMarginAvg5y: d.operatingMarginAvg5y,
+            operatingExpansionBps: d.operatingExpansionBps,
+            grossExpansionBps: d.grossExpansionBps,
+            operatingMarginTrend: d.operatingMarginTrend,
         },
         valuationHistoryStats,
         pillars,

@@ -23,6 +23,18 @@
 
 import { computeTTM, isAnnualPeriod, type TTMResult } from '@/lib/utils/ttm';
 import { summarizeLossYears } from '@/lib/utils/analysisMath';
+import { computeNtmConsensus } from '@/lib/analysis/forwardEarnings';
+import {
+    computeReturnRatios,
+    findPriorYearBalanceSheet,
+    type CapitalBasis,
+    type ReturnRatioStatus,
+    type RoicInapplicableReason,
+} from '@/lib/analysis/returnRatios';
+import { classifyLeverageSector, type LeverageSectorProfile } from '@/lib/analysis/debtAndLiquidity';
+import { computeEpsCagr, computePegMetrics, type PegBasis } from '@/lib/analysis/pegAndGrowth';
+import { computeFreeCashFlowMetrics, type CashConversionQuality } from '@/lib/analysis/freeCashFlow';
+import { computeMarginTrends, type MarginTrend } from '@/lib/analysis/margins';
 import { sanitizeCashAndEquivalents, deriveEffectiveTotalLiabilities } from './financialsExtraction';
 import { isSuspiciousShareCount } from '@/lib/utils/shareCount';
 import { formatOrdinal } from '@/lib/utils/format';
@@ -67,6 +79,8 @@ export interface PillarTickerData {
     /** Stored in BILLIONS — multiply by 1e9 before use. */
     lastMarketCap: number | null;
     sharesOutstanding: number | null;
+    sector?: string | null;
+    industry?: string | null;
 }
 
 export interface PillarFinnhubMetrics {
@@ -171,7 +185,20 @@ export interface PillarDerivation {
     beneishScore: number | null;
     revenueCagr: number | null;
     netIncomeCagr: number | null;
+    epsCagr3y: number | null;
     epsCagr5y: number | null;
+    trailingPeg: number | null;
+    forwardPeg: number | null;
+    canonicalPeg: number | null;
+    pegBasis: PegBasis;
+    fcfPerShare: number | null;
+    fcfComparable: boolean;
+    cashConversionQuality: CashConversionQuality;
+    leverageSector: LeverageSectorProfile;
+    operatingMarginAvg5y: number | null;
+    operatingExpansionBps: number | null;
+    grossExpansionBps: number | null;
+    operatingMarginTrend: MarginTrend;
     interestCoverage: number | null;
     debtRepaymentYears: number | null;
     fcf: number | null;
@@ -192,6 +219,13 @@ export interface PillarDerivation {
     peVsMedian10yPct: number | null;
     priceToCash: number | null;
     roic: number | null;             // persisted basis (decimal → %×100 at write)
+    roe: number | null;              // canonical decimal (average equity)
+    roa: number | null;              // canonical decimal (average total assets)
+    roicStatus: ReturnRatioStatus;
+    roeStatus: ReturnRatioStatus;
+    roaStatus: ReturnRatioStatus;
+    roicInapplicableReason: RoicInapplicableReason | null;
+    capitalBasis: CapitalBasis;
     insufficientData: boolean;
     // Derived internals callers still need for display/verdict assembly
     latestStmt: PillarStmt | null;
@@ -411,15 +445,23 @@ export function derivePillarInputs(args: DerivePillarInputsArgs): PillarDerivati
     const pillarOpMargin = (ttmEbit !== null && ttmRevenue !== null && ttmRevenue > 0)
         ? ttmEbit / ttmRevenue
         : fhOpMargin;
-    const investedCapital = bsStmt
-        ? (bsStmt.totalEquity || 0) + (bsStmt.totalDebt || 0) - (effectiveCash || 0)
-        : null;
-    const pillarRoic = (ttmEbit !== null && investedCapital !== null && investedCapital > 0)
-        ? (ttmEbit * 0.79) / investedCapital  // NOPAT ≈ EBIT × (1 − 21% tax)
-        : null;
-    const pillarRoe = (bsStmt?.totalEquity && bsStmt.totalEquity > 0)
-        ? (ttmNetIncome !== null ? ttmNetIncome / bsStmt.totalEquity : fhRoe)
-        : null;
+    const priorYearBs = findPriorYearBalanceSheet(bsStmt, stmts);
+    const returnRatios = computeReturnRatios({
+        ebit: ttmEbit,
+        netIncome: ttmNetIncome,
+        endingBs: bsStmt,
+        beginningBs: priorYearBs,
+        sector: tickerData?.sector,
+        industry: tickerData?.industry,
+    });
+    const investedCapital = returnRatios.avgInvestedCapital;
+    const pillarRoic = returnRatios.roic;
+    // Negative equity suppresses ROE (never fall back to positive Finnhub ROE).
+    // When own TTM ROE is unavailable on positive equity, allow Finnhub fallback.
+    const pillarRoe = returnRatios.roeStatus === 'negative_equity'
+        ? null
+        : (returnRatios.roe ?? fhRoe);
+    const canonicalRoa = returnRatios.roa;
 
     // ─── PILLAR INPUTS: Valuation ────────────────────────────────────────
     // Keep netIncomeCommon synchronized to the exact same period/statement as
@@ -712,17 +754,79 @@ export function derivePillarInputs(args: DerivePillarInputsArgs): PillarDerivati
         }
     }
 
-    // Forward implied 1Y growth — same sanity rules in both paths: floor
-    // forwardPe at 1 (garbage guard) and strip the non-operating EPS excess
-    // above EBIT so a GAAP windfall can't invert the growth rate.
-    const forwardPe = (finnhubMetrics?.forwardPe != null && finnhubMetrics.forwardPe >= 1)
-        ? finnhubMetrics.forwardPe : null;
+    // Forward P/E, NTM EPS & implied 1Y growth — canonical engine (Phase C).
+    // Floors forwardPe at 1, caps at 500, rejects stale/negative-EPS artifacts,
+    // and strips non-operating GAAP windfall excess above EBIT for fallback growth.
     const recurringEpsForFwd = (ttmEbit !== null && ttmEbit > 0 && effectiveNetIncome !== null && effectiveNetIncome > ttmEbit * 1.05 && currentShareCount !== null && currentShareCount > 0)
         ? ttmEbit / currentShareCount
         : currentEps;
-    const forwardImpliedGrowth = (forwardPe !== null && forwardPe > 0 && currentPrice > 0 && recurringEpsForFwd !== null && recurringEpsForFwd > 0)
-        ? ((currentPrice / forwardPe) / recurringEpsForFwd - 1) * 100
-        : null;
+    const forwardRes = computeNtmConsensus({
+        currentPrice,
+        finnhubForwardPe: finnhubMetrics?.forwardPe ?? null,
+        recurringTtmEps: recurringEpsForFwd,
+    });
+    const forwardPe = forwardRes.forwardPe;
+    const forwardImpliedGrowth = forwardRes.forwardImpliedGrowth;
+
+    // Canonical 3Y EPS CAGR, PEG (Trailing & Forward), FCF, Margin Trends, and Leverage Sector (Phases E–J)
+    const saneAnnualEpsRows = annualStmts
+        .filter((s): s is typeof s & { fiscalYear: number } => s.fiscalYear != null)
+        .map((s) => ({
+            fiscalYear: s.fiscalYear,
+            netIncomeCommon: s.netIncomeCommon ?? null,
+            netIncome: s.netIncome,
+            sharesOutstanding: saneAnnualShares(s),
+        }));
+    const epsCagr3yRes = computeEpsCagr(saneAnnualEpsRows, 3);
+    const epsCagr3y = epsCagr3yRes.cagrPct;
+
+    const pegRes = computePegMetrics({
+        trailingPe: currentPe,
+        forwardPe,
+        trailingEps: currentEps,
+        forwardEps: forwardRes.ntmEps,
+        forwardEpsGrowthPct: forwardImpliedGrowth,
+        epsCagr3yPct: epsCagr3y,
+        epsCagr5yPct: epsCagr5y,
+        revenueCagr5yPct: revenueCagr,
+    });
+
+    const fcfRes = computeFreeCashFlowMetrics({
+        operatingCashFlow: ttmOcf,
+        capex: ttmCapex,
+        sbc: ttmSbc,
+        revenue: ttmRevenue,
+        netIncome: ttmNetIncome,
+        marketCap: mcapNow,
+        sharesOutstanding: currentShareCount,
+        sector: tickerData?.sector ?? null,
+        industry: tickerData?.industry ?? null,
+    });
+
+    const marginTrends = computeMarginTrends(
+        {
+            periodType: 'ttm',
+            revenue: ttmRevenue,
+            grossProfit: ttm.grossProfit,
+            ebit: ttmEbit,
+            netIncome: ttmNetIncome,
+            operatingCashFlow: ttmOcf,
+            capex: ttmCapex,
+        },
+        annualStmts
+            .filter((s): s is typeof s & { fiscalYear: number } => s.fiscalYear != null)
+            .map((s) => ({
+                fiscalYear: s.fiscalYear,
+                periodType: 'annual' as const,
+                revenue: s.revenue,
+                grossProfit: s.grossProfit,
+                ebit: s.ebit,
+                netIncome: s.netIncome,
+                operatingCashFlow: s.operatingCashFlow,
+                capex: s.capex,
+            })),
+    );
+    const leverageSector = classifyLeverageSector(tickerData?.sector, tickerData?.industry);
 
     // 0 statements with fundamentals ≠ weak fundamentals — ADR/foreign names
     // Finnhub doesn't cover (TSM, NVO, BABA) render as "insufficient data".
@@ -750,6 +854,7 @@ export function derivePillarInputs(args: DerivePillarInputsArgs): PillarDerivati
         epsCagr5y,
         forwardImpliedGrowth,
         roic: pillarRoic,
+        roicNotApplicable: returnRatios.roicStatus === 'not_applicable_sector',
         roe: pillarRoe,
         netMargin: pillarNetMargin,
         operatingMargin: pillarOpMargin,
@@ -758,6 +863,10 @@ export function derivePillarInputs(args: DerivePillarInputsArgs): PillarDerivati
         interestCoverage,
         netCash,
         debtRatio: netDebtRatio,
+        leverageSector,
+        equityToAssets: (bsStmt?.totalEquity != null && bsStmt?.totalAssets != null && bsStmt.totalAssets > 0)
+            ? bsStmt.totalEquity / bsStmt.totalAssets
+            : null,
         piotroski: piotroskiScore,
         beneish: beneishScore,
         fcfConversion,
@@ -775,12 +884,33 @@ export function derivePillarInputs(args: DerivePillarInputsArgs): PillarDerivati
     return {
         pillarsInput, pillars,
         altmanZ, piotroskiScore, beneishScore, revenueCagr, netIncomeCagr,
-        epsCagr5y, interestCoverage, debtRepaymentYears, fcf, fcfMargin,
+        epsCagr3y, epsCagr5y,
+        trailingPeg: pegRes.trailingPeg,
+        forwardPeg: pegRes.forwardPeg,
+        canonicalPeg: pegRes.canonicalPeg,
+        pegBasis: pegRes.basis,
+        fcfPerShare: fcfRes.fcfPerShare,
+        fcfComparable: fcfRes.comparable,
+        cashConversionQuality: fcfRes.cashConversionQuality,
+        leverageSector,
+        operatingMarginAvg5y: marginTrends.avg5y.operatingMargin ?? marginTrends.avg3y.operatingMargin,
+        operatingExpansionBps: marginTrends.operatingExpansionBps,
+        grossExpansionBps: marginTrends.grossExpansionBps,
+        operatingMarginTrend: marginTrends.operatingTrend,
+        interestCoverage, debtRepaymentYears, fcf, fcfMargin,
         fcfConversion, marginStability, negativeNiYears,
         humanDebtInfo, humanPeInfo,
         pePercentile, peMedian, peForPct, peDistortedNow,
         psPercentile, peVsMedian1yPct, peVsMedian3yPct, peVsMedian5yPct, peVsMedian10yPct, priceToCash,
-        roic: pillarRoic, insufficientData,
+        roic: pillarRoic,
+        roe: pillarRoe,
+        roa: canonicalRoa,
+        roicStatus: returnRatios.roicStatus,
+        roeStatus: returnRatios.roeStatus,
+        roaStatus: returnRatios.roaStatus,
+        roicInapplicableReason: returnRatios.roicInapplicableReason,
+        capitalBasis: returnRatios.capitalBasis,
+        insufficientData,
         latestStmt, bsStmt, annualStmts, ttm, moatDerived,
         currentPrice, marketCap, mcapNow, currentShareCount,
         currentPe, peRatioBasis, currentEps, currentPs, currentEvEbit, currentEvSales, cashPerShare, bookValuePerShare, currentFcfYield,
