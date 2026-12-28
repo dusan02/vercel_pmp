@@ -98,6 +98,158 @@ export function sanitizeCashAndEquivalents(
     return out;
 }
 
+const NON_CURRENT_OR_EXCLUDED_CASH_RE =
+    /noncurrent|non[- ]?current|long[- ]?term|non[- ]?marketable|nonmarketable|restricted|collateral|pledged|receivable|inventory|inventories|prepaid|tax|derivative|hedg|contract|deferred|other\s+current|total\s+current|goodwill|intangible|property|lease/i;
+
+const EXTENSION_MARKETABLE_SEC_RE =
+    /marketable\s*(debt|equity)?\s*securit|short[- ]?term\s*invest|debt\s*securit.*available\s*for\s*sale|available\s*for\s*sale.*securit|time\s*deposit/i;
+
+/**
+ * Extract Cash & Current Marketable Securities from a Balance Sheet (`report.bs`)
+ * with strict accounting boundaries:
+ *
+ * - Tier 1: Combined Cash + Marketable Securities / Short-Term Investments tag (returns immediately).
+ * - Tier 2: Unified standalone Cash & Cash Equivalents (prevents Tier 2/3 bug where small
+ *           ShortTermInvestments caused restricted/combined cash fallback to be skipped, e.g. SBUX).
+ * - Tier 3a: Combined Current Marketable Securities / ST Investments subtotal (prevents double counting).
+ * - Tier 3b: Mutually exclusive Current Debt Securities + Current Equity Securities (e.g. NVDA Q3 FY27).
+ *            Ambiguous tags without "Current" in their XBRL name (`EquitySecuritiesFvNi`) are ONLY
+ *            accepted when positioned strictly above `us-gaap_AssetsCurrent`.
+ * - Tier 3c: Safe company-extension fallback (e.g. `klac_DebtSecuritiesAvailableForSaleAndEquitySecuritiesFairValue`)
+ *            ONLY when Tier 3a & 3b are absent AND positioned strictly above `us-gaap_AssetsCurrent`.
+ * - Tier 4: Enforces `cashAndEquivalents <= currentAssets` (and `<= totalAssets`). Never includes Noncurrent.
+ */
+export function extractCashAndMarketableSecurities(
+    report: any,
+    currentAssets: number | null,
+    totalAssets?: number | null,
+): number | null {
+    if (!report || typeof report !== 'object') return null;
+    const bs: any[] = Array.isArray(report.bs) ? report.bs : [];
+    if (bs.length === 0) return null;
+
+    // Tier 1: Combined cash + marketable securities / short-term investments tag.
+    const combinedCashAndSt = extract(report, 'bs', [
+        'us-gaap_CashCashEquivalentsAndMarketableSecuritiesCurrent',
+        'us-gaap_CashCashEquivalentsAndMarketableSecurities',
+        'us-gaap_CashCashEquivalentsAndShortTermInvestments',
+        'us-gaap_CashAndShortTermInvestments',
+    ]);
+    if (combinedCashAndSt !== null && Number.isFinite(combinedCashAndSt) && combinedCashAndSt >= 0) {
+        return sanitizeCashAndEquivalents(combinedCashAndSt, currentAssets, totalAssets);
+    }
+
+    // Locate the Current Assets boundary on classified balance sheets.
+    const assetsCurrentIdx = bs.findIndex((item: any) => {
+        const c = typeof item?.concept === 'string' ? item.concept : '';
+        return c === 'us-gaap_AssetsCurrent' || c === 'AssetsCurrent';
+    });
+    const hasCurrentSection = assetsCurrentIdx > 0;
+
+    // Tier 2: Unified standalone Cash & Cash Equivalents (checked BEFORE ST investments).
+    const cashOnly = extract(report, 'bs', [
+        'us-gaap_CashAndCashEquivalentsAtCarryingValue',
+        'us-gaap_Cash',
+        'us-gaap_CashEquivalentsAtCarryingValue',
+        'us-gaap_CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents',
+    ]);
+
+    // Tier 3a: Combined Current Marketable Securities / Short-Term Investments subtotal.
+    // These tags are explicitly Current/Short-Term by XBRL definition, so they are searched
+    // across the full BS array (even if a test or filing orders AssetsCurrent differently).
+    // Checking this before 3b prevents double-counting when a filer reports both a combined
+    // subtotal and individual debt/equity breakdown tags.
+    let stInvestments = extract(report, 'bs', [
+        'us-gaap_MarketableSecuritiesCurrent',
+        'us-gaap_ShortTermInvestments',
+        'us-gaap_OtherShortTermInvestments',
+        'us-gaap_AvailableForSaleSecuritiesCurrent',
+        'us-gaap_TradingSecuritiesCurrent',
+    ]);
+    if (stInvestments !== null && (!Number.isFinite(stInvestments) || stInvestments < 0)) {
+        stInvestments = null;
+    }
+
+    // Tier 3b: Mutually exclusive Current Debt Securities + Current Equity Securities.
+    if (stInvestments === null) {
+        const currentDebtSec = extract(report, 'bs', [
+            'us-gaap_DebtSecuritiesCurrent',
+            'us-gaap_AvailableForSaleSecuritiesDebtSecuritiesCurrent',
+            'us-gaap_DebtSecuritiesAvailableForSaleCurrent',
+            'us-gaap_HeldToMaturitySecuritiesCurrent',
+        ]);
+
+        let currentEquitySec = extract(report, 'bs', [
+            'us-gaap_EquitySecuritiesFvNiCurrent',
+            'us-gaap_MarketableEquitySecuritiesCurrent',
+        ]);
+        // `us-gaap_EquitySecuritiesFvNi` omits "Current" in its XBRL concept name (e.g. NVDA Q3 FY27).
+        // Only accept it when it explicitly appears inside the Current Assets section (above AssetsCurrent)
+        // and its label does not indicate non-current / non-marketable holdings.
+        if (currentEquitySec === null && hasCurrentSection) {
+            const eqItem = bs.slice(0, assetsCurrentIdx).find((item: any) => {
+                if (!item || !isValidValue(item.value)) return false;
+                const c = typeof item.concept === 'string' ? item.concept : '';
+                if (c !== 'us-gaap_EquitySecuritiesFvNi' && c !== 'EquitySecuritiesFvNi') return false;
+                const label = typeof item.label === 'string' ? item.label : '';
+                return !NON_CURRENT_OR_EXCLUDED_CASH_RE.test(label);
+            });
+            if (eqItem) {
+                const v = Number(eqItem.value);
+                if (Number.isFinite(v) && v > 0) currentEquitySec = v;
+            }
+        }
+
+        const validDebt = currentDebtSec !== null && Number.isFinite(currentDebtSec) && currentDebtSec > 0 ? currentDebtSec : null;
+        const validEquity = currentEquitySec !== null && Number.isFinite(currentEquitySec) && currentEquitySec > 0 ? currentEquitySec : null;
+        if (validDebt !== null || validEquity !== null) {
+            stInvestments = (validDebt ?? 0) + (validEquity ?? 0);
+        }
+    }
+
+    // Tier 3c: Safe company-extension tag fallback (e.g. `klac_DebtSecuritiesAvailableForSaleAndEquitySecuritiesFairValue`).
+    // Only runs when no standard Tier 3a/3b tag matched AND we have an explicit Current Assets boundary.
+    if (stInvestments === null && hasCurrentSection) {
+        const extItem = bs.slice(0, assetsCurrentIdx).find((item: any) => {
+            if (!item || !isValidValue(item.value)) return false;
+            const c = typeof item.concept === 'string' ? item.concept : '';
+            if (!c || c.startsWith('us-gaap_') || c.startsWith('dei_') || !c.includes('_')) return false;
+            const label = typeof item.label === 'string' ? item.label : '';
+            if (NON_CURRENT_OR_EXCLUDED_CASH_RE.test(c) || NON_CURRENT_OR_EXCLUDED_CASH_RE.test(label)) {
+                return false;
+            }
+            if (!EXTENSION_MARKETABLE_SEC_RE.test(c) && !EXTENSION_MARKETABLE_SEC_RE.test(label)) {
+                return false;
+            }
+            const v = Number(item.value);
+            return Number.isFinite(v) && v > 0;
+        });
+        if (extItem) {
+            stInvestments = Number(extItem.value);
+        }
+    }
+
+    let cashAndEquivalents: number | null = null;
+    if (cashOnly !== null || stInvestments !== null) {
+        cashAndEquivalents = (cashOnly ?? 0) + (stInvestments ?? 0);
+    }
+
+    // Tier 4: Accounting invariant — cash & short-term investments cannot exceed Current Assets.
+    if (
+        cashAndEquivalents !== null &&
+        currentAssets !== null &&
+        currentAssets > 0 &&
+        cashAndEquivalents > currentAssets
+    ) {
+        if (cashOnly !== null && cashOnly >= 0 && cashOnly <= currentAssets) {
+            cashAndEquivalents = cashOnly;
+        } else {
+            cashAndEquivalents = currentAssets;
+        }
+    }
+    return sanitizeCashAndEquivalents(cashAndEquivalents, currentAssets, totalAssets);
+}
+
 /**
  * Derive Total Liabilities via the balance-sheet accounting identity
  * (Assets − Stockholders' Equity) when a filer omits the standalone
@@ -678,52 +830,8 @@ export function extractFinancialsFromReport(report: any, options: ExtractionOpti
         ]);
     }
 
-    // ── 12. Cash and Equivalents ──
-    // Tier 1: Combined cash + marketable securities / short-term investments tag.
-    let cashAndEquivalents = extract(report, 'bs', [
-        'us-gaap_CashCashEquivalentsAndMarketableSecuritiesCurrent',
-        'us-gaap_CashCashEquivalentsAndMarketableSecurities',
-        'us-gaap_CashCashEquivalentsAndShortTermInvestments',
-        'us-gaap_CashAndShortTermInvestments',
-    ]);
-    // Tier 2: Separate cash + first matching current marketable-securities tag
-    // (never sum overlapping synonyms or prefix/bare variants of the same concept).
-    const cashOnly = extract(report, 'bs', [
-        'us-gaap_CashAndCashEquivalentsAtCarryingValue',
-    ]);
-    if (cashAndEquivalents === null) {
-        const stInvestments = extract(report, 'bs', [
-            'us-gaap_MarketableSecuritiesCurrent',
-            'us-gaap_ShortTermInvestments',
-            'us-gaap_AvailableForSaleSecuritiesDebtSecuritiesCurrent',
-            'us-gaap_OtherShortTermInvestments',
-        ]);
-        if (cashOnly !== null || stInvestments !== null) {
-            cashAndEquivalents = (cashOnly ?? 0) + (stInvestments ?? 0);
-        }
-    }
-    // Tier 3: Minimal cash-only fallback.
-    if (cashAndEquivalents === null) {
-        cashAndEquivalents = extract(report, 'bs', [
-            'us-gaap_Cash',
-            'us-gaap_CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents',
-            'us-gaap_CashEquivalentsAtCarryingValue',
-        ]);
-    }
-    // Accounting invariant: cash & short-term investments cannot exceed Current Assets.
-    if (
-        cashAndEquivalents !== null &&
-        currentAssets !== null &&
-        currentAssets > 0 &&
-        cashAndEquivalents > currentAssets
-    ) {
-        if (cashOnly !== null && cashOnly >= 0 && cashOnly <= currentAssets) {
-            cashAndEquivalents = cashOnly;
-        } else {
-            cashAndEquivalents = currentAssets;
-        }
-    }
-    cashAndEquivalents = sanitizeCashAndEquivalents(cashAndEquivalents, currentAssets, totalAssets);
+    // ── 12. Cash and Current Marketable Securities ──
+    const cashAndEquivalents = extractCashAndMarketableSecurities(report, currentAssets, totalAssets);
 
     // ── 13. Net PPE (includes ASC 842 combined PP&E + finance lease ROU tag used by MU, META, etc.) ──
     const netPPE = extract(report, 'bs', [
