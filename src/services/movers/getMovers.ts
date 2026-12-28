@@ -20,12 +20,14 @@ import { resolveTickerIdentity } from '@/lib/utils/tickerIdentity';
 import { calculatePercentChange } from '@/lib/utils/priceResolver';
 import { analyzeMovers, MoverAnalysis } from '@/services/movers/analyze';
 import { getCachedData, setCachedData } from '@/lib/redis/operations';
+import { classifyAsset, type AssetClass } from '@/lib/universe/assetClassification';
 
 export interface MoverRecord {
     symbol: string;
     name: string | null;
     logoUrl: string | null;
     sector: string | null;
+    assetClass?: AssetClass;
     lastPrice: number;
     lastChangePct: number;
     lastVolume: number | null;
@@ -113,6 +115,7 @@ async function computeMoversData(limit: number, minZScore: number): Promise<Move
         symbol: true,
         name: true,
         sector: true,
+        assetType: true,
         lastPrice: true,
         lastChangePct: true,
         lastVolume: true,
@@ -274,6 +277,12 @@ async function computeMoversData(limit: number, minZScore: number): Promise<Move
             : (m.lastChangePct || pct.changePct || 0);
 
         const identity = resolveTickerIdentity(m.symbol, m.name, m.sector, null);
+        const assetClass = classifyAsset({
+            symbol: m.symbol,
+            assetType: m.assetType,
+            name: identity.name,
+            sector: identity.sector,
+        });
         return {
             symbol: m.symbol,
             name: identity.name,
@@ -283,6 +292,7 @@ async function computeMoversData(limit: number, minZScore: number): Promise<Move
             // different logo than the stocks table.
             logoUrl: null,
             sector: identity.sector,
+            assetClass,
             lastPrice: currentPrice,
             lastChangePct,
             lastVolume: m.lastVolume ?? null,
@@ -308,8 +318,10 @@ async function computeMoversData(limit: number, minZScore: number): Promise<Move
     const MIN_FRESH_MOVE_PCT = 1.5;
     const MIN_FRESH_MCAP_DIFF = 1.0;
     const significantMovers = enrichedMovers.filter(m =>
-        Math.abs(m.lastChangePct || 0) >= MIN_FRESH_MOVE_PCT ||
-        Math.abs(m.marketCapDiff || 0) >= MIN_FRESH_MCAP_DIFF
+        m.assetClass !== 'PRIVATE_PRE_IPO' && (
+            Math.abs(m.lastChangePct || 0) >= MIN_FRESH_MOVE_PCT ||
+            Math.abs(m.marketCapDiff || 0) >= MIN_FRESH_MCAP_DIFF
+        )
     );
 
     // ── Step 5: Sort by combined significance score ───────────────────────

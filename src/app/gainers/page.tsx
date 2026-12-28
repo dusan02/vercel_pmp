@@ -2,15 +2,15 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { generatePageMetadata } from '@/lib/seo/metadata';
 import { detectSession, getSessionDateStr, mapToRedisSession } from '@/lib/utils/timeUtils';
-import { formatCompactNumber, formatMarketCapDiff, formatPercent, formatPrice } from '@/lib/utils/heatmapFormat';
-import { formatSectorName } from '@/lib/utils/format';
+import { formatPercent } from '@/lib/utils/heatmapFormat';
 import { getManyLastWithDate, getRankedSymbols } from '@/lib/redis/ranking';
 import { prisma } from '@/lib/db/prisma';
 import { SsrMoverLinks } from '@/components/seo/SsrMoverLinks';
 import { getEligibleAnalysisSet } from '@/lib/seo/eligibleTickers';
 import { getPremarketDateSummaries } from '@/lib/seo/premarketArchive';
-import { StandaloneHeader } from '@/components/StandaloneHeader';
 import { SsrFreshnessGuard } from '@/components/SsrFreshnessGuard';
+import { classifyAsset } from '@/lib/universe/assetClassification';
+import { RankedMoversTable, type RankedMoverRow } from '@/components/movers/RankedMoversTable';
 
 export const revalidate = 60;
 
@@ -29,18 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-type Row = {
-  symbol: string;
-  name?: string | undefined;
-  sector?: string | undefined;
-  price?: number | undefined;
-  changePct?: number | undefined;
-  marketCapDiff?: number | undefined;
-  volume?: number | null;
-  rvol?: number | null;
-};
-
-async function getRows(limit: number): Promise<Row[]> {
+async function getRows(limit: number): Promise<RankedMoverRow[]> {
   const detected = detectSession();
   const mapped =
     detected === 'closed' ? 'after' : (detected as 'pre' | 'live' | 'after');
@@ -65,6 +54,7 @@ async function getRows(limit: number): Promise<Row[]> {
         symbol: true,
         name: true,
         sector: true,
+        assetType: true,
         lastPrice: true,
         lastChangePct: true,
         lastMarketCapDiff: true,
@@ -74,13 +64,16 @@ async function getRows(limit: number): Promise<Row[]> {
     }).catch(() => []),
   ]);
 
-  const bySymbol = new Map<string, Row>();
+  const bySymbol = new Map<string, RankedMoverRow>();
   for (const t of dbTickers) {
     if (!t.name || t.lastChangePct == null || t.lastChangePct <= 0.01) continue;
+    const assetClass = classifyAsset({ symbol: t.symbol, assetType: t.assetType, name: t.name, sector: t.sector });
+    if (assetClass === 'PRIVATE_PRE_IPO') continue;
     bySymbol.set(t.symbol, {
       symbol: t.symbol,
       name: t.name,
       sector: t.sector ?? undefined,
+      assetClass,
       price: t.lastPrice ?? undefined,
       changePct: t.lastChangePct,
       marketCapDiff: t.lastMarketCapDiff ?? undefined,
@@ -97,10 +90,15 @@ async function getRows(limit: number): Promise<Row[]> {
       const d = last.get(symbol);
       if (!d || typeof d.change_pct !== 'number' || d.change_pct <= 0.01 || !(d.p > 0.01)) continue;
       const existing = bySymbol.get(symbol);
+      const name = d.name || existing?.name;
+      const sector = d.sector || existing?.sector;
+      const assetClass = existing?.assetClass ?? classifyAsset({ symbol, name: name ?? null, sector: sector ?? null });
+      if (assetClass === 'PRIVATE_PRE_IPO') continue;
       bySymbol.set(symbol, {
         symbol,
-        name: d.name || existing?.name,
-        sector: d.sector || existing?.sector,
+        name,
+        sector,
+        assetClass,
         price: d.p,
         changePct: d.change_pct,
         marketCapDiff: typeof d.cap_diff === 'number' ? d.cap_diff : existing?.marketCapDiff,
@@ -140,17 +138,16 @@ export default async function GainersPage() {
   return (
     <div className="min-h-screen bg-white dark:bg-slate-900">
         <SsrFreshnessGuard renderedAt={renderedAt} maxAgeMs={90_000} refreshIntervalMs={60_000} />
-        <StandaloneHeader />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListSchema) }}
       />
-      <div className="container mx-auto py-8 px-4">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
+      <div className="container mx-auto py-6 sm:py-8 px-3 sm:px-4">
+        <div className="mb-6">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
             Top Premarket Gainers Today ({today})
           </h1>
-          <p className="mt-3 text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed">
+          <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed">
             The strongest movers by percentage change for the current market session.
             {topGainer && ` Leading today's gainers is ${topGainer.name ?? topGainer.symbol} (${topGainer.symbol}), up ${formatPercent(topGainer.changePct ?? 0)} in pre-market trading.`}
             {' '}For the full two-sided view including losers, use{' '}
@@ -163,80 +160,11 @@ export default async function GainersPage() {
         {/* SSR discovery section — shares canonical rows with intro and table */}
         <SsrMoverLinks direction="gainers" limit={25} title="Today's Top Gainers — Stock Analysis" items={rows} />
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 dark:bg-slate-950">
-                <tr className="text-left text-slate-600 dark:text-slate-400">
-                  <th className="px-3 sm:px-4 py-2">Ticker</th>
-                  <th className="px-4 py-2 hidden sm:table-cell">Company</th>
-                  <th className="px-4 py-2 hidden md:table-cell">Sector</th>
-                  <th className="px-3 sm:px-4 py-2 text-right">Price</th>
-                  <th className="px-3 sm:px-4 py-2 text-right">% Change</th>
-                  <th className="px-3 sm:px-4 py-2 text-right">Vol</th>
-                  <th className="px-4 py-2 text-right hidden sm:table-cell">MCap Δ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => {
-                  const pct = r.changePct ?? 0;
-                  const sector = r.sector || 'Other';
-                  return (
-                    <tr
-                      key={r.symbol}
-                      className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50/60 dark:hover:bg-slate-950/60"
-                    >
-                      <td className="px-3 sm:px-4 py-2 font-semibold">
-                        {eligibleAnalysis.has(r.symbol) ? (
-                          <Link className="hover:underline" href={`/analysis/${r.symbol}`}>
-                            {r.symbol}
-                          </Link>
-                        ) : (
-                          <span>{r.symbol}</span>
-                        )}
-                        {r.name && <div className="sm:hidden text-[11px] font-normal text-slate-400 truncate max-w-[115px]">{r.name}</div>}
-                      </td>
-                      <td className="px-4 py-2 text-slate-700 dark:text-slate-300 hidden sm:table-cell">{r.name ?? ''}</td>
-                      <td className="px-4 py-2 hidden md:table-cell">
-                        <Link
-                          className="text-slate-700 dark:text-slate-300 hover:underline"
-                          href={`/sectors/${encodeURIComponent(sector)}`}
-                        >
-                          {formatSectorName(sector)}
-                        </Link>
-                      </td>
-                      <td className="px-3 sm:px-4 py-2 text-right tabular-nums text-slate-700 dark:text-slate-300">
-                        {formatPrice(r.price)}
-                      </td>
-                      <td className="px-3 sm:px-4 py-2 text-right tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
-                        {formatPercent(pct)}
-                      </td>
-                      <td className="px-3 sm:px-4 py-2 text-right tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                        {r.volume ? formatCompactNumber(r.volume) : '—'}
-                        {r.rvol != null && r.rvol >= 1.5 && (
-                          <span className="ml-1 text-[10px] font-semibold text-blue-500 dark:text-blue-400">
-                            {r.rvol.toFixed(1)}×
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-2 text-right tabular-nums text-slate-700 dark:text-slate-300 hidden sm:table-cell">
-                        {formatMarketCapDiff(r.marketCapDiff)}
-                      </td>
-                    </tr>
-                  );
-                })}
-
-                {rows.length === 0 && (
-                  <tr>
-                    <td className="px-4 py-6 text-slate-600 dark:text-slate-400" colSpan={7}>
-                      No data available yet.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <RankedMoversTable
+          rows={rows}
+          eligibleSymbols={[...eligibleAnalysis]}
+          direction="gainers"
+        />
 
         {/* Historical premarket gainers archive */}
         {archiveDates.length > 0 && (

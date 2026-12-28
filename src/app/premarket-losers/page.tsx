@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { generatePageMetadata } from '@/lib/seo/metadata';
 import { formatPercent } from '@/lib/utils/heatmapFormat';
 import { getPremarketDateSummaries } from '@/lib/seo/premarketArchive';
-import { StandaloneHeader } from '@/components/StandaloneHeader';
 
 // Render live against DB — CI builds have no DB, so build-time ISR baked an empty archive table.
 export const dynamic = 'force-dynamic';
@@ -31,7 +30,6 @@ export default async function PremarketLosersIndexPage() {
 
   return (
     <div className="min-h-screen bg-white dark:bg-slate-900">
-        <StandaloneHeader />
       <div className="container mx-auto py-8 px-4">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Premarket Losers Archive</h1>

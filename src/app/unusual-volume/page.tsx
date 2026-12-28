@@ -6,7 +6,6 @@ import { formatSectorName } from '@/lib/utils/format';
 import { getSessionDateStr } from '@/lib/utils/timeUtils';
 import { getUnusualVolumeStocks, type PremarketArchiveRow } from '@/lib/seo/premarketArchive';
 import { getEligibleAnalysisSet } from '@/lib/seo/eligibleTickers';
-import { StandaloneHeader } from '@/components/StandaloneHeader';
 import { SsrFreshnessGuard } from '@/components/SsrFreshnessGuard';
 
 export const revalidate = 300; // 5 minutes — live-ish data
@@ -47,7 +46,6 @@ export default async function UnusualVolumePage() {
   return (
     <div className="min-h-screen bg-white dark:bg-slate-900">
         <SsrFreshnessGuard renderedAt={renderedAt} maxAgeMs={300_000} refreshIntervalMs={60_000} />
-        <StandaloneHeader />
       <main className="container mx-auto py-6 sm:py-8 px-3 sm:px-4">
         <div className="mb-6">
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">

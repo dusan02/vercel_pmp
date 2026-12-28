@@ -9,10 +9,22 @@ import { formatSectorName } from '@/lib/utils/format';
 import { SIGMA_LABELS, type SigmaLevel } from '@/services/movers/classify';
 import { isMicrocap } from '@/services/movers/liquidity';
 import type { MoverRecord } from '@/services/movers/getMovers';
+import { classifyAsset } from '@/lib/universe/assetClassification';
 import { event } from '@/lib/ga';
 
 export type MoversSortField = 'pct' | 'mcapDiff' | 'volume' | 'sigma';
 export type SortDirection = 'asc' | 'desc';
+export type MoversAssetTab = 'stocks' | 'etfs' | 'all';
+
+function isMoverEtf(m: MoverRecord): boolean {
+  const cls = m.assetClass ?? classifyAsset({ symbol: m.symbol, name: m.name, sector: m.sector });
+  return cls === 'ETF' || cls === 'LEVERAGED_ETF';
+}
+
+function isMoverLeveragedEtf(m: MoverRecord): boolean {
+  const cls = m.assetClass ?? classifyAsset({ symbol: m.symbol, name: m.name, sector: m.sector });
+  return cls === 'LEVERAGED_ETF';
+}
 
 // ─── Filters ────────────────────────────────────────────────────────────────
 interface MoversFilters {
@@ -355,6 +367,11 @@ function MoversTable({ title, rows, eligibleAnalysis, sortBy, sortDir, onSort }:
                           >
                             {r.symbol}
                           </Link>
+                          {isMoverEtf(r) && (
+                            <span className="inline-flex items-center px-1 py-0.2 rounded text-[9px] font-bold uppercase tracking-wide bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60 shrink-0">
+                              {isMoverLeveragedEtf(r) ? 'Lev ETF' : 'ETF'}
+                            </span>
+                          )}
                           <Link
                             href={`/analysis/${r.symbol}`}
                             onClick={() => event('ticker_click', { ticker: r.symbol, click_source: 'movers' })}
@@ -364,7 +381,14 @@ function MoversTable({ title, rows, eligibleAnalysis, sortBy, sortDir, onSort }:
                           </Link>
                         </>
                       ) : (
-                        r.symbol
+                        <>
+                          <span>{r.symbol}</span>
+                          {isMoverEtf(r) && (
+                            <span className="inline-flex items-center px-1 py-0.2 rounded text-[9px] font-bold uppercase tracking-wide bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60 shrink-0">
+                              {isMoverLeveragedEtf(r) ? 'Lev ETF' : 'ETF'}
+                            </span>
+                          )}
+                        </>
                       )}
                     </div>
                     {r.name && (
@@ -521,6 +545,8 @@ const fetcher = (url: string) => fetch(url).then((res) => res.json());
 
 export function MoversExplorer({ gainers, losers, eligibleSymbols }: MoversExplorerProps) {
   const [filters, setFilters] = useState<MoversFilters>(DEFAULT_FILTERS);
+  const [assetTab, setAssetTab] = useState<MoversAssetTab>('stocks');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [view, setView] = useState<MoversView>('gainers');
   const [sortBy, setSortBy] = useState<MoversSortField>('pct');
   const [sortDir, setSortDir] = useState<SortDirection>('desc');
@@ -552,7 +578,24 @@ export function MoversExplorer({ gainers, losers, eligibleSymbols }: MoversExplo
 
   const allMovers = useMemo(() => [...effectiveGainers, ...effectiveLosers], [effectiveGainers, effectiveLosers]);
 
-  const standouts = useMemo(() => computeStandouts(allMovers), [allMovers]);
+  const assetCounts = useMemo(() => {
+    const base = allMovers.filter(m => matchesFilters(m, filters));
+    let stocks = 0;
+    let etfs = 0;
+    for (const m of base) {
+      if (isMoverEtf(m)) etfs++;
+      else stocks++;
+    }
+    return { stocks, etfs, all: base.length };
+  }, [allMovers, filters]);
+
+  const matchesAsset = (m: MoverRecord) => {
+    if (assetTab === 'all') return true;
+    const etf = isMoverEtf(m);
+    return assetTab === 'etfs' ? etf : !etf;
+  };
+
+  const standouts = useMemo(() => computeStandouts(allMovers.filter(matchesAsset)), [allMovers, assetTab]);
 
   const handleSort = (field: MoversSortField) => {
     let nextDir: SortDirection = 'desc';
@@ -567,7 +610,7 @@ export function MoversExplorer({ gainers, losers, eligibleSymbols }: MoversExplo
   };
 
   const filteredGainers = useMemo(() => {
-    const list = effectiveGainers.filter(m => matchesFilters(m, filters));
+    const list = effectiveGainers.filter(m => matchesFilters(m, filters) && matchesAsset(m));
     return list.sort((a, b) => {
       let diff = 0;
       if (sortBy === 'mcapDiff') {
@@ -581,10 +624,10 @@ export function MoversExplorer({ gainers, losers, eligibleSymbols }: MoversExplo
       }
       return sortDir === 'desc' ? diff : -diff;
     });
-  }, [effectiveGainers, filters, sortBy, sortDir]);
+  }, [effectiveGainers, filters, assetTab, sortBy, sortDir]);
 
   const filteredLosers = useMemo(() => {
-    const list = effectiveLosers.filter(m => matchesFilters(m, filters));
+    const list = effectiveLosers.filter(m => matchesFilters(m, filters) && matchesAsset(m));
     return list.sort((a, b) => {
       let diff = 0;
       if (sortBy === 'mcapDiff') {
@@ -598,10 +641,10 @@ export function MoversExplorer({ gainers, losers, eligibleSymbols }: MoversExplo
       }
       return sortDir === 'desc' ? diff : -diff;
     });
-  }, [effectiveLosers, filters, sortBy, sortDir]);
+  }, [effectiveLosers, filters, assetTab, sortBy, sortDir]);
 
   const mostActive = useMemo(() => {
-    const list = [...effectiveGainers, ...effectiveLosers].filter(m => matchesFilters(m, filters));
+    const list = [...effectiveGainers, ...effectiveLosers].filter(m => matchesFilters(m, filters) && matchesAsset(m));
     return list.sort((a, b) => {
       let diff = 0;
       if (sortBy === 'mcapDiff') {
@@ -615,7 +658,7 @@ export function MoversExplorer({ gainers, losers, eligibleSymbols }: MoversExplo
       }
       return sortDir === 'desc' ? diff : -diff;
     }).slice(0, 50);
-  }, [effectiveGainers, effectiveLosers, filters, sortBy, sortDir]);
+  }, [effectiveGainers, effectiveLosers, filters, assetTab, sortBy, sortDir]);
 
   const hiddenMicrocaps = useMemo(
     () => (filters.showMicrocaps ? 0 : allMovers.filter(m => isMicrocap(m) && matchesFilters(m, { ...filters, showMicrocaps: true })).length),
@@ -641,8 +684,28 @@ export function MoversExplorer({ gainers, losers, eligibleSymbols }: MoversExplo
         </section>
       )}
 
-      {/* Combinable filters — turns the list into a mini research tool */}
-      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-4 py-3">
+      {/* Mobile compact filter toggle bar (keeps movers table above the fold on phones) */}
+      <div className="mb-3 flex sm:hidden items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setMobileFiltersOpen(v => !v)}
+          aria-expanded={mobileFiltersOpen}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
+            filtersActive
+              ? 'bg-blue-50 dark:bg-blue-900/30 border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300'
+              : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+          }`}
+        >
+          <span>{mobileFiltersOpen ? 'Hide Filters' : 'Filters'}</span>
+          {filtersActive && <span className="w-1.5 h-1.5 rounded-full bg-blue-600" aria-hidden="true" />}
+        </button>
+        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+          {filteredGainers.length + filteredLosers.length} movers
+        </span>
+      </div>
+
+      {/* Combinable filters — always open on desktop (sm:), collapsible on mobile */}
+      <div className={`mb-4 ${mobileFiltersOpen ? 'flex' : 'hidden sm:flex'} flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-4 py-3`}>
         <span className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Filters</span>
         <label htmlFor="movers-min-pct" className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
           |%| ≥
@@ -683,7 +746,7 @@ export function MoversExplorer({ gainers, losers, eligibleSymbols }: MoversExplo
           <input id="movers-show-microcaps" name="showMicrocaps" type="checkbox" checked={filters.showMicrocaps} onChange={e => set('showMicrocaps', e.target.checked)} className="rounded" />
           Microcaps
         </label>
-        <span className="ml-auto text-xs font-semibold text-slate-600 dark:text-slate-400 tabular-nums">
+        <span className="ml-auto hidden sm:inline text-xs font-semibold text-slate-600 dark:text-slate-400 tabular-nums">
           {filteredGainers.length + filteredLosers.length} mover{filteredGainers.length + filteredLosers.length !== 1 ? 's' : ''} match{filtersActive ? ' your filters' : ''}
         </span>
         {filtersActive && (
@@ -693,29 +756,62 @@ export function MoversExplorer({ gainers, losers, eligibleSymbols }: MoversExplo
         )}
       </div>
 
-      {/* View tabs and Sort controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div className="flex gap-1.5">
-          {([
-            ['gainers', `Gainers ${filteredGainers.length}`],
-            ['losers', `Losers ${filteredLosers.length}`],
-            ['active', `Most Active ${mostActive.length}`],
-          ] as [MoversView, string][]).map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => { setView(key); event('movers_view', { view: key }); }}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${view === key
-                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
-                  : 'bg-white text-slate-500 border-slate-200 hover:border-slate-400 dark:bg-transparent dark:text-slate-400 dark:border-white/10'
-                }`}
-            >
-              {label}
-            </button>
-          ))}
+      {/* View tabs, Asset class (Stocks / ETFs / All), and Sort controls */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 mb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+            {([
+              ['gainers', `Gainers ${filteredGainers.length}`],
+              ['losers', `Losers ${filteredLosers.length}`],
+              ['active', `Most Active ${mostActive.length}`],
+            ] as [MoversView, string][]).map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => { setView(key); event('movers_view', { view: key }); }}
+                className={`shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors whitespace-nowrap ${view === key
+                    ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                    : 'bg-white text-slate-500 border-slate-200 hover:border-slate-400 dark:bg-transparent dark:text-slate-400 dark:border-white/10'
+                  }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/* Stocks vs ETFs segmented toggle */}
+          <div
+            role="tablist"
+            aria-label="Filter movers by asset class"
+            className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-0.5 text-xs shrink-0"
+          >
+            {([
+              ['stocks', `Stocks ${assetCounts.stocks}`],
+              ['etfs', `ETFs ${assetCounts.etfs}`],
+              ['all', `All ${assetCounts.all}`],
+            ] as [MoversAssetTab, string][]).map(([key, label]) => {
+              const active = assetTab === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => { setAssetTab(key); event('movers_asset_tab', { asset_tab: key }); }}
+                  className={`px-2.5 py-1 rounded-md font-semibold transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-          <span className="text-[11px] font-medium hidden sm:inline">Sort:</span>
+        <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto no-scrollbar">
+          <span className="text-[11px] font-medium hidden sm:inline shrink-0">Sort:</span>
           {([
             ['pct', '% Move'],
             ['mcapDiff', 'MCap Δ'],
@@ -725,7 +821,7 @@ export function MoversExplorer({ gainers, losers, eligibleSymbols }: MoversExplo
             <button
               key={key}
               onClick={() => handleSort(key)}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
+              className={`shrink-0 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors whitespace-nowrap ${
                 sortBy === key
                   ? 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-900/40 dark:text-blue-300 dark:border-blue-700 font-semibold'
                   : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-800'
