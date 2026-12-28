@@ -54,9 +54,14 @@ export function PortfolioStandalone() {
   );
 }
 
-export function AnalysisStandalone() {
+export function AnalysisStandalone({ initialScores }: { initialScores?: Record<string, number> }) {
   const router = useRouter();
   // Ticker selection goes straight to the canonical /analysis/[ticker] page —
   // the bare /analysis route is the search + discovery landing.
-  return <HomeAnalysis onTickerChange={(t) => router.push(`/analysis/${t.toUpperCase()}`)} />;
+  return (
+    <HomeAnalysis
+      initialScores={initialScores}
+      onTickerChange={(t) => router.push(`/analysis/${t.toUpperCase()}`)}
+    />
+  );
 }

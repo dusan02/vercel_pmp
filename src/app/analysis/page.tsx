@@ -1,6 +1,10 @@
 import { Metadata } from 'next';
+import { prisma } from '@/lib/db/prisma';
 import { generatePageMetadata } from '@/lib/seo/metadata';
 import { AnalysisStandalone } from '@/components/home/StandaloneTools';
+import { TOP_ANALYSIS_TILES } from '@/components/home/HomeAnalysis';
+
+export const revalidate = 300;
 
 export const metadata: Metadata = generatePageMetadata({
   title: 'Stock Analysis — Search Any US Stock',
@@ -9,7 +13,21 @@ export const metadata: Metadata = generatePageMetadata({
   keywords: ['stock analysis', 'fundamental analysis', 'US stock research', 'stock valuation', 'financial health score', 'piotroski f-score', 'altman z-score'],
 });
 
-export default function AnalysisSearchPage() {
+export default async function AnalysisSearchPage() {
+  const symbols = TOP_ANALYSIS_TILES.map((t) => t.symbol);
+  const scoreMap: Record<string, number> = {};
+  try {
+    const rows = await prisma.analysisCache.findMany({
+      where: { symbol: { in: symbols }, overallScore: { not: null } },
+      select: { symbol: true, overallScore: true },
+    });
+    for (const r of rows) {
+      if (r.overallScore != null) scoreMap[r.symbol] = Math.round(r.overallScore);
+    }
+  } catch {
+    // Graceful fallback during DB-less CI builds
+  }
+
   return (
     <main className="min-h-screen">
       <div className="mx-auto max-w-screen-2xl px-3 sm:px-6 py-4 lg:py-6">
@@ -21,7 +39,7 @@ export default function AnalysisSearchPage() {
             Search any US-listed company for live pre-market prices, 6-pillar fundamental scores, 10-year valuation multiples, and SEC financials.
           </p>
         </div>
-        <AnalysisStandalone />
+        <AnalysisStandalone initialScores={scoreMap} />
       </div>
     </main>
   );

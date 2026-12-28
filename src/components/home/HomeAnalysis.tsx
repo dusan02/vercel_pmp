@@ -5,15 +5,15 @@ import Link from 'next/link';
 import AnalysisTab from '../company/AnalysisTab';
 import { IntradayChart } from '../company/IntradayChart';
 import { AnalysisStockSearch } from '../AnalysisStockSearch';
-import { Search, ExternalLink, ArrowRight } from 'lucide-react';
+import { ExternalLink, ArrowRight } from 'lucide-react';
 import { SectionIcon } from '../SectionIcon';
 import { formatPrice, formatPercent, formatMarketCap } from '@/lib/utils/format';
-import { scoreColor } from '@/lib/utils/screener';
-import type { ScreenerResult } from '@/lib/utils/screener';
 
 interface HomeAnalysisProps {
     activeTicker?: string | null;
     onTickerChange?: (ticker: string) => void;
+    /** Optional pre-fetched PMP overall scores keyed by uppercase symbol for the 24 landing tiles. */
+    initialScores?: Record<string, number> | undefined;
 }
 
 interface TickerHeaderData {
@@ -33,7 +33,7 @@ interface PeerChip {
     lastChangePct: number | null;
 }
 
-const TOP_ANALYSIS_TILES: ReadonlyArray<{ symbol: string; name: string }> = [
+export const TOP_ANALYSIS_TILES: ReadonlyArray<{ symbol: string; name: string }> = [
     { symbol: 'NVDA', name: 'Nvidia' },
     { symbol: 'AAPL', name: 'Apple' },
     { symbol: 'MSFT', name: 'Microsoft' },
@@ -60,7 +60,26 @@ const TOP_ANALYSIS_TILES: ReadonlyArray<{ symbol: string; name: string }> = [
     { symbol: 'MU', name: 'Micron' },
 ];
 
-export function HomeAnalysis({ activeTicker: propTicker, onTickerChange }: HomeAnalysisProps) {
+const POPULAR_COMPARISONS: ReadonlyArray<{ slug: string; label: string }> = [
+    { slug: 'amd-vs-nvda', label: 'AMD vs NVDA' },
+    { slug: 'aapl-vs-msft', label: 'AAPL vs MSFT' },
+    { slug: 'googl-vs-meta', label: 'GOOGL vs META' },
+    { slug: 'ma-vs-v', label: 'MA vs V' },
+    { slug: 'lly-vs-nvo', label: 'LLY vs NVO' },
+    { slug: 'cost-vs-wmt', label: 'COST vs WMT' },
+];
+
+function tileScoreBadgeClass(score: number): string {
+    if (score >= 75) {
+        return 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60';
+    }
+    if (score >= 55) {
+        return 'bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60';
+    }
+    return 'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/60';
+}
+
+export function HomeAnalysis({ activeTicker: propTicker, onTickerChange, initialScores }: HomeAnalysisProps) {
     // Same-sector competitors for the active ticker (clickable chips)
     const [peers, setPeers] = useState<PeerChip[]>([]);
 
@@ -118,8 +137,7 @@ export function HomeAnalysis({ activeTicker: propTicker, onTickerChange }: HomeA
         }
     }, [onTickerChange]);
 
-    // Recently viewed tickers — back-fills the empty-state chip row with the
-    // user's own context instead of only a generic trending list.
+    // Recently viewed tickers — back-fills the search bar with the user's own history.
     const [recentTickers, setRecentTickers] = useState<string[]>([]);
     useEffect(() => {
         try {
@@ -127,21 +145,6 @@ export function HomeAnalysis({ activeTicker: propTicker, onTickerChange }: HomeA
             if (Array.isArray(raw)) setRecentTickers(raw.filter((x: unknown) => typeof x === 'string'));
         } catch { /* ignore */ }
     }, []);
-
-    const trendingTickers = ['NVDA', 'TSLA', 'AAPL', 'MSFT', 'AMD', 'META'];
-
-    // Fundamental Opportunities — quality names not expensive vs own history.
-    // Only fetched while no ticker is selected (the empty-state surface).
-    const [opportunities, setOpportunities] = useState<ScreenerResult[]>([]);
-    useEffect(() => {
-        if (activeTicker) return;
-        let cancelled = false;
-        fetch('/api/analysis/screener?minQuality=75&minValuation=55&minOverall=65&limit=6&sort=overallScore:desc')
-            .then(r => r.json())
-            .then(d => { if (!cancelled && Array.isArray(d?.results)) setOpportunities(d.results); })
-            .catch(() => {});
-        return () => { cancelled = true; };
-    }, [activeTicker]);
 
     return (
         <div className="flex flex-col gap-6 animate-fade-in pb-20 lg:pb-0">
@@ -165,7 +168,8 @@ export function HomeAnalysis({ activeTicker: propTicker, onTickerChange }: HomeA
                 </div>
 
                 {/* Pills: same-sector competitors once a ticker is selected,
-                    generic trending list on the empty state */}
+                    or user's Recent searches on the empty state (no duplicate Trending row) */}
+                {((activeTicker && peers.length > 0) || (!activeTicker && recentTickers.length > 0)) && (
                 <div className="flex flex-wrap items-center gap-2 mt-3">
                     {activeTicker && peers.length > 0 ? (
                         <>
@@ -188,30 +192,12 @@ export function HomeAnalysis({ activeTicker: propTicker, onTickerChange }: HomeA
                         </>
                     ) : (
                         <>
-                            {recentTickers.length > 0 && (
-                                <>
-                                    <span className="text-xs text-gray-400 mr-1">Recent:</span>
-                                    {recentTickers.map(t => (
-                                        <button
-                                            key={t}
-                                            onClick={() => setTicker(t)}
-                                            className="text-xs px-3 py-1 rounded-full border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-blue-400 transition-all"
-                                        >
-                                            {t}
-                                        </button>
-                                    ))}
-                                    <span className="text-gray-300 dark:text-gray-600 mx-0.5">·</span>
-                                </>
-                            )}
-                            <span className="text-xs text-gray-400 mr-1">Trending:</span>
-                            {trendingTickers.map(t => (
+                            <span className="text-xs text-gray-400 mr-1">Recent:</span>
+                            {recentTickers.map(t => (
                                 <button
                                     key={t}
                                     onClick={() => setTicker(t)}
-                                    className={`text-xs px-3 py-1 rounded-full border transition-all ${activeTicker === t
-                                        ? 'bg-blue-600 border-blue-600 text-white'
-                                        : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-blue-400'
-                                        }`}
+                                    className="text-xs px-3 py-1 rounded-full border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400 transition-all"
                                 >
                                     {t}
                                 </button>
@@ -219,19 +205,20 @@ export function HomeAnalysis({ activeTicker: propTicker, onTickerChange }: HomeA
                         </>
                     )}
                 </div>
+                )}
             </div>
 
-            {/* Empty state — discovery surface: 24 top-company logo tiles (StockCV-style)
-                + opportunities + six-pillar explainer. Shown when no ticker is selected. */}
+            {/* Empty state — clean discovery surface: 24 top-company elevated logo tiles
+                on a softly tinted surface + 1-row Popular Comparisons strip. */}
             {!activeTicker && (
-                <div className="space-y-5">
+                <div className="space-y-4">
                     {/* Top 24 Companies Logo Tile Grid (6x4 desktop, 4x6 tablet, 3x8 mobile) */}
-                    <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-4 sm:p-5">
+                    <div className="bg-slate-100/80 dark:bg-gray-900/70 rounded-2xl border border-slate-200/80 dark:border-gray-800 p-4 sm:p-5">
                         <div className="flex items-center justify-between gap-2 mb-3.5">
                             <div>
-                                <h3 className="text-base font-bold text-gray-900 dark:text-white">Top Companies</h3>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                                    Click any company for its 6-pillar fundamental scorecard, 5Y valuation zones &amp; SEC financials
+                                <h3 className="text-base font-bold text-slate-900 dark:text-white">Top Companies</h3>
+                                <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
+                                    Pick a company for its 6-pillar fundamental scorecard, 5Y valuation zones &amp; SEC financials
                                 </p>
                             </div>
                             <Link
@@ -243,95 +230,64 @@ export function HomeAnalysis({ activeTicker: propTicker, onTickerChange }: HomeA
                             </Link>
                         </div>
                         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5 sm:gap-3">
-                            {TOP_ANALYSIS_TILES.map((t) => (
-                                <Link
-                                    key={t.symbol}
-                                    href={`/analysis/${t.symbol}`}
-                                    prefetch={false}
-                                    onClick={(e) => {
-                                        e.preventDefault();
-                                        setTicker(t.symbol);
-                                    }}
-                                    className="group flex flex-col items-center justify-center rounded-xl border border-gray-200/80 dark:border-gray-700/80 bg-gray-50/40 dark:bg-gray-900/40 px-2.5 py-3.5 sm:py-4 hover:bg-white dark:hover:bg-gray-800 hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-sm hover:-translate-y-0.5 transition-all text-center"
-                                >
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img
-                                        src={`/api/logo/${encodeURIComponent(t.symbol)}?s=64&prefer=icon`}
-                                        alt={`${t.name} logo`}
-                                        width={40}
-                                        height={40}
-                                        className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg object-contain mb-2"
-                                        loading="lazy"
-                                    />
-                                    <span className="text-xs sm:text-sm font-bold tracking-tight text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                                        {t.symbol}
-                                    </span>
-                                    <span className="text-[11px] text-gray-500 dark:text-gray-400 truncate max-w-full mt-0.5">
-                                        {t.name}
-                                    </span>
-                                </Link>
-                            ))}
+                            {TOP_ANALYSIS_TILES.map((t) => {
+                                const score = initialScores?.[t.symbol];
+                                return (
+                                    <Link
+                                        key={t.symbol}
+                                        href={`/analysis/${t.symbol}`}
+                                        prefetch={false}
+                                        onClick={(e) => {
+                                            e.preventDefault();
+                                            setTicker(t.symbol);
+                                        }}
+                                        className="relative group flex flex-col items-center justify-center rounded-xl border border-slate-200/90 dark:border-gray-700/80 bg-white dark:bg-gray-800 shadow-[0_1px_2px_rgba(15,23,42,0.05)] px-2.5 py-4 hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-md hover:-translate-y-0.5 transition-all text-center"
+                                    >
+                                        {score != null && (
+                                            <span
+                                                title={`PMP Overall Score: ${Math.round(score)}/100`}
+                                                className={`absolute top-2 right-2 px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums border leading-none ${tileScoreBadgeClass(score)}`}
+                                            >
+                                                {Math.round(score)}
+                                            </span>
+                                        )}
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img
+                                            src={`/api/logo/${encodeURIComponent(t.symbol)}?s=64&prefer=icon`}
+                                            alt={`${t.name} logo`}
+                                            width={40}
+                                            height={40}
+                                            className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg object-contain mb-2"
+                                            loading="lazy"
+                                        />
+                                        <span className="text-xs sm:text-sm font-bold tracking-tight text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                                            {t.symbol}
+                                        </span>
+                                        <span className="text-[11px] text-slate-500 dark:text-gray-400 truncate max-w-full mt-0.5">
+                                            {t.name}
+                                        </span>
+                                    </Link>
+                                );
+                            })}
                         </div>
                     </div>
 
-                    {/* Fundamental Opportunities — quality ≥75, valuation ≥55, overall ≥65 */}
-                    {opportunities.length > 0 && (
-                        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-5">
-                            <div className="flex items-center justify-between mb-4">
-                                <div>
-                                    <h3 className="text-base font-bold text-gray-900 dark:text-white">Fundamental Opportunities</h3>
-                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Quality ≥75 · Valuation ≥55 · sorted by overall score</p>
-                                </div>
-                                <Link href="/screener/quality-at-reasonable-price" className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline shrink-0">
-                                    Full screen <ArrowRight size={12} />
-                                </Link>
-                            </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                                {opportunities.map((r) => (
-                                    <button
-                                        key={r.symbol}
-                                        onClick={() => setTicker(r.symbol)}
-                                        className="flex items-center gap-3 p-3 rounded-xl border border-gray-100 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-600 hover:bg-gray-50 dark:hover:bg-gray-800/60 transition-colors text-left"
-                                    >
-                                        <img src={`/api/logo/${encodeURIComponent(r.symbol)}?s=64&prefer=icon`} alt="" width={28} height={28} className="rounded shrink-0 bg-gray-100 dark:bg-gray-700" loading="lazy" />
-                                        <div className="min-w-0 flex-1">
-                                            <div className="font-semibold text-sm text-gray-900 dark:text-white">{r.symbol}</div>
-                                            <div className="text-[11px] text-gray-400 truncate">{r.ticker?.name || ''}</div>
-                                        </div>
-                                        <div className="flex gap-2 shrink-0">
-                                            {([['V', 'Valuation', r.valuationScore], ['G', 'Growth', r.growthScore], ['P', 'Profitability', r.profitabilityScore], ['H', 'Health', r.healthScore], ['Q', 'Quality', r.qualityScore], ['M', 'Moat', r.moatScore ?? null]] as [string, string, number | null][]).map(([letter, name, v]) => (
-                                                <span key={letter} title={`${name}: ${v !== null ? Math.round(v) : 'n/a'} / 100`} className="flex flex-col items-center w-5">
-                                                    <span className="text-[8px] font-semibold text-gray-400 dark:text-gray-500 leading-none">{letter}</span>
-                                                    <span className={`text-[10px] font-bold tabular-nums leading-tight ${scoreColor(v)}`}>{v !== null ? Math.round(v) : '–'}</span>
-                                                </span>
-                                            ))}
-                                        </div>
-                                    </button>
-                                ))}
-                            </div>
-                            <p className="mt-3 text-[10px] text-gray-400 dark:text-gray-500">Columns: Valuation · Growth · Profitability · Health · Quality · Moat</p>
-                        </div>
-                    )}
-
-                    {/* How we analyze — six-pillar explainer */}
-                    <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-5">
-                        <h3 className="text-base font-bold text-gray-900 dark:text-white mb-1">How we analyze stocks</h3>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">Every stock gets a 0–100 profile across six equally-weighted pillars.</p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                            {[
-                                ['Valuation', 'Is the stock cheap vs its own 5-year history?'],
-                                ['Growth', 'How fast are revenue, earnings and EPS expanding?'],
-                                ['Profitability', 'How efficiently does it turn revenue into profit?'],
-                                ['Financial Health', 'Can the balance sheet withstand stress?'],
-                                ['Quality', 'Are reported earnings reliable and cash-backed?'],
-                                ['Moat', 'Does it sustain high returns and margins year after year?'],
-                            ].map(([name, desc]) => (
-                                <div key={name} className="rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-700 p-3">
-                                    <div className="text-xs font-bold text-gray-900 dark:text-white mb-1">{name}</div>
-                                    <div className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">{desc}</div>
-                                </div>
-                            ))}
-                        </div>
+                    {/* Compact 1-row Popular Comparisons strip */}
+                    <div className="flex flex-wrap items-center gap-2 px-1">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500 mr-1">
+                            Popular Comparisons:
+                        </span>
+                        {POPULAR_COMPARISONS.map((pair) => (
+                            <Link
+                                key={pair.slug}
+                                href={`/compare/${pair.slug}`}
+                                prefetch={false}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 text-slate-700 dark:text-gray-200 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                            >
+                                <span>{pair.label}</span>
+                                <span className="text-slate-400 text-[10px]">→</span>
+                            </Link>
+                        ))}
                     </div>
                 </div>
             )}
