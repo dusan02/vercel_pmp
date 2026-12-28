@@ -34,6 +34,7 @@ interface MoversFilters {
   catalyst: 'any' | 'confirmed' | 'earnings' | 'analyst' | 'none';
   minExcess: number;
   minQuality: number;
+  megaCapOnly: boolean;
   showMicrocaps: boolean;
 }
 
@@ -44,6 +45,7 @@ const DEFAULT_FILTERS: MoversFilters = {
   catalyst: 'any',
   minExcess: 0,
   minQuality: 0,
+  megaCapOnly: false,
   showMicrocaps: false,
 };
 
@@ -60,6 +62,7 @@ const ANALYST_TYPES = new Set(['analyst_upgrade', 'analyst_downgrade', 'analyst_
 
 function matchesFilters(m: MoverRecord, f: MoversFilters): boolean {
   if (!f.showMicrocaps && isMicrocap(m)) return false;
+  if (f.megaCapOnly && (m.marketCap ?? 0) < 10) return false;
   if (f.minPct > 0 && Math.abs(m.lastChangePct ?? 0) < f.minPct) return false;
   if (f.minSigma > 0 && Math.abs(m.latestMoversZScore ?? 0) < f.minSigma) return false;
   if (f.minRvol > 0 && (m.latestMoversRVOL ?? 0) < f.minRvol) return false;
@@ -546,7 +549,7 @@ const fetcher = (url: string) => fetch(url).then((res) => res.json());
 export function MoversExplorer({ gainers, losers, eligibleSymbols }: MoversExplorerProps) {
   const [filters, setFilters] = useState<MoversFilters>(DEFAULT_FILTERS);
   const [assetTab, setAssetTab] = useState<MoversAssetTab>('stocks');
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [view, setView] = useState<MoversView>('gainers');
   const [sortBy, setSortBy] = useState<MoversSortField>('pct');
   const [sortDir, setSortDir] = useState<SortDirection>('desc');
@@ -684,28 +687,83 @@ export function MoversExplorer({ gainers, losers, eligibleSymbols }: MoversExplo
         </section>
       )}
 
-      {/* Mobile compact filter toggle bar (keeps movers table above the fold on phones) */}
-      <div className="mb-3 flex sm:hidden items-center justify-between gap-2">
+      {/* Quick 1-click presets + Advanced filter toggle (clean on desktop & mobile) */}
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 mr-1 hidden sm:inline">
+          Presets:
+        </span>
+        {([
+          {
+            id: 'earnings',
+            label: '🔥 Earnings',
+            active: filters.catalyst === 'earnings',
+            toggle: () => set('catalyst', filters.catalyst === 'earnings' ? 'any' : 'earnings'),
+          },
+          {
+            id: 'unusual',
+            label: '📊 Unusual ≥ 2σ',
+            active: filters.minSigma >= 2,
+            toggle: () => set('minSigma', filters.minSigma >= 2 ? 0 : 2),
+          },
+          {
+            id: 'megacap',
+            label: '💰 Mega-Caps ($10B+)',
+            active: filters.megaCapOnly,
+            toggle: () => set('megaCapOnly', !filters.megaCapOnly),
+          },
+          {
+            id: 'rvol',
+            label: '⚡ High RVOL ≥ 2×',
+            active: filters.minRvol >= 2,
+            toggle: () => set('minRvol', filters.minRvol >= 2 ? 0 : 2),
+          },
+        ]).map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            onClick={preset.toggle}
+            className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors whitespace-nowrap ${
+              preset.active
+                ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400'
+            }`}
+          >
+            {preset.label}
+          </button>
+        ))}
+
         <button
           type="button"
-          onClick={() => setMobileFiltersOpen(v => !v)}
-          aria-expanded={mobileFiltersOpen}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
-            filtersActive
-              ? 'bg-blue-50 dark:bg-blue-900/30 border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300'
-              : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+          onClick={() => setAdvancedOpen(v => !v)}
+          aria-expanded={advancedOpen}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors whitespace-nowrap ${
+            advancedOpen || filtersActive
+              ? 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100'
+              : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
           }`}
         >
-          <span>{mobileFiltersOpen ? 'Hide Filters' : 'Filters'}</span>
+          <span>{advancedOpen ? 'Hide Filters' : 'Advanced'}</span>
           {filtersActive && <span className="w-1.5 h-1.5 rounded-full bg-blue-600" aria-hidden="true" />}
         </button>
-        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+
+        {filtersActive && (
+          <button
+            type="button"
+            onClick={() => setFilters(DEFAULT_FILTERS)}
+            className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline ml-1"
+          >
+            Reset
+          </button>
+        )}
+
+        <span className="ml-auto text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
           {filteredGainers.length + filteredLosers.length} movers
         </span>
       </div>
 
-      {/* Combinable filters — always open on desktop (sm:), collapsible on mobile */}
-      <div className={`mb-4 ${mobileFiltersOpen ? 'flex' : 'hidden sm:flex'} flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-4 py-3`}>
+      {/* Advanced numeric filters — collapsible on desktop & mobile */}
+      {advancedOpen && (
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-4 py-3">
         <span className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Filters</span>
         <label htmlFor="movers-min-pct" className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
           |%| ≥
@@ -746,15 +804,8 @@ export function MoversExplorer({ gainers, losers, eligibleSymbols }: MoversExplo
           <input id="movers-show-microcaps" name="showMicrocaps" type="checkbox" checked={filters.showMicrocaps} onChange={e => set('showMicrocaps', e.target.checked)} className="rounded" />
           Microcaps
         </label>
-        <span className="ml-auto hidden sm:inline text-xs font-semibold text-slate-600 dark:text-slate-400 tabular-nums">
-          {filteredGainers.length + filteredLosers.length} mover{filteredGainers.length + filteredLosers.length !== 1 ? 's' : ''} match{filtersActive ? ' your filters' : ''}
-        </span>
-        {filtersActive && (
-          <button onClick={() => setFilters(DEFAULT_FILTERS)} className="text-xs text-blue-500 hover:underline">
-            Reset
-          </button>
-        )}
       </div>
+      )}
 
       {/* View tabs, Asset class (Stocks / ETFs / All), and Sort controls */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 mb-3">

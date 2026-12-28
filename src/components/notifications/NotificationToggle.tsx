@@ -8,12 +8,15 @@ export function NotificationToggle({
     symbol,
     title = 'Quality Alerts',
     subtitle = 'Never miss a Safe Zone breakout.',
+    compact = false,
 }: {
     /** When set, this toggle manages a per-ticker move alert (SymbolAlert)
      *  instead of the broadcast digest/breakout subscription. */
     symbol?: string;
     title?: string;
     subtitle?: string;
+    /** Compact inline pill variant for page header rows. */
+    compact?: boolean;
 }) {
     const [isSubscribed, setIsSubscribed] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -140,6 +143,37 @@ export function NotificationToggle({
             setLoading(false);
         }
     };
+
+    if (compact) {
+        return (
+            <button
+                type="button"
+                onClick={() => isSubscribed ? unsubscribe() : subscribe()}
+                disabled={loading}
+                title={isSubscribed ? `${title} active — click to unsubscribe` : subtitle}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
+                    isSubscribed
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/40'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-300'
+                }`}
+            >
+                {loading ? (
+                    <span className="w-3.5 h-3.5 border-2 border-current/30 border-t-current rounded-full animate-spin" />
+                ) : isSubscribed ? (
+                    <>
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+                        <span>Alerts On</span>
+                        <BellOff className="w-3 h-3 opacity-60" />
+                    </>
+                ) : (
+                    <>
+                        <Bell className="w-3.5 h-3.5" />
+                        <span>8:00 AM Alert</span>
+                    </>
+                )}
+            </button>
+        );
+    }
 
     return (
         <div className="flex flex-col gap-2 p-4 bg-blue-50 dark:bg-blue-900/10 rounded-xl border border-blue-100 dark:border-blue-800/50">

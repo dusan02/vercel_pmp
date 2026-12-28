@@ -56,15 +56,25 @@ interface BriefMoverItem {
   currentPrice: number;
   percentChange: number;
   marketCap?: number | null;
+  catalystLabel?: string | null;
 }
 
 function MoverRow({ r, eligible }: { r: BriefMoverItem; eligible: Set<string> }) {
   const up = r.percentChange >= 0;
   const body = (
     <div className="flex items-center justify-between gap-2 py-1.5 px-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors">
-      <div className="flex items-center gap-2 min-w-0">
-        <span className="font-semibold text-slate-900 dark:text-slate-100 flex-shrink-0">{r.ticker}</span>
-        <span className="text-xs text-slate-500 dark:text-slate-400 truncate">{shortName(r.companyName)}</span>
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="font-semibold text-slate-900 dark:text-slate-100 flex-shrink-0">{r.ticker}</span>
+          <span className="text-xs text-slate-500 dark:text-slate-400 truncate">{shortName(r.companyName)}</span>
+        </div>
+        {r.catalystLabel && (
+          <div className="mt-0.5">
+            <span className="inline-block px-1.5 py-0.2 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
+              {r.catalystLabel}
+            </span>
+          </div>
+        )}
       </div>
       <div className="flex items-center gap-2.5 flex-shrink-0 text-xs sm:text-sm">
         <span className="text-slate-500 dark:text-slate-400 tabular-nums">{formatPrice(r.currentPrice)}</span>
@@ -118,6 +128,10 @@ export default async function BriefPage() {
     currentPrice: m.lastPrice,
     percentChange: m.lastChangePct,
     marketCap: m.marketCap,
+    catalystLabel:
+      m.analysis?.catalyst?.status === 'found'
+        ? m.analysis.catalyst.label
+        : null,
   });
 
   const liquidMovers = (moversData?.movers ?? []).filter(
@@ -204,79 +218,86 @@ export default async function BriefPage() {
   const renderedAt = Date.now();
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6">
       <SsrFreshnessGuard renderedAt={renderedAt} maxAgeMs={90_000} refreshIntervalMs={60_000} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(moversItemList) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(breadcrumbLd) }} />
 
-      {/* Header */}
-      <div className="mb-8">
-        <div className="flex items-center gap-3 flex-wrap">
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-            Market Brief — {dateLabel}
-          </h1>
-          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${pill.cls}`}>
-            <span className={`inline-flex rounded-full h-1.5 w-1.5 ${pill.dot}`} />
-            {pill.label}
-          </span>
-        </div>
-        <p className="mt-2 text-lg text-gray-600 dark:text-gray-400">
-          {rows.length > 0
-            ? `${SESSION_LABEL[session]}. Market breadth is ${breadthWord}: ${advancers} advancing vs ${decliners} declining of ${rows.length} tracked stocks (${formatPercent(weightedAvg)} cap-weighted).`
-            : `${SESSION_LABEL[session]}. Market data is loading — check back in a moment.`}
-        </p>
-        {(gainers.length > 0 || losers.length > 0 || sectors.length > 0) && (
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-4xl">
-            {gainers.length > 0 && (
-              <>
-                <strong>Top gainers:</strong>{' '}
-                {gainers.slice(0, 3).map((g, i) => (
-                  <span key={g.ticker}>
-                    {i > 0 && ', '}
-                    {eligible.has(g.ticker) ? (
-                      <Link href={`/analysis/${g.ticker}`} className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
-                        {g.ticker}
-                      </Link>
-                    ) : (
-                      <span className="font-semibold">{g.ticker}</span>
-                    )}{' '}
-                    ({formatPercent(g.percentChange)})
-                  </span>
-                ))}
-                {'. '}
-              </>
-            )}
-            {losers.length > 0 && (
-              <>
-                <strong>Top losers:</strong>{' '}
-                {losers.slice(0, 3).map((l, i) => (
-                  <span key={l.ticker}>
-                    {i > 0 && ', '}
-                    {eligible.has(l.ticker) ? (
-                      <Link href={`/analysis/${l.ticker}`} className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
-                        {l.ticker}
-                      </Link>
-                    ) : (
-                      <span className="font-semibold">{l.ticker}</span>
-                    )}{' '}
-                    ({formatPercent(l.percentChange)})
-                  </span>
-                ))}
-                {'. '}
-              </>
-            )}
-            {sectors.length > 1 && (
-              <>
-                <strong>Leading sector:</strong> {sectors[0]!.name} ({formatPercent(sectors[0]!.avg)});{' '}
-                <strong>lagging:</strong> {sectors[sectors.length - 1]!.name} ({formatPercent(sectors[sectors.length - 1]!.avg)}).
-              </>
-            )}
+      {/* Compact single-row Header + actions */}
+      <div className="mb-5 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
+              Market Brief — {dateLabel}
+            </h1>
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${pill.cls}`}>
+              <span className={`inline-flex rounded-full h-1.5 w-1.5 ${pill.dot}`} />
+              {pill.label}
+            </span>
+          </div>
+          <p className="mt-1.5 text-sm sm:text-base text-gray-600 dark:text-gray-400">
+            {rows.length > 0
+              ? `${SESSION_LABEL[session]}. Market breadth is ${breadthWord}: ${advancers} advancing vs ${decliners} declining of ${rows.length} tracked stocks (${formatPercent(weightedAvg)} cap-weighted).`
+              : `${SESSION_LABEL[session]}. Market data is loading — check back in a moment.`}
           </p>
-        )}
-        <div className="mt-3 flex flex-wrap items-center gap-2.5 text-sm">
-          <Link href="/heatmap" className="inline-flex items-center px-3.5 py-1.5 rounded-lg font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-sm">
+          {(gainers.length > 0 || losers.length > 0 || sectors.length > 0) && (
+            <p className="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-4xl">
+              {gainers.length > 0 && (
+                <>
+                  <strong>Top gainers:</strong>{' '}
+                  {gainers.slice(0, 3).map((g, i) => (
+                    <span key={g.ticker}>
+                      {i > 0 && ', '}
+                      {eligible.has(g.ticker) ? (
+                        <Link href={`/analysis/${g.ticker}`} className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                          {g.ticker}
+                        </Link>
+                      ) : (
+                        <span className="font-semibold">{g.ticker}</span>
+                      )}{' '}
+                      ({formatPercent(g.percentChange)})
+                    </span>
+                  ))}
+                  {'. '}
+                </>
+              )}
+              {losers.length > 0 && (
+                <>
+                  <strong>Top losers:</strong>{' '}
+                  {losers.slice(0, 3).map((l, i) => (
+                    <span key={l.ticker}>
+                      {i > 0 && ', '}
+                      {eligible.has(l.ticker) ? (
+                        <Link href={`/analysis/${l.ticker}`} className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                          {l.ticker}
+                        </Link>
+                      ) : (
+                        <span className="font-semibold">{l.ticker}</span>
+                      )}{' '}
+                      ({formatPercent(l.percentChange)})
+                    </span>
+                  ))}
+                  {'. '}
+                </>
+              )}
+              {sectors.length > 1 && (
+                <>
+                  <strong>Leading sector:</strong> {sectors[0]!.name} ({formatPercent(sectors[0]!.avg)});{' '}
+                  <strong>lagging:</strong> {sectors[sectors.length - 1]!.name} ({formatPercent(sectors[sectors.length - 1]!.avg)}).
+                </>
+              )}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link href="/heatmap" className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-xs whitespace-nowrap">
             Live Market Heatmap →
           </Link>
+          <NotificationToggle
+            compact
+            title="Daily Morning Brief Alerts"
+            subtitle="Get top premarket movers every weekday at 8:00 AM ET — 1-click browser alert."
+          />
         </div>
       </div>
 
@@ -287,21 +308,29 @@ export default async function BriefPage() {
         <StatCard label="Declining" value={String(decliners)} tone="down" sub={`${unchanged} flat`} />
         <StatCard label="Gappers +5%" value={String(gapUp)} tone="up" sub="moving ≥5%" />
         <StatCard label="Gappers −5%" value={String(gapDown)} tone="down" sub="moving ≤−5%" />
-        <StatCard
-          label="Biggest mover"
-          value={gainers[0] ? `${gainers[0].ticker} ${formatPercent(gainers[0].percentChange)}` : '—'}
-          tone="up"
-          sub={gainers[0]?.marketCap ? `$${formatMarketCap(gainers[0].marketCap)} cap` : undefined}
-        />
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 min-w-0">
+          <div className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold truncate">Biggest mover</div>
+          {gainers[0] ? (
+            <>
+              <div className="mt-1 flex items-baseline gap-1.5 flex-wrap">
+                <Link href={eligible.has(gainers[0].ticker) ? `/analysis/${gainers[0].ticker}` : '/premarket-movers'} className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400">
+                  {gainers[0].ticker}
+                </Link>
+                <span className="text-sm sm:text-base font-bold tabular-nums text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                  {formatPercent(gainers[0].percentChange)}
+                </span>
+              </div>
+              {gainers[0].marketCap ? (
+                <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 truncate">
+                  ${formatMarketCap(gainers[0].marketCap)} cap
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <div className="mt-1 text-xl font-bold text-slate-400">—</div>
+          )}
+        </div>
       </section>
-
-      {/* Morning alert hook — right below breadth strip for returning-user loop */}
-      <div className="mb-8 max-w-xl">
-        <NotificationToggle
-          title="Daily Morning Brief Alerts"
-          subtitle="Get top premarket movers every weekday at 8:00 AM ET — 1-click browser alert."
-        />
-      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Sector board */}

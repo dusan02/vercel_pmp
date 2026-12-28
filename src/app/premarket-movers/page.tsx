@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { cache } from 'react';
 import Link from 'next/link';
-import { generatePageMetadata } from '@/lib/seo/metadata';
+import { generatePageMetadata, shortName } from '@/lib/seo/metadata';
 import { formatPercent } from '@/lib/utils/heatmapFormat';
 import { getPremarketDateSummaries } from '@/lib/seo/premarketArchive';
 import { getEligibleAnalysisSet } from '@/lib/seo/eligibleTickers';
@@ -231,60 +231,53 @@ export default async function PremarketMoversPage() {
       <SsrFreshnessGuard renderedAt={renderedAt} maxAgeMs={90_000} refreshIntervalMs={60_000} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(itemListSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(faqSchema) }} />
-      <main className="container mx-auto py-8 px-4">
-        <div className="mb-6">
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
-            Stocks Moving in Premarket Today ({today})
-          </h1>
-          <p className="mt-3 text-slate-600 dark:text-slate-300 max-w-4xl leading-relaxed">
-            The biggest pre-market movers ranked by percentage change ({liquidGainers.length} gainers, {liquidLosers.length} decliners).
-            {topGainer && (
-              <>
-                {' '}Top gainer:{' '}
-                {eligibleAnalysis.has(topGainer.symbol) ? (
-                  <Link href={`/analysis/${topGainer.symbol}`} className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
-                    {topGainer.name ?? topGainer.symbol} ({topGainer.symbol})
-                  </Link>
-                ) : (
-                  <span className="font-semibold">{topGainer.name ?? topGainer.symbol} ({topGainer.symbol})</span>
-                )}{' '}
-                at <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatPercent(topGainer.lastChangePct ?? 0)}</span>.
-              </>
-            )}
-            {topLoser && (
-              <>
-                {' '}Biggest decliner:{' '}
-                {eligibleAnalysis.has(topLoser.symbol) ? (
-                  <Link href={`/analysis/${topLoser.symbol}`} className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
-                    {topLoser.name ?? topLoser.symbol} ({topLoser.symbol})
-                  </Link>
-                ) : (
-                  <span className="font-semibold">{topLoser.name ?? topLoser.symbol} ({topLoser.symbol})</span>
-                )}{' '}
-                at <span className="font-semibold text-rose-600 dark:text-rose-400">{formatPercent(topLoser.lastChangePct ?? 0)}</span>.
-              </>
-            )}
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2.5 text-sm">
-            <Link href="/heatmap" className="inline-flex items-center px-3.5 py-1.5 rounded-lg font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-sm">
+      <main className="container mx-auto py-5 sm:py-6 px-3 sm:px-4">
+        <div className="mb-5 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+              Stocks Moving in Premarket Today ({today})
+            </h1>
+            <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed">
+              {liquidGainers.length} gainers, {liquidLosers.length} decliners.
+              {topGainer && (
+                <>
+                  {' '}Top gainer:{' '}
+                  {eligibleAnalysis.has(topGainer.symbol) ? (
+                    <Link href={`/analysis/${topGainer.symbol}`} className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                      {shortName(topGainer.name ?? topGainer.symbol)} ({topGainer.symbol})
+                    </Link>
+                  ) : (
+                    <span className="font-semibold">{shortName(topGainer.name ?? topGainer.symbol)} ({topGainer.symbol})</span>
+                  )}{' '}
+                  at <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatPercent(topGainer.lastChangePct ?? 0)}</span>.
+                </>
+              )}
+              {topLoser && (
+                <>
+                  {' '}Biggest decliner:{' '}
+                  {eligibleAnalysis.has(topLoser.symbol) ? (
+                    <Link href={`/analysis/${topLoser.symbol}`} className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                      {shortName(topLoser.name ?? topLoser.symbol)} ({topLoser.symbol})
+                    </Link>
+                  ) : (
+                    <span className="font-semibold">{shortName(topLoser.name ?? topLoser.symbol)} ({topLoser.symbol})</span>
+                  )}{' '}
+                  at <span className="font-semibold text-rose-600 dark:text-rose-400">{formatPercent(topLoser.lastChangePct ?? 0)}</span>.
+                </>
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link href="/heatmap" className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-xs whitespace-nowrap">
               Live Market Heatmap →
             </Link>
+            <NotificationToggle
+              compact
+              title="Daily Premarket Movers Alert"
+              subtitle="Get top gainers & losers every weekday at 8:00 AM ET — 1-click browser alert."
+            />
           </div>
         </div>
-
-        {/* Above-the-fold digest subscribe — daily premarket movers at ~08:00 ET */}
-        <div className="mb-6 max-w-xl">
-          <NotificationToggle
-            title="Daily Premarket Movers Alert"
-            subtitle="Get top gainers & losers every weekday at 8:00 AM ET — 1-click browser alert."
-          />
-        </div>
-
-        {recapData && (
-          <div className="mb-6">
-            <DailyRecapCard recap={recapData} />
-          </div>
-        )}
 
         {/* Three honest states — never claim "no movers" when data is missing */}
         {dataError ? (
@@ -303,6 +296,12 @@ export default async function PremarketMoversPage() {
             losers={losers}
             eligibleSymbols={[...eligibleAnalysis]}
           />
+        )}
+
+        {recapData && (
+          <div className="mt-6">
+            <DailyRecapCard recap={recapData} />
+          </div>
         )}
 
         {/* Mover insight pages — /premarket/[symbol] */}
