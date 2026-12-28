@@ -120,7 +120,9 @@ export default async function BriefPage() {
     marketCap: m.marketCap,
   });
 
-  const liquidMovers = (moversData?.movers ?? []).filter((m) => !isMicrocap(m));
+  const liquidMovers = (moversData?.movers ?? []).filter(
+    (m) => !isMicrocap(m) && m.assetClass !== 'ETF' && m.assetClass !== 'LEVERAGED_ETF',
+  );
   const gainers: BriefMoverItem[] = liquidMovers
     .filter((m) => (m.lastChangePct ?? 0) > 0.01)
     .sort((a, b) => (b.lastChangePct ?? 0) - (a.lastChangePct ?? 0))
@@ -271,18 +273,9 @@ export default async function BriefPage() {
             )}
           </p>
         )}
-        <div className="mt-4 flex flex-wrap items-center gap-2.5 text-sm">
+        <div className="mt-3 flex flex-wrap items-center gap-2.5 text-sm">
           <Link href="/heatmap" className="inline-flex items-center px-3.5 py-1.5 rounded-lg font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-sm">
             Live Market Heatmap →
-          </Link>
-          <Link href="/premarket-movers" className="inline-flex items-center px-3.5 py-1.5 rounded-lg font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-            Full Movers Board →
-          </Link>
-          <Link href="/gainers" className="inline-flex items-center px-3 py-1.5 rounded-lg font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-            Top Gainers
-          </Link>
-          <Link href="/losers" className="inline-flex items-center px-3 py-1.5 rounded-lg font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-            Top Losers
           </Link>
         </div>
       </div>
