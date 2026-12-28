@@ -8,6 +8,7 @@ import { AnalysisStockSearch } from '../AnalysisStockSearch';
 import { ExternalLink, ArrowRight } from 'lucide-react';
 import { SectionIcon } from '../SectionIcon';
 import { formatPrice, formatPercent, formatMarketCap } from '@/lib/utils/format';
+import { TOP_ANALYSIS_TILES } from '@/lib/analysis/topAnalysisTiles';
 
 interface HomeAnalysisProps {
     activeTicker?: string | null;
@@ -32,33 +33,6 @@ interface PeerChip {
     name: string | null;
     lastChangePct: number | null;
 }
-
-export const TOP_ANALYSIS_TILES: ReadonlyArray<{ symbol: string; name: string }> = [
-    { symbol: 'NVDA', name: 'Nvidia' },
-    { symbol: 'AAPL', name: 'Apple' },
-    { symbol: 'MSFT', name: 'Microsoft' },
-    { symbol: 'GOOGL', name: 'Alphabet' },
-    { symbol: 'AMZN', name: 'Amazon' },
-    { symbol: 'META', name: 'Meta' },
-    { symbol: 'TSLA', name: 'Tesla' },
-    { symbol: 'AVGO', name: 'Broadcom' },
-    { symbol: 'BRK.B', name: 'Berkshire' },
-    { symbol: 'LLY', name: 'Eli Lilly' },
-    { symbol: 'JPM', name: 'JPMorgan' },
-    { symbol: 'WMT', name: 'Walmart' },
-    { symbol: 'V', name: 'Visa' },
-    { symbol: 'MA', name: 'Mastercard' },
-    { symbol: 'ORCL', name: 'Oracle' },
-    { symbol: 'NFLX', name: 'Netflix' },
-    { symbol: 'COST', name: 'Costco' },
-    { symbol: 'AMD', name: 'AMD' },
-    { symbol: 'PLTR', name: 'Palantir' },
-    { symbol: 'CRM', name: 'Salesforce' },
-    { symbol: 'JNJ', name: 'J&J' },
-    { symbol: 'XOM', name: 'ExxonMobil' },
-    { symbol: 'UNH', name: 'UnitedHealth' },
-    { symbol: 'MU', name: 'Micron' },
-];
 
 const POPULAR_COMPARISONS: ReadonlyArray<{ slug: string; label: string }> = [
     { slug: 'amd-vs-nvda', label: 'AMD vs NVDA' },

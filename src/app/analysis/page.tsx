@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import { prisma } from '@/lib/db/prisma';
 import { generatePageMetadata } from '@/lib/seo/metadata';
 import { AnalysisStandalone } from '@/components/home/StandaloneTools';
-import { TOP_ANALYSIS_TILES } from '@/components/home/HomeAnalysis';
+import { TOP_ANALYSIS_TILES } from '@/lib/analysis/topAnalysisTiles';
 
 export const revalidate = 300;
 
