@@ -33,6 +33,33 @@ interface PeerChip {
     lastChangePct: number | null;
 }
 
+const TOP_ANALYSIS_TILES: ReadonlyArray<{ symbol: string; name: string }> = [
+    { symbol: 'NVDA', name: 'Nvidia' },
+    { symbol: 'AAPL', name: 'Apple' },
+    { symbol: 'MSFT', name: 'Microsoft' },
+    { symbol: 'GOOGL', name: 'Alphabet' },
+    { symbol: 'AMZN', name: 'Amazon' },
+    { symbol: 'META', name: 'Meta' },
+    { symbol: 'TSLA', name: 'Tesla' },
+    { symbol: 'AVGO', name: 'Broadcom' },
+    { symbol: 'BRK.B', name: 'Berkshire' },
+    { symbol: 'LLY', name: 'Eli Lilly' },
+    { symbol: 'JPM', name: 'JPMorgan' },
+    { symbol: 'WMT', name: 'Walmart' },
+    { symbol: 'V', name: 'Visa' },
+    { symbol: 'MA', name: 'Mastercard' },
+    { symbol: 'ORCL', name: 'Oracle' },
+    { symbol: 'NFLX', name: 'Netflix' },
+    { symbol: 'COST', name: 'Costco' },
+    { symbol: 'AMD', name: 'AMD' },
+    { symbol: 'PLTR', name: 'Palantir' },
+    { symbol: 'CRM', name: 'Salesforce' },
+    { symbol: 'JNJ', name: 'J&J' },
+    { symbol: 'XOM', name: 'ExxonMobil' },
+    { symbol: 'UNH', name: 'UnitedHealth' },
+    { symbol: 'MU', name: 'Micron' },
+];
+
 export function HomeAnalysis({ activeTicker: propTicker, onTickerChange }: HomeAnalysisProps) {
     // Same-sector competitors for the active ticker (clickable chips)
     const [peers, setPeers] = useState<PeerChip[]>([]);
@@ -194,17 +221,57 @@ export function HomeAnalysis({ activeTicker: propTicker, onTickerChange }: HomeA
                 </div>
             </div>
 
-            {/* Empty state — discovery surface: search hint + opportunities +
-                the five-pillar explainer. Shown when no ticker is selected. */}
+            {/* Empty state — discovery surface: 24 top-company logo tiles (StockCV-style)
+                + opportunities + six-pillar explainer. Shown when no ticker is selected. */}
             {!activeTicker && (
-                <div className="space-y-4">
-                    <div className="flex flex-col items-center justify-center py-4 text-center">
-                        <h3 className="text-base sm:text-lg font-bold text-gray-700 dark:text-gray-300 mb-1">
-                            Search for a stock to analyze
-                        </h3>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 max-w-md">
-                            Every stock gets a six-dimensional fundamental profile — pick one below or search above.
-                        </p>
+                <div className="space-y-5">
+                    {/* Top 24 Companies Logo Tile Grid (6x4 desktop, 4x6 tablet, 3x8 mobile) */}
+                    <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-4 sm:p-5">
+                        <div className="flex items-center justify-between gap-2 mb-3.5">
+                            <div>
+                                <h3 className="text-base font-bold text-gray-900 dark:text-white">Top Companies</h3>
+                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                                    Click any company for its 6-pillar fundamental scorecard, 5Y valuation zones &amp; SEC financials
+                                </p>
+                            </div>
+                            <Link
+                                href="/stocks"
+                                prefetch={false}
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline shrink-0"
+                            >
+                                All stocks <ArrowRight size={12} />
+                            </Link>
+                        </div>
+                        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5 sm:gap-3">
+                            {TOP_ANALYSIS_TILES.map((t) => (
+                                <Link
+                                    key={t.symbol}
+                                    href={`/analysis/${t.symbol}`}
+                                    prefetch={false}
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        setTicker(t.symbol);
+                                    }}
+                                    className="group flex flex-col items-center justify-center rounded-xl border border-gray-200/80 dark:border-gray-700/80 bg-gray-50/40 dark:bg-gray-900/40 px-2.5 py-3.5 sm:py-4 hover:bg-white dark:hover:bg-gray-800 hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-sm hover:-translate-y-0.5 transition-all text-center"
+                                >
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                        src={`/api/logo/${encodeURIComponent(t.symbol)}?s=64&prefer=icon`}
+                                        alt={`${t.name} logo`}
+                                        width={40}
+                                        height={40}
+                                        className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg object-contain mb-2"
+                                        loading="lazy"
+                                    />
+                                    <span className="text-xs sm:text-sm font-bold tracking-tight text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                                        {t.symbol}
+                                    </span>
+                                    <span className="text-[11px] text-gray-500 dark:text-gray-400 truncate max-w-full mt-0.5">
+                                        {t.name}
+                                    </span>
+                                </Link>
+                            ))}
+                        </div>
                     </div>
 
                     {/* Fundamental Opportunities — quality ≥75, valuation ≥55, overall ≥65 */}
