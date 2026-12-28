@@ -4,7 +4,9 @@ import { generatePageMetadata } from '@/lib/seo/metadata';
 import { AnalysisStandalone } from '@/components/home/StandaloneTools';
 import { TOP_ANALYSIS_TILES } from '@/lib/analysis/topAnalysisTiles';
 
-export const revalidate = 300;
+// Render live against DB so the 24 top-company PMP Score badges are populated immediately
+// (CI builds have no DB, so build-time static prerender baked empty score badges).
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = generatePageMetadata({
   title: 'Stock Analysis — Search Any US Stock',

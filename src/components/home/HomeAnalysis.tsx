@@ -5,7 +5,7 @@ import Link from 'next/link';
 import AnalysisTab from '../company/AnalysisTab';
 import { IntradayChart } from '../company/IntradayChart';
 import { AnalysisStockSearch } from '../AnalysisStockSearch';
-import { ExternalLink, ArrowRight } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { SectionIcon } from '../SectionIcon';
 import { formatPrice, formatPercent, formatMarketCap } from '@/lib/utils/format';
 import { TOP_ANALYSIS_TILES } from '@/lib/analysis/topAnalysisTiles';
@@ -142,9 +142,9 @@ export function HomeAnalysis({ activeTicker: propTicker, onTickerChange, initial
                 </div>
 
                 {/* Pills: same-sector competitors once a ticker is selected,
-                    or user's Recent searches on the empty state (no duplicate Trending row) */}
-                {((activeTicker && peers.length > 0) || (!activeTicker && recentTickers.length > 0)) && (
-                <div className="flex flex-wrap items-center gap-2 mt-3">
+                    or Recent searches + Popular Comparisons on the empty state */}
+                {((activeTicker && peers.length > 0) || !activeTicker) && (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-2 mt-3">
                     {activeTicker && peers.length > 0 ? (
                         <>
                             <span className="text-xs text-gray-400 mr-1">Competitors:</span>
@@ -166,15 +166,32 @@ export function HomeAnalysis({ activeTicker: propTicker, onTickerChange, initial
                         </>
                     ) : (
                         <>
-                            <span className="text-xs text-gray-400 mr-1">Recent:</span>
-                            {recentTickers.map(t => (
-                                <button
-                                    key={t}
-                                    onClick={() => setTicker(t)}
-                                    className="text-xs px-3 py-1 rounded-full border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400 transition-all"
+                            {recentTickers.length > 0 && (
+                                <>
+                                    <span className="text-xs text-gray-400 mr-0.5">Recent:</span>
+                                    {recentTickers.map(t => (
+                                        <button
+                                            key={t}
+                                            onClick={() => setTicker(t)}
+                                            className="text-xs px-2.5 py-1 rounded-full border bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400 transition-all"
+                                        >
+                                            {t}
+                                        </button>
+                                    ))}
+                                    <span className="text-gray-300 dark:text-gray-600 mx-1 hidden sm:inline">·</span>
+                                </>
+                            )}
+                            <span className="text-xs text-gray-400 mr-0.5">Compare:</span>
+                            {POPULAR_COMPARISONS.map((pair) => (
+                                <Link
+                                    key={pair.slug}
+                                    href={`/compare/${pair.slug}`}
+                                    prefetch={false}
+                                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full border bg-slate-50/80 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-medium hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400 transition-all whitespace-nowrap"
                                 >
-                                    {t}
-                                </button>
+                                    <span>{pair.label}</span>
+                                    <span className="text-gray-400 text-[10px]">→</span>
+                                </Link>
                             ))}
                         </>
                     )}
@@ -182,26 +199,16 @@ export function HomeAnalysis({ activeTicker: propTicker, onTickerChange, initial
                 )}
             </div>
 
-            {/* Empty state — clean discovery surface: 24 top-company elevated logo tiles
-                on a softly tinted surface + 1-row Popular Comparisons strip. */}
+            {/* Empty state — clean discovery surface: 24 top-company elevated logo tiles */}
             {!activeTicker && (
                 <div className="space-y-4">
                     {/* Top 24 Companies Logo Tile Grid (6x4 desktop, 4x6 tablet, 3x8 mobile) */}
                     <div className="bg-slate-100/80 dark:bg-gray-900/70 rounded-2xl border border-slate-200/80 dark:border-gray-800 p-4 sm:p-5">
-                        <div className="flex items-center justify-between gap-2 mb-3.5">
-                            <div>
-                                <h3 className="text-base font-bold text-slate-900 dark:text-white">Top Companies</h3>
-                                <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
-                                    Pick a company for its 6-pillar fundamental scorecard, 5Y valuation zones &amp; SEC financials
-                                </p>
-                            </div>
-                            <Link
-                                href="/stocks"
-                                prefetch={false}
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline shrink-0"
-                            >
-                                All stocks <ArrowRight size={12} />
-                            </Link>
+                        <div className="mb-3.5">
+                            <h3 className="text-base font-bold text-slate-900 dark:text-white">Top Companies</h3>
+                            <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
+                                Pick a company for its 6-pillar fundamental scorecard, 5Y valuation zones &amp; SEC financials
+                            </p>
                         </div>
                         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5 sm:gap-3">
                             {TOP_ANALYSIS_TILES.map((t) => {
@@ -244,24 +251,6 @@ export function HomeAnalysis({ activeTicker: propTicker, onTickerChange, initial
                                 );
                             })}
                         </div>
-                    </div>
-
-                    {/* Compact 1-row Popular Comparisons strip */}
-                    <div className="flex flex-wrap items-center gap-2 px-1">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500 mr-1">
-                            Popular Comparisons:
-                        </span>
-                        {POPULAR_COMPARISONS.map((pair) => (
-                            <Link
-                                key={pair.slug}
-                                href={`/compare/${pair.slug}`}
-                                prefetch={false}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 text-slate-700 dark:text-gray-200 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
-                            >
-                                <span>{pair.label}</span>
-                                <span className="text-slate-400 text-[10px]">→</span>
-                            </Link>
-                        ))}
                     </div>
                 </div>
             )}
