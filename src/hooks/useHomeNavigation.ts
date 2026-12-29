@@ -26,8 +26,10 @@ const normalizeTab = (tab: string): string => (tab === 'allStocks' ? 'screener' 
 // Sections backed by a standalone canonical page — middleware 301s ?tab=X
 // to these anyway, so navigating there directly avoids the visible
 // ?tab → standalone double hop.
+// Note: 'heatmap' is the default homepage view on `/`, so it is NOT in
+// SECTION_ROUTES (keeps logo & Home tab on `/` instead of hijacking to
+// dark fullscreen `/heatmap`).
 const SECTION_ROUTES: Record<string, string> = {
-  heatmap: '/heatmap',
   brief: '/brief',
   analysis: '/analysis',
   ideas: '/trading-ideas',

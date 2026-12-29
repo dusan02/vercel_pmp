@@ -46,7 +46,7 @@ export default async function UnusualVolumePage() {
   return (
     <div className="min-h-screen bg-white dark:bg-slate-900">
         <SsrFreshnessGuard renderedAt={renderedAt} maxAgeMs={300_000} refreshIntervalMs={60_000} />
-      <main className="container mx-auto py-6 sm:py-8 px-3 sm:px-4">
+      <main className="max-w-screen-2xl mx-auto py-5 sm:py-6 px-3 sm:px-6">
         <div className="mb-6">
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
             Unusual Volume Stocks Today (Pre-Market)

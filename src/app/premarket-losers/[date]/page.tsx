@@ -83,7 +83,7 @@ export default async function PremarketLosersDatePage({ params }: PageProps) {
 
   return (
     <div className="min-h-screen bg-white dark:bg-slate-900">
-      <div className="container mx-auto py-8 px-4">
+      <div className="max-w-screen-2xl mx-auto py-5 sm:py-6 px-3 sm:px-6">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
             Premarket Losers for {display}

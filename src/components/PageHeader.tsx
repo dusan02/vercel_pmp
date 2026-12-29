@@ -115,14 +115,16 @@ export function PageHeader({ navigation, toolbar, subnav, onLogoClick, statusBad
             </div>
           </div>
 
-          {/* BOTTOM ROW: session badge | navigation | search + fullscreen */}
+          {/* BOTTOM ROW: navigation | session badge + search + fullscreen
+              Keeping navigation left-aligned (without a left-side statusBadge) ensures
+              the tab bar stays at the exact same X offset on Home and every sub-page. */}
           <div className="flex items-center justify-between w-full pt-1 gap-3">
-            {statusBadge && <div className="shrink-0">{statusBadge}</div>}
             <div className="min-w-0 flex-1 overflow-x-auto scrollbar-none">
               {navigation}
             </div>
-            {toolbar && (
+            {(statusBadge || toolbar) && (
               <div className="flex items-center gap-2 shrink-0">
+                {statusBadge}
                 {toolbar}
               </div>
             )}

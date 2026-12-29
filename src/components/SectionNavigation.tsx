@@ -22,7 +22,6 @@ interface TabConfig {
 
 const TABS: TabConfig[] = [
   { id: 'home',      label: 'Home',       icon: 'home',     href: '/' },
-  { id: 'heatmap',   label: 'Heatmap',    icon: 'heatmap',  href: '/heatmap' },
   { id: 'analysis',  label: 'Analysis',   icon: 'analysis', href: '/analysis' },
   { id: 'movers',    label: 'Movers',     icon: 'zap',      href: '/premarket-movers' },
   { id: 'brief',     label: 'Brief',      icon: 'brief',    href: '/brief' },
@@ -54,7 +53,7 @@ export function SectionNavigation({ onTabChange, activeTab }: SectionNavigationP
       pathname.startsWith('/premarket-losers/') ||
       pathname === '/unusual-volume'
     ) return 'movers';
-    if (pathname === '/heatmap' || pathname.startsWith('/heatmap/')) return 'heatmap';
+    if (pathname === '/heatmap' || pathname.startsWith('/heatmap/')) return 'home';
     if (pathname === '/favorites' || pathname.startsWith('/favorites/')) return 'favorites';
     if (pathname === '/portfolio' || pathname.startsWith('/portfolio/')) return 'portfolio';
     if (pathname === '/') return activeTab && activeTab !== 'heatmap' ? activeTab : 'home';
@@ -79,23 +78,16 @@ export function SectionNavigation({ onTabChange, activeTab }: SectionNavigationP
             <Link
               key={tab.id}
               href={tab.href}
-              prefetch={false}
               title={showFavBadge ? favSignalTitle : undefined}
               onClick={(e) => {
-                // Home always navigates to `/` (or resets homepage tab to default view).
-                if (tab.id === 'home') {
-                  if (onTabChange && pathname === '/') {
-                    e.preventDefault();
-                    onTabChange('heatmap');
-                  }
-                  return;
-                }
-                // When onTabChange is provided (homepage), do client-side tab
-                // switching via pushState instead of a full Next.js navigation.
-                // Standalone routes (like /brief) navigate normally.
-                if (onTabChange && tab.id !== 'brief') {
+                // Only intercept plain left-clicks on `Home` when already on `/`
+                // so Cmd/Ctrl+click and standalone tab links use native Next.js <Link>
+                // prefetching & Router Cache without hijacking new-tab opens.
+                const isPlainLeftClick =
+                  !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0;
+                if (tab.id === 'home' && isPlainLeftClick && onTabChange && pathname === '/') {
                   e.preventDefault();
-                  onTabChange(tab.id);
+                  onTabChange('heatmap');
                 }
               }}
               className={`

@@ -54,7 +54,7 @@ export function MoversSubNav() {
 
   return (
     <div className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div className="max-w-screen-2xl mx-auto px-3 sm:px-6">
         <nav
           aria-label="Movers sub-navigation"
           className="flex items-center gap-1.5 overflow-x-auto py-2 no-scrollbar"

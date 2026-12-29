@@ -154,9 +154,10 @@ interface HomePageProps {
   earningsTodayStr?: string;
   earningsWeekStartStr?: string;
   eligibleTickers?: Set<string>;
+  heroBanner?: React.ReactNode;
 }
 
-export default function HomePage({ initialData = [], initialMoversData, initialBlogSnapshots, initialHeatmapData, weeklyEarningsData, earningsTodayStr = '', earningsWeekStartStr = '', eligibleTickers = new Set() }: HomePageProps) {
+export default function HomePage({ initialData = [], initialMoversData, initialBlogSnapshots, initialHeatmapData, weeklyEarningsData, earningsTodayStr = '', earningsWeekStartStr = '', eligibleTickers = new Set(), heroBanner }: HomePageProps) {
   useEffect(() => { autoRepairLocalStorage(); }, []);
 
   const [isMounted, setIsMounted] = useState(false);
@@ -219,29 +220,16 @@ export default function HomePage({ initialData = [], initialMoversData, initialB
   // Prefetch inactive screens and prioritize heatmap on mobile
   useMobilePrefetch(activeSection);
 
-  // Preload active heatmap chunk immediately on mount; warm inactive tab chunks on idle.
+  // Preload active heatmap chunk immediately on mount.
+  // Standalone tabs (/analysis, /premarket-movers, /screener, etc.) are
+  // prefetched natively by SectionNavigation <Link>s instead of warming dead
+  // homepage KeepAlive chunks.
   useEffect(() => {
     if (isDesktop) {
       void import('@/components/MarketHeatmap');
     } else {
       void import('@/components/MobileTreemapNew');
     }
-    const warmup = () => {
-      void import('@/components/home/HomeMovers');
-      void import('@/components/home/HomeAnalysis');
-      void import('@/components/home/HomeEarnings');
-      void import('@/components/home/HomePortfolio');
-      void import('@/components/home/HomeFavorites');
-      void import('@/components/home/HomeBlog');
-      void import('@/components/home/HomePricing');
-      void import('@/components/StockScreener');
-    };
-    if ('requestIdleCallback' in window) {
-      const id = requestIdleCallback(warmup, { timeout: 5000 });
-      return () => cancelIdleCallback(id);
-    }
-    const t = setTimeout(warmup, 3000);
-    return () => clearTimeout(t);
   }, [isDesktop]);
 
   // Warm the Next.js /analysis/[ticker] route (chunks + ISR/RSC payload) on heatmap tile hover
@@ -398,6 +386,8 @@ export default function HomePage({ initialData = [], initialMoversData, initialB
                     </div>
 
                   </div>
+
+                  {heroBanner}
 
                   {/* Unified content width — same 96rem cap + padding rhythm as
                       PageHeader's inner row and the footer, so top/bottom edges align */}

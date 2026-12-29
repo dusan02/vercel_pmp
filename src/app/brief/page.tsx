@@ -218,7 +218,7 @@ export default async function BriefPage() {
   const renderedAt = Date.now();
 
   return (
-    <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6">
+    <main className="max-w-screen-2xl mx-auto px-3 sm:px-6 py-5 sm:py-6">
       <SsrFreshnessGuard renderedAt={renderedAt} maxAgeMs={90_000} refreshIntervalMs={60_000} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(moversItemList) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(breadcrumbLd) }} />

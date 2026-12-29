@@ -30,12 +30,25 @@ interface DjiaData {
     pre?: { price: number; pct: number } | null;
 }
 
+// Module-level memory cache so remounting PageHeader across tab navigations
+// renders live index quotes synchronously on frame 1 (zero skeleton flash,
+// zero 1.25px header height jitter, zero redundant fetches within 30s).
+interface IndicesMemoryCache {
+    indices: Record<string, DjiaData> | null;
+    data: Record<string, StockData>;
+    history: Record<string, { ts: string; price: number }[]>;
+    djia: DjiaData | null;
+    fetchedAt: number;
+}
+const INDICES_CACHE_TTL_MS = 30_000;
+let memoryCache: IndicesMemoryCache | null = null;
+
 export function MarketIndices() {
-    const [data, setData]       = useState<Record<string, StockData>>({});
-    const [history, setHistory] = useState<Record<string, { ts: string; price: number }[]>>({});
-    const [djia, setDjia]       = useState<DjiaData | null>(null);
-    const [indices, setIndices] = useState<Record<string, DjiaData> | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [data, setData]       = useState<Record<string, StockData>>(() => memoryCache?.data ?? {});
+    const [history, setHistory] = useState<Record<string, { ts: string; price: number }[]>>(() => memoryCache?.history ?? {});
+    const [djia, setDjia]       = useState<DjiaData | null>(() => memoryCache?.djia ?? null);
+    const [indices, setIndices] = useState<Record<string, DjiaData> | null>(() => memoryCache?.indices ?? null);
+    const [loading, setLoading] = useState<boolean>(() => !(memoryCache?.indices || (memoryCache && Object.keys(memoryCache.data).length > 0)));
 
     useEffect(() => {
         let abortController: AbortController | null = null;
@@ -45,18 +58,19 @@ export function MarketIndices() {
             const res = await fetch(`/api/stocks?tickers=${tickers}`, { signal, cache: 'no-store' });
             if (!res.ok) throw new Error(`API ${res.status}`);
             const json = await res.json();
+            const map: Record<string, StockData> = {};
             if (json.data && Array.isArray(json.data)) {
-                const map: Record<string, StockData> = {};
                 json.data.forEach((s: StockData) => { map[s.ticker] = s; });
                 setData(map);
             }
 
+            let histMap: Record<string, { ts: string; price: number }[]> = {};
             try {
                 const polyRes = await fetch('/api/indices/intraday', { signal, cache: 'no-store' });
                 if (polyRes.ok) {
                     const polyJson = await polyRes.json();
                     if (polyJson?.data) {
-                        const histMap: Record<string, { ts: string; price: number }[]> = {};
+                        histMap = {};
                         ETF_INDICES.forEach(({ ticker }) => {
                             histMap[ticker] = polyJson.data[ticker] ?? [];
                         });
@@ -65,13 +79,27 @@ export function MarketIndices() {
                 }
             } catch { /* silent — chart stays empty, quotes still show */ }
 
+            let nextDjia: DjiaData | null = null;
             try {
                 const djiaRes = await fetch('/api/indices/djia', { signal, cache: 'no-store' });
                 if (djiaRes.ok) {
                     const djiaJson = await djiaRes.json();
-                    if (djiaJson?.price) setDjia(djiaJson);
+                    if (djiaJson?.price) {
+                        nextDjia = djiaJson;
+                        setDjia(djiaJson);
+                    }
                 }
             } catch { /* silent */ }
+
+            if (Object.keys(map).length > 0 || nextDjia) {
+                memoryCache = {
+                    indices: null,
+                    data: map,
+                    history: histMap,
+                    djia: nextDjia,
+                    fetchedAt: Date.now(),
+                };
+            }
         };
 
         const fetchIndices = async () => {
@@ -87,6 +115,13 @@ export function MarketIndices() {
                         const json = await res.json();
                         if (json?.SPX?.price || json?.IXIC?.price || json?.DJI?.price) {
                             setIndices(json);
+                            memoryCache = {
+                                indices: json,
+                                data: {},
+                                history: {},
+                                djia: null,
+                                fetchedAt: Date.now(),
+                            };
                             return;
                         }
                     }
@@ -100,10 +135,24 @@ export function MarketIndices() {
             }
         };
 
-        fetchIndices();
-        const interval = setInterval(fetchIndices, 60_000);
+        let interval: ReturnType<typeof setInterval> | null = null;
+        let initialTimer: ReturnType<typeof setTimeout> | null = null;
+
+        const cacheAge = memoryCache != null ? Date.now() - memoryCache.fetchedAt : Infinity;
+        if (cacheAge >= INDICES_CACHE_TTL_MS) {
+            fetchIndices();
+            interval = setInterval(fetchIndices, 60_000);
+        } else {
+            // Keep index quotes within a 60s freshness budget even across rapid tab switches.
+            const remainingMs = Math.max(10_000, 60_000 - cacheAge);
+            initialTimer = setTimeout(() => {
+                fetchIndices();
+                interval = setInterval(fetchIndices, 60_000);
+            }, remainingMs);
+        }
         return () => {
-            clearInterval(interval);
+            if (initialTimer) clearTimeout(initialTimer);
+            if (interval) clearInterval(interval);
             abortController?.abort();
         };
     }, []);
@@ -131,7 +180,7 @@ export function MarketIndices() {
             <div
                 key={label}
                 className={`
-                    flex-1 flex items-center gap-2
+                    flex-1 flex items-center gap-2 min-h-[52px]
                     bg-white dark:bg-gray-900
                     border border-gray-200 dark:border-gray-700
                     border-l-[3px]

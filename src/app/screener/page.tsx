@@ -68,7 +68,7 @@ export default async function ScreenerPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-slate-900">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(collectionSchema) }} />
-      <div className="max-w-[1440px] mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-5">
+      <div className="max-w-screen-2xl mx-auto px-3 sm:px-6 py-4 sm:py-5">
         <div className="mb-3 sm:mb-4 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-1.5">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white leading-tight">

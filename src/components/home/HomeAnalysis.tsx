@@ -240,6 +240,7 @@ export function HomeAnalysis({ activeTicker: propTicker, onTickerChange, initial
                                             height={40}
                                             className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg object-contain mb-2"
                                             loading="lazy"
+                                            decoding="async"
                                         />
                                         <span className="text-xs sm:text-sm font-bold tracking-tight text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                                             {t.symbol}

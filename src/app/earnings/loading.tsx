@@ -1,7 +1,7 @@
 export default function EarningsLoading() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-pulse">
+      <main className="max-w-screen-2xl mx-auto px-3 sm:px-6 py-6 animate-pulse">
         <div className="h-9 w-72 bg-slate-200 dark:bg-slate-800 rounded mb-2" />
         <div className="h-5 w-96 bg-slate-200 dark:bg-slate-800 rounded mb-6" />
         <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6">

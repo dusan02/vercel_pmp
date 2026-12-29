@@ -141,7 +141,7 @@ export default async function GainersPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListSchema) }}
       />
-      <div className="container mx-auto py-6 sm:py-8 px-3 sm:px-4">
+      <div className="max-w-screen-2xl mx-auto py-5 sm:py-6 px-3 sm:px-6">
         <div className="mb-6">
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
             Top Premarket Gainers Today ({today})

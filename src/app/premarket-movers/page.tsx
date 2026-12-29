@@ -231,7 +231,7 @@ export default async function PremarketMoversPage() {
       <SsrFreshnessGuard renderedAt={renderedAt} maxAgeMs={90_000} refreshIntervalMs={60_000} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(itemListSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(faqSchema) }} />
-      <main className="container mx-auto py-5 sm:py-6 px-3 sm:px-4">
+      <main className="max-w-screen-2xl mx-auto py-5 sm:py-6 px-3 sm:px-6">
         <div className="mb-5 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
