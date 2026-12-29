@@ -731,13 +731,13 @@ export function TradingIdeasBoard({ initialData = null }: TradingIdeasBoardProps
 
               <div className="rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 p-2.5 border border-emerald-200/60 dark:border-emerald-900/40">
                 <div className="text-[10px] font-semibold uppercase text-emerald-600 dark:text-emerald-400">
-                  Level 2: Horiz. Support
+                  Level 2: Tranche 2 Support
                 </div>
                 <div className="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">
-                  ${selectedItem.masterTechnicals.horizontalSupport?.toFixed(2) ?? '–'}
+                  ${selectedItem.tranchePlanMaster.levels[1].masterTriggerPrice.toFixed(2)}
                 </div>
                 <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums">
-                  Mid Support (Tranche 2)
+                  Tranche 2 Trigger ({selectedItem.tranchePlanMaster.levels[1].masterDropFromCurrentPct.toFixed(1)}%)
                 </div>
               </div>
 

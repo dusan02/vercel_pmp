@@ -682,7 +682,7 @@ export function MoversExplorer({ gainers, losers, eligibleSymbols }: MoversExplo
         <section className="mb-6">
           <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wide mb-2">Today's standout movers</h2>
           <div className="flex gap-3 overflow-x-auto pb-1">
-            {standouts.map(s => <StandoutCard key={s.label} s={s} />)}
+            {standouts.map(s => <StandoutCard key={`${s.label}-${s.mover.symbol}`} s={s} />)}
           </div>
         </section>
       )}

@@ -19,23 +19,30 @@ export function computeThesisPoints({
     analysisData,
     cache,
     roe,
+    sector,
 }: {
     analysisData?: AnalysisData | null;
     cache?: ThesisCache | null;
     roe?: number | null;
+    sector?: string | null;
 }): { strengths: string[]; risks: string[] } {
     const m = analysisData?.metrics ?? null;
     const peStat = analysisData?.valuationHistoryStats?.pe ?? null;
     const ttm = analysisData?.ttm ?? null;
+    const resolvedSector = sector ?? (analysisData as { sector?: string | null } | null)?.sector ?? null;
+    const isFinancialInstitution =
+        m?.leverageSector === 'financial_institution' ||
+        m?.fcfComparable === false ||
+        (!!resolvedSector && /financ|bank|insur/i.test(resolvedSector));
     const sbcRev = (ttm?.sbc != null && ttm?.revenue != null && ttm.revenue > 0)
         ? (ttm.sbc / ttm.revenue) * 100
         : null;
     // metrics.fcfMargin is stored as a decimal ratio (e.g. -0.059 for -5.9%),
     // whereas thresholds below compare percentage points (>= 20%, < 0%).
-    const fcfMargin = m?.fcfMargin != null ? m.fcfMargin * 100 : null;
-    const interestCoverage = m?.interestCoverage ?? null;
-    const piotroski = cache?.piotroskiScore ?? null;
-    const altmanZ = cache?.altmanZ ?? null;
+    const fcfMargin = !isFinancialInstitution && m?.fcfMargin != null ? m.fcfMargin * 100 : null;
+    const interestCoverage = !isFinancialInstitution ? (m?.interestCoverage ?? null) : null;
+    const piotroski = !isFinancialInstitution ? (cache?.piotroskiScore ?? null) : null;
+    const altmanZ = !isFinancialInstitution ? (cache?.altmanZ ?? null) : null;
     const beneish = cache?.beneishScore ?? null;
     const revCagr = cache?.revenueCagr ?? null;
     const lossYears = cache?.negativeNiYears ?? null;

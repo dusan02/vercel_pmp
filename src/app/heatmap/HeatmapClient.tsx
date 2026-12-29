@@ -76,7 +76,7 @@ export default function HeatmapClient({ initialHeatmapData }: HeatmapClientProps
 
   return (
     <div
-      className="min-h-screen w-full bg-black text-white flex flex-col"
+      className="min-h-screen w-full max-w-full overflow-x-hidden bg-black text-white flex flex-col"
       suppressHydrationWarning
     >
       {/* 1. Interactive Heatmap Canvas Viewport */}
@@ -140,8 +140,8 @@ export default function HeatmapClient({ initialHeatmapData }: HeatmapClientProps
         </div>
 
         {/* Compact single-row toolbar: metrics + locate + universe + inline legend */}
-        <div className="px-2 py-1.5 flex-shrink-0 bg-black border-b border-gray-800 flex items-center justify-between gap-2 flex-wrap z-[90]">
-          <HeatmapMetricChips metric={metric} onMetricChange={setMetric} variant="dark" />
+        <div className="px-2 py-1.5 flex-shrink-0 bg-black border-b border-gray-800 flex items-center justify-between gap-2 flex-wrap z-[90] max-w-full overflow-x-hidden">
+          <HeatmapMetricChips metric={metric} onMetricChange={setMetric} variant="dark" className="lg:w-auto lg:flex-1" />
 
           <div className="flex items-center gap-2 shrink-0 ml-auto">
             {/* Locate ticker directly on the heatmap (desktop + mobile) */}

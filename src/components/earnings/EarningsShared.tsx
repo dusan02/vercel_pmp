@@ -8,12 +8,12 @@ import type { EarningsSSRRow } from '@/lib/seo/earningsSSR';
 // new enriched UI lives here so both pages share it.
 
 export function formatEps(value: number | null): string {
-  if (value == null) return '-';
+  if (value == null || !Number.isFinite(value)) return '-';
   return `$${value.toFixed(2)}`;
 }
 
 export function formatRevenue(value: number | null): string {
-  if (value == null) return '-';
+  if (value == null || !Number.isFinite(value)) return '-';
   if (value >= 1e12) return `$${(value / 1e12).toFixed(2)}T`;
   if (value >= 1e9) return `$${(value / 1e9).toFixed(2)}B`;
   if (value >= 1e6) return `$${(value / 1e6).toFixed(0)}M`;
@@ -21,7 +21,7 @@ export function formatRevenue(value: number | null): string {
 }
 
 export function formatMcap(value: number | null): string {
-  if (value == null) return '';
+  if (value == null || !Number.isFinite(value) || value <= 0) return '';
   if (value >= 1e12) return `$${(value / 1e12).toFixed(1)}T`;
   if (value >= 1e9) return `$${(value / 1e9).toFixed(1)}B`;
   if (value >= 1e6) return `$${(value / 1e6).toFixed(0)}M`;
@@ -46,7 +46,7 @@ export function timeColor(time: string): string {
 
 /** Signed dollar delta — marketCapDiff is an absolute $ value, NOT a percent. */
 export function formatSignedMcap(value: number | null): string {
-  if (value == null) return '';
+  if (value == null || !Number.isFinite(value)) return '';
   const sign = value >= 0 ? '+' : '-';
   const a = Math.abs(value);
   if (a >= 1e12) return `${sign}$${(a / 1e12).toFixed(2)}T`;

@@ -138,11 +138,11 @@ export function HeatmapMetricChips({
     const ROW1 = HEATMAP_METRIC_GROUPS.slice(0, 2); // Performance, Scores
     const ROW2 = HEATMAP_METRIC_GROUPS.slice(2);    // Valuation, Fundamentals, Activity
     return (
-      <div className={`flex flex-col gap-y-1 ${className}`} role="group" aria-label="Heatmap metric">
-        <div className="flex items-center gap-x-2 overflow-x-auto whitespace-nowrap scrollbar-none">
+      <div className={`flex flex-col gap-y-1 min-w-0 max-w-full w-full ${className}`} role="group" aria-label="Heatmap metric">
+        <div className="flex items-center gap-x-2 min-w-0 max-w-full overflow-x-auto whitespace-nowrap scrollbar-none">
           {ROW1.map(renderGroup)}
         </div>
-        <div className="flex items-center gap-x-2 overflow-x-auto whitespace-nowrap scrollbar-none">
+        <div className="flex items-center gap-x-2 min-w-0 max-w-full overflow-x-auto whitespace-nowrap scrollbar-none">
           {ROW2.map(renderGroup)}
         </div>
       </div>

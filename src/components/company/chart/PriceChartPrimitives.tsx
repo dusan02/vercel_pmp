@@ -428,7 +428,9 @@ export const PriceReadoutStrip = React.forwardRef<
   const chg = prevClose > 0 ? ((point.c - prevClose) / prevClose) * 100 : 0;
 
   return (
-    <div className="mb-1 flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-0.5 sm:overflow-x-auto sm:whitespace-nowrap text-[11px] tabular-nums text-gray-500 dark:text-gray-400 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div
+      className={`mb-1 flex ${isHovering ? 'flex-wrap' : 'flex-nowrap overflow-x-auto whitespace-nowrap'} sm:flex-nowrap items-center gap-x-2 gap-y-0.5 sm:overflow-x-auto sm:whitespace-nowrap text-[11px] tabular-nums text-gray-500 dark:text-gray-400 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+    >
       <span
         className={`font-medium transition-colors ${
           isHovering
@@ -481,17 +483,17 @@ export const PriceReadoutStrip = React.forwardRef<
             </span>
           ) : (
             <span className="flex items-center gap-x-2 border-l border-gray-200 dark:border-gray-700 pl-2">
-              <span><span className="text-gray-400 dark:text-gray-500 mr-0.5">O</span><span className="text-gray-800 dark:text-gray-200 font-medium">${point.o.toFixed(2)}</span></span>
-              <span><span className="text-gray-400 dark:text-gray-500 mr-0.5">H</span><span className="text-gray-800 dark:text-gray-200 font-medium">${point.h.toFixed(2)}</span></span>
-              <span><span className="text-gray-400 dark:text-gray-500 mr-0.5">L</span><span className="text-gray-800 dark:text-gray-200 font-medium">${point.l.toFixed(2)}</span></span>
+              <span className={isHovering ? 'inline' : 'hidden sm:inline'}><span className="text-gray-400 dark:text-gray-500 mr-0.5">O</span><span className="text-gray-800 dark:text-gray-200 font-medium">${point.o.toFixed(2)}</span></span>
+              <span className={isHovering ? 'inline' : 'hidden sm:inline'}><span className="text-gray-400 dark:text-gray-500 mr-0.5">H</span><span className="text-gray-800 dark:text-gray-200 font-medium">${point.h.toFixed(2)}</span></span>
+              <span className={isHovering ? 'inline' : 'hidden sm:inline'}><span className="text-gray-400 dark:text-gray-500 mr-0.5">L</span><span className="text-gray-800 dark:text-gray-200 font-medium">${point.l.toFixed(2)}</span></span>
               <span>
-                <span className="text-gray-400 dark:text-gray-500 mr-0.5">C</span>
+                <span className={`${isHovering ? 'inline' : 'hidden sm:inline'} text-gray-400 dark:text-gray-500 mr-0.5`}>C</span>
                 <b className="font-semibold" style={{ color: up ? UP : DOWN }}>${point.c.toFixed(2)} ({chg >= 0 ? '+' : ''}{chg.toFixed(2)}%)</b>
               </span>
             </span>
           )}
           {point.v > 0 && (
-            <span className="border-l border-gray-200 dark:border-gray-700 pl-2">
+            <span className={`${isHovering ? 'inline' : 'hidden sm:inline'} border-l border-gray-200 dark:border-gray-700 pl-2`}>
               <span className="text-gray-500 dark:text-gray-400 mr-0.5">Vol</span>
               <span className="text-gray-700 dark:text-gray-300 font-medium">{fmtVol(point.v)}</span>
               {point.volSpike ? ' ⚡' : ''}

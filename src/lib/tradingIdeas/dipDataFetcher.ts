@@ -537,12 +537,19 @@ export async function getLiveQuotesForSymbols(
       base?.prevVolume ??
       0;
 
+    // During pre-market, raw pre-market share volume is a tiny fraction of full-day
+    // 20D average volume — never divide pre-market volume by full-day avgVol (that
+    // clamps almost every stock to 0.10x). Prefer time-of-day-adjusted DB RVOL or prior full-day RelVol.
     const computedRelVol =
-      avgVol && avgVol > 0 && rawVol > 0
-        ? rawVol / avgVol
-        : dbT?.latestMoversRVOL && dbT.latestMoversRVOL > 0
-          ? dbT.latestMoversRVOL
-          : base?.prevRelVolume ?? 1.0;
+      session === 'pre'
+        ? (dbT?.latestMoversRVOL && dbT.latestMoversRVOL > 0
+            ? dbT.latestMoversRVOL
+            : base?.prevRelVolume ?? 1.0)
+        : avgVol && avgVol > 0 && rawVol > 0
+          ? rawVol / avgVol
+          : dbT?.latestMoversRVOL && dbT.latestMoversRVOL > 0
+            ? dbT.latestMoversRVOL
+            : base?.prevRelVolume ?? 1.0;
 
     out.set(sym, {
       symbol: sym,

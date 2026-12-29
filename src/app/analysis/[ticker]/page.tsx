@@ -581,6 +581,7 @@ export default async function AnalysisPage({ params }: PageProps) {
                       : null
                   }
                   roe={roeStat}
+                  sector={data?.sector ?? null}
                   assetType={data?.assetType ?? null}
                   dipItem={dipData}
                 />

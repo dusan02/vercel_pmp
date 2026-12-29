@@ -145,17 +145,17 @@ export function PortfolioPositionSheet({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={onClose}
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-sm"
             aria-hidden="true"
           />
 
-          {/* Bottom Sheet */}
+          {/* Bottom Sheet — z-[120] clears GlobalBottomNav (z-[110]) so Save/Delete stay clickable */}
           <motion.div
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-            className="fixed inset-x-0 bottom-0 z-50 max-h-[90vh] overflow-y-auto rounded-t-3xl bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shadow-2xl p-5 pb-8 flex flex-col"
+            className="fixed inset-x-0 bottom-0 z-[120] max-h-[90vh] overflow-y-auto rounded-t-3xl bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shadow-2xl p-5 pb-10 flex flex-col"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
             {/* Drag Handle */}

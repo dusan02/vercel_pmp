@@ -11,6 +11,66 @@ const ANALYSIS_STEPS = [
     'Finalizing AI Verdict...',
 ] as const;
 
+const ANALYSIS_INFLIGHT = new Map<string, Promise<any>>();
+const ANALYSIS_CACHE = new Map<string, { data: any; ts: number }>();
+const HISTORY_INFLIGHT = new Map<string, Promise<any>>();
+const HISTORY_CACHE = new Map<string, { data: any; ts: number }>();
+const SINGLE_FLIGHT_TTL_MS = 5_000;
+
+/**
+ * Single-flight client fetcher for `/api/analysis/[ticker]`.
+ * Deduplicates concurrent requests fired by sibling client islands
+ * (`KeyMetricsSection` + `FinancialResearchWorkspace`) on cold SSR pages.
+ */
+export async function fetchAnalysisSingleFlight(ticker: string): Promise<{ ok: boolean; status: number; json: any }> {
+    const key = ticker.toUpperCase();
+    const cached = ANALYSIS_CACHE.get(key);
+    if (cached && Date.now() - cached.ts < SINGLE_FLIGHT_TTL_MS) {
+        return { ok: true, status: 200, json: cached.data };
+    }
+    let pending = ANALYSIS_INFLIGHT.get(key);
+    if (!pending) {
+        pending = fetch(`/api/analysis/${encodeURIComponent(key)}`)
+            .then(async (res) => {
+                const json = res.ok ? await res.json().catch(() => null) : null;
+                if (res.ok && json && !json.error) {
+                    ANALYSIS_CACHE.set(key, { data: json, ts: Date.now() });
+                }
+                return { ok: res.ok, status: res.status, json };
+            })
+            .finally(() => {
+                ANALYSIS_INFLIGHT.delete(key);
+            });
+        ANALYSIS_INFLIGHT.set(key, pending);
+    }
+    return pending;
+}
+
+export async function fetchAnalysisHistorySingleFlight(ticker: string): Promise<any> {
+    const key = ticker.toUpperCase();
+    const cached = HISTORY_CACHE.get(key);
+    if (cached && Date.now() - cached.ts < SINGLE_FLIGHT_TTL_MS) {
+        return cached.data;
+    }
+    let pending = HISTORY_INFLIGHT.get(key);
+    if (!pending) {
+        pending = fetch(`/api/analysis/${encodeURIComponent(key)}/history`)
+            .then(async (res) => {
+                const json = res.ok ? await res.json().catch(() => ({})) : {};
+                if (res.ok && json) {
+                    HISTORY_CACHE.set(key, { data: json, ts: Date.now() });
+                }
+                return json;
+            })
+            .catch(() => ({}))
+            .finally(() => {
+                HISTORY_INFLIGHT.delete(key);
+            });
+        HISTORY_INFLIGHT.set(key, pending);
+    }
+    return pending;
+}
+
 function mergeAnalysisPayload(json: any, histJson: any = {}): AnalysisData | null {
     if (!json) return null;
     const h = histJson ?? {};
@@ -113,16 +173,18 @@ export function useAnalysis(ticker: string, initialAnalysisData?: any, initialHi
             if (!dataRef.current) setLoading(true);
             setError(null);
 
-            // Fetch main analysis + history (for correlation/valuation charts) in parallel
-            const [res, histRes] = await Promise.all([
-                fetch(`/api/analysis/${ticker}`, { signal: controller.signal }),
-                fetch(`/api/analysis/${ticker}/history`, { signal: controller.signal }),
+            // Fetch main analysis + history via single-flight deduplication so sibling
+            // components (KeyMetricsSection + FinancialResearchWorkspace) never fire
+            // duplicate concurrent requests for the same ticker.
+            const [res, histJson] = await Promise.all([
+                fetchAnalysisSingleFlight(reqTicker),
+                fetchAnalysisHistorySingleFlight(reqTicker),
             ]);
 
             // Ticker changed while this request was in flight → discard entirely
-            if (tickerRef.current !== reqTicker) return;
+            if (tickerRef.current !== reqTicker || controller.signal.aborted) return;
 
-            if (!res.ok) {
+            if (!res.ok || !res.json) {
                 if (reqId !== fetchIdRef.current) return; // stale
                 if (dataRef.current) {
                     // Background refresh failed — keep showing the last good
@@ -138,9 +200,8 @@ export function useAnalysis(ticker: string, initialAnalysisData?: any, initialHi
                 }
                 return;
             }
-            const json = await res.json();
+            const json = res.json;
             if (tickerRef.current !== reqTicker) return;
-            const histJson = histRes && histRes.ok ? await histRes.json().catch(() => ({})) : {};
 
             // Discard if a newer request was started
             if (reqId !== fetchIdRef.current) return;

@@ -430,7 +430,7 @@ export function PriceCandlestickChart({
   useEffect(() => {
     if (!loggedIn) return;
     let live = true;
-    fetch(`/api/user/drawings/${ticker}`)
+    fetch(`/api/user/drawings?ticker=${encodeURIComponent(ticker)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         if (!live || !j || !Array.isArray(j.drawings)) return;
@@ -463,10 +463,10 @@ export function PriceCandlestickChart({
     if (!loggedIn) { void signIn(); return; }
     setDrawSave('saving');
     try {
-      const r = await fetch(`/api/user/drawings/${ticker}`, {
-        method: 'PUT',
+      const r = await fetch('/api/user/drawings', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ drawings }),
+        body: JSON.stringify({ ticker, drawings }),
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       setDrawDirty(false);

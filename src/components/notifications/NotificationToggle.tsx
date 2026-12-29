@@ -163,7 +163,7 @@ export function NotificationToggle({
                     <>
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
                         <span>Alerts On</span>
-                        <BellOff className="w-3 h-3 opacity-60" />
+                        <Bell className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                     </>
                 ) : (
                     <>

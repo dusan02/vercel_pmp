@@ -587,7 +587,13 @@ export async function evaluateDipIdeaForSymbol(
         : null,
     weeklyRsi14: liveMasterWeeklyRsi != null ? Number(liveMasterWeeklyRsi.toFixed(2)) : null,
     slaveDailyRsi14: liveSlaveDailyRsi != null ? Number(liveSlaveDailyRsi.toFixed(2)) : null,
-    relVolume: Number(Math.max(masterQuote.relVolume, slaveQuote?.relVolume ?? 0).toFixed(2)),
+    relVolume: Number(
+      Math.max(
+        masterQuote.relVolume,
+        masterBaseline.prevRelVolume,
+        slaveQuote?.relVolume ?? 0
+      ).toFixed(2)
+    ),
     masterTechnicals: {
       dailySma20: masterBaseline.dailySma20 ? Number(masterBaseline.dailySma20.toFixed(2)) : null,
       dailySma50: masterBaseline.dailySma50 ? Number(masterBaseline.dailySma50.toFixed(2)) : null,

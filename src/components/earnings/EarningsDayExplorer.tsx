@@ -59,6 +59,7 @@ export default function EarningsDayExplorer({
   const [detailsBySymbol, setDetailsBySymbol] = useState<Record<string, EarningsTickerDetail>>({});
   const [loadingSymbol, setLoadingSymbol] = useState<string | null>(null);
   const [showAllRows, setShowAllRows] = useState(false);
+  const [mobileCalendarOpen, setMobileCalendarOpen] = useState(false);
 
   const fetchDay = useCallback(async (date: string, silent = false) => {
     if (!silent) { setLoading(true); setError(null); }
@@ -290,27 +291,53 @@ export default function EarningsDayExplorer({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] xl:grid-cols-[420px_1fr] gap-4 items-start">
-      {/* Left rail: month calendar + selected date */}
+      {/* Left rail: month calendar + selected date (collapsible on mobile so companies appear immediately above the fold) */}
       <div className="lg:sticky lg:top-4 space-y-3">
-        <MonthCalendar
-          onDateSelect={setSelectedDate}
-          selectedDate={selectedDate}
-          initialDateCounts={dateCounts}
-        />
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-neutral-200 dark:border-slate-800 px-4 py-3">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">Selected date</div>
-          <div className="text-sm font-bold text-neutral-900 dark:text-white mt-0.5">
-            {formatDayLong(parseDate(selectedDate))}
+        {/* Mobile compact date bar + Show/Hide Calendar toggle */}
+        <div className="lg:hidden bg-white dark:bg-slate-900 rounded-xl border border-neutral-200 dark:border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-xs font-bold text-neutral-900 dark:text-white truncate">
+              {formatDayLong(parseDate(selectedDate))}
+            </div>
+            <div className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
+              {loading ? 'Loading…' : `${allRows.length} earnings${reported > 0 ? ` · ${reported} reported` : ''}`}
+            </div>
           </div>
-          <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 tabular-nums">
-            {loading ? 'Loading…' : `${allRows.length} earnings${reported > 0 ? ` · ${reported} reported` : ''}`}
-          </div>
-          <Link
-            href={`/earnings/date/${selectedDate}`}
-            className="text-xs text-blue-600 dark:text-blue-400 hover:underline mt-1 inline-block"
+          <button
+            type="button"
+            onClick={() => setMobileCalendarOpen((v) => !v)}
+            aria-expanded={mobileCalendarOpen}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-neutral-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-800 text-neutral-700 dark:text-slate-200 hover:border-blue-400 shrink-0"
           >
-            Open date page →
-          </Link>
+            <CalendarIcon size={13} className="shrink-0" />
+            <span>{mobileCalendarOpen ? 'Hide Calendar' : 'Show Calendar'}</span>
+          </button>
+        </div>
+
+        <div className={`${mobileCalendarOpen ? 'block' : 'hidden'} lg:block space-y-3`}>
+          <MonthCalendar
+            onDateSelect={(d) => {
+              setSelectedDate(d);
+              setMobileCalendarOpen(false);
+            }}
+            selectedDate={selectedDate}
+            initialDateCounts={dateCounts}
+          />
+          <div className="hidden lg:block bg-white dark:bg-slate-900 rounded-xl border border-neutral-200 dark:border-slate-800 px-4 py-3">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">Selected date</div>
+            <div className="text-sm font-bold text-neutral-900 dark:text-white mt-0.5">
+              {formatDayLong(parseDate(selectedDate))}
+            </div>
+            <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 tabular-nums">
+              {loading ? 'Loading…' : `${allRows.length} earnings${reported > 0 ? ` · ${reported} reported` : ''}`}
+            </div>
+            <Link
+              href={`/earnings/date/${selectedDate}`}
+              className="text-xs text-blue-600 dark:text-blue-400 hover:underline mt-1 inline-block"
+            >
+              Open date page →
+            </Link>
+          </div>
         </div>
       </div>
 

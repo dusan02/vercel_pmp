@@ -32,11 +32,12 @@ function validDrawings(v: unknown): { kind: string; a: { date: string; v: number
 }
 
 // GET /api/user/drawings?ticker=LRCX — the user's saved drawing set for one
-// ticker. 401 keeps the client on its localStorage copy (anonymous users).
+// ticker. Returns 200 with an empty array for anonymous users so browsers
+// never log noisy 401/404 console errors on /analysis/[ticker].
 export async function GET(req: NextRequest) {
     const session = await auth();
     if (!session?.user?.id) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        return NextResponse.json({ drawings: [], updatedAt: null });
     }
     const ticker = (req.nextUrl.searchParams.get('ticker') || '').toUpperCase().trim();
     if (!ticker || ticker.length > 10) {

@@ -76,7 +76,7 @@ export function MetricAreaCanvas({
   onBrushChange,
 }: MetricAreaCanvasProps) {
   const curveType = activeMetric.category === 'fundamental' ? 'stepAfter' : 'monotone';
-  const chartHeight = fullscreen ? 560 : narrow ? 380 : 440;
+  const chartHeight = fullscreen ? 560 : narrow ? 255 : 440;
   const isValuation = activeMetric.category === 'valuation';
   const [domMin, domMax] = peDomain;
 
@@ -102,11 +102,12 @@ export function MetricAreaCanvas({
         avg1y={peHeadline?.avg1y ?? null}
         fwdPeNow={fwdPeNow}
       />
+      <div className="-mx-3 sm:mx-0">
       <ResponsiveContainer width="100%" height={chartHeight}>
         <ComposedChart
           key={`pe-${ticker}-${metric}-${peEpoch}`}
           data={metricSeries}
-          margin={{ top: 8, right: narrow ? 4 : 16, left: narrow ? 0 : 8, bottom: 4 }}
+          margin={{ top: 8, right: narrow ? 2 : 16, left: narrow ? 2 : 8, bottom: 4 }}
         >
           <defs>
             <linearGradient id="peAreaGrad" x1="0" y1="0" x2="0" y2="1">
@@ -273,6 +274,7 @@ export function MetricAreaCanvas({
           </Brush>
         </ComposedChart>
       </ResponsiveContainer>
+      </div>
       {peHeadline && peHeadline.peLive != null && (
         <div className="mt-1.5 text-[11px] text-gray-500 dark:text-gray-400 tabular-nums">
           {metric === 'peFwd' ? (

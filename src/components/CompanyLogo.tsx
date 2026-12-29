@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Image from 'next/image';
 
 interface CompanyLogoProps {
@@ -67,6 +67,11 @@ export default function CompanyLogo({
   // Prefer icon-like sources (polygon icon_url / favicons) for small UI logos
   const logoSrc = sanitizedLogoUrl || `/api/logo/${encodeURIComponent(ticker)}?s=${requestSize}&prefer=icon`;
 
+  // Reset error fallback whenever ticker or resolved logo URL changes (e.g. switching Stocks <-> ETFs tabs)
+  useEffect(() => {
+    setHasError(false);
+  }, [ticker, logoSrc]);
+
   // Fallback placeholder component using the generated LQ placeholder (Initials)
   const LogoPlaceholder = () => (
     <div
@@ -114,6 +119,7 @@ export default function CompanyLogo({
       className={className}
     >
       <Image
+        key={logoSrc}
         src={logoSrc}
         alt={`${ticker} logo`}
         width={w}

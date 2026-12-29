@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -11,6 +12,11 @@ interface SubNavItem {
 }
 
 const ITEMS: SubNavItem[] = [
+  {
+    href: '/brief',
+    label: 'Brief',
+    match: (p) => p === '/brief' || p.startsWith('/brief/'),
+  },
   {
     href: '/premarket-movers',
     label: 'Movers Board',
@@ -47,10 +53,15 @@ const ITEMS: SubNavItem[] = [
 /**
  * Sticky, horizontally scrollable sub-navigation bar shared across Movers,
  * Top Gainers, Top Losers, Market Brief, Unusual Volume, and Daily Archives.
- * Guarantees 1-tap navigation back and forth on both desktop and mobile.
+ * Auto-scrolls the active tab into view on narrow mobile screens.
  */
 export function MoversSubNav() {
   const pathname = usePathname() || '';
+  const activeRef = useRef<HTMLAnchorElement | null>(null);
+
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' as ScrollBehavior });
+  }, [pathname]);
 
   return (
     <div className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800">
@@ -73,6 +84,7 @@ export function MoversSubNav() {
             return (
               <Link
                 key={item.href}
+                ref={active ? activeRef : undefined}
                 href={item.href}
                 prefetch={false}
                 aria-current={active ? 'page' : undefined}

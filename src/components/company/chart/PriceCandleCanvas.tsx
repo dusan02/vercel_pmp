@@ -132,10 +132,13 @@ export function PriceCandleCanvas({
     [data],
   );
   const isDrawdown = !bmActive && chartStyle === 'drawdown';
-  const isArea = !bmActive && (chartStyle === 'area' || (chartStyle === 'candles' && isCloseOnly));
-  const isCandles = !bmActive && chartStyle === 'candles' && !isCloseOnly;
+  // On narrow mobile screens (non-fullscreen), 150–260+ weekly candles squash into 1px slivers;
+  // switch automatically to a crisp Area curve for 3Y/5Y/All while keeping candles on 3M/6M/1Y, fullscreen & desktop.
+  const autoLineOnMobile = narrow && !fullscreen && data.length > 140;
+  const isArea = !bmActive && (chartStyle === 'area' || (chartStyle === 'candles' && (isCloseOnly || autoLineOnMobile)));
+  const isCandles = !bmActive && chartStyle === 'candles' && !isCloseOnly && !autoLineOnMobile;
   const effectiveLog = useLog && !bmActive && !isDrawdown && yDomain[0] > 0;
-  const chartHeight = fullscreen ? 540 : narrow ? 320 : compactHeader ? 355 : 420;
+  const chartHeight = fullscreen ? 540 : narrow ? 235 : compactHeader ? 355 : 420;
   const showVolSpike = inds.has('volspike');
   const dualActive = !bmActive && !isDrawdown && dualDef != null && data.some((d) => d.dualVal != null);
 
@@ -238,12 +241,12 @@ export function PriceCandleCanvas({
             clearDrawings={clearDrawings}
           />
         )}
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 -mx-3 sm:mx-0">
           <ResponsiveContainer width="100%" height={chartHeight}>
             <ComposedChart
               data={data}
               syncId="pmp-price"
-              margin={{ top: 6, right: narrow ? 4 : 16, left: dualActive ? 4 : narrow ? 0 : 8, bottom: 4 }}
+              margin={{ top: 6, right: narrow ? 2 : 16, left: dualActive ? 2 : narrow ? 2 : 8, bottom: 4 }}
               onMouseMove={(s: { activeTooltipIndex?: unknown }) =>
                 readoutRef.current?.setHoverIndex(typeof s?.activeTooltipIndex === 'number' ? s.activeTooltipIndex : null)
               }
@@ -293,7 +296,7 @@ export function PriceCandleCanvas({
                 className="text-gray-500 dark:text-gray-400"
                 tickLine={false}
                 axisLine={false}
-                width={narrow ? 54 : 64}
+                width={narrow ? 46 : 64}
               />
               {dualActive && dualDef && (
                 <YAxis
@@ -327,8 +330,10 @@ export function PriceCandleCanvas({
                     const vb = props.viewBox;
                     if (!vb || typeof vb.x !== 'number' || typeof vb.y !== 'number' || typeof vb.width !== 'number') return null;
                     const text = `$${stats.headline.toFixed(2)}`;
-                    const pillW = Math.max(48, text.length * 6.0 + 10);
-                    const px = vb.x + vb.width + 4;
+                    const pillW = narrow
+                      ? Math.max(42, text.length * 5.2 + 6)
+                      : Math.max(48, text.length * 6.0 + 10);
+                    const px = vb.x + vb.width + (narrow ? 2 : 4);
                     const py = Math.max(2, vb.y - 9);
                     const color = stats.up ? UP : DOWN;
                     return (
@@ -338,7 +343,7 @@ export function PriceCandleCanvas({
                           x={px + pillW / 2}
                           y={py + 12.5}
                           textAnchor="middle"
-                          fontSize={10}
+                          fontSize={narrow ? 9.5 : 10}
                           fontWeight={700}
                           fill="#ffffff"
                         >

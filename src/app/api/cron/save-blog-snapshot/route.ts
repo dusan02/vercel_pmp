@@ -4,6 +4,8 @@ import { getFinnhubClient } from '@/lib/clients/finnhubClient';
 import { getProjectTickers } from '@/data/defaultTickers';
 import { NON_PUBLIC_EQUITY_EXCLUSION_SYMBOLS } from '@/lib/universe/assetClassification';
 import { filterEligibleRecapMovers } from '@/lib/analysis/trailingReturn';
+import { isMarketHoliday } from '@/lib/utils/timeUtils';
+import { toET } from '@/lib/utils/dateET';
 
 function toETDateString(date: Date): string {
   return date.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); // "2026-05-30"
@@ -37,15 +39,29 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    // Resolve actual latest US trading session date from DailyRef so weekend/holiday
-    // runs don't stamp a closed Saturday/Sunday date onto Thursday's session movers.
+    // NYSE / NASDAQ trading-day guard: never publish duplicate thin reports on
+    // weekends or US exchange holidays (e.g. Christmas Day, New Year's Day).
+    const now = new Date();
+    const etNow = toET(now);
+    const isWeekend = etNow.weekday === 0 || etNow.weekday === 6;
+    if (isWeekend || isMarketHoliday(now)) {
+      return NextResponse.json({
+        success: true,
+        skipped: true,
+        reason: isWeekend ? 'weekend' : 'us_market_holiday',
+        etDate: toETDateString(now),
+      });
+    }
+
+    // Resolve actual latest US trading session date from DailyRef so runs stay aligned
+    // with the active session date.
     const latestSessionRef = await prisma.dailyRef.findFirst({
       orderBy: { date: 'desc' },
       select: { date: true },
     });
     const dateStr = latestSessionRef?.date
       ? toETDateString(latestSessionRef.date)
-      : toETDateString(new Date());
+      : toETDateString(now);
 
     // 1. Fetch eligible public equity stock data from DB (excludes $0-mcap junk, ETFs, and private/pre-IPO)
     type RawTicker = { symbol: string; name: string | null; assetType: string | null; lastPrice: number | null; lastChangePct: number | null; lastMarketCap: number | null; lastMarketCapDiff: number | null };

@@ -92,4 +92,42 @@ test.describe('Mobile Layout & Overlap Guard @smoke', () => {
       `Horizontal overflow on mobile /analysis/AAPL: scrollWidth=${scrollWidth} > vw=${vw}`,
     ).toBeLessThanOrEqual(vw);
   });
+
+  test('heatmap, movers, earnings, and portfolio have zero horizontal overflow and no Infinity/NaN garbage on mobile', async ({ page }) => {
+    const routes = ['/heatmap', '/premarket-movers', '/earnings', '/portfolio'];
+
+    for (const route of routes) {
+      await page.goto(route, { waitUntil: 'domcontentloaded' });
+      await page.waitForTimeout(600);
+
+      const check = await page.evaluate(() => {
+        const vw = window.innerWidth;
+        const scrollWidth = document.documentElement.scrollWidth;
+        const text = document.body.innerText || '';
+        const garbageMatch = text.match(/[-+]?\$?Infinity[TBMK]?|\bNaN\b/);
+        return {
+          vw,
+          scrollWidth,
+          garbage: garbageMatch ? garbageMatch[0] : null,
+        };
+      });
+
+      expect(
+        check.scrollWidth,
+        `Horizontal overflow on mobile ${route}: scrollWidth=${check.scrollWidth} > vw=${check.vw}`,
+      ).toBeLessThanOrEqual(check.vw);
+
+      expect(
+        check.garbage,
+        `Garbage math token "${check.garbage}" rendered on mobile ${route}`,
+      ).toBeNull();
+    }
+  });
+
+  test('earnings page keeps mobile calendar collapsed behind Show Calendar toggle above the fold', async ({ page }) => {
+    await page.goto('/earnings', { waitUntil: 'domcontentloaded' });
+    const toggleBtn = page.getByRole('button', { name: /Show Calendar/i });
+    await expect(toggleBtn).toBeVisible({ timeout: 15_000 });
+    await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+  });
 });

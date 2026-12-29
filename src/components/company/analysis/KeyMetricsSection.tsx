@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { KeyMetricsTable } from './KeyMetricsTable';
+import { fetchAnalysisSingleFlight } from '@/hooks/useAnalysis';
 import type { AnalysisData } from './types';
 import type { InsiderTransactionData } from './sections/InsiderTransactionsSection';
 import type { MarketPositioningData } from '@/lib/analysis/marketPositioning';
@@ -42,11 +43,11 @@ export function KeyMetricsSection({
     }
     let cancelled = false;
     setLoading(true);
-    fetch(`/api/analysis/${encodeURIComponent(ticker)}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (!cancelled && json && !json.error) {
-          setData(json as AnalysisData);
+    fetchAnalysisSingleFlight(ticker)
+      .then((res) => {
+        if (!cancelled && res.ok && res.json && !res.json.error) {
+          const payload = res.json.primary ?? res.json;
+          setData(payload as AnalysisData);
         }
       })
       .catch(() => {})

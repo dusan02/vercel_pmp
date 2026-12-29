@@ -255,7 +255,7 @@ export function GaussianBellCurveChart({
               </div>
             </div>
             <div className="rounded-lg bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 border border-slate-200/70 dark:border-slate-700/60">
-              <div className="text-[10px] text-slate-400 uppercase font-semibold">Z-Score (σ)</div>
+              <div className="text-[10px] text-slate-400 uppercase font-semibold">Z-Score (<span className="normal-case">σ</span>)</div>
               <div className="text-sm font-bold text-slate-900 dark:text-white tabular-nums">
                 {stats.zScore != null ? `${stats.zScore >= 0 ? '+' : ''}${stats.zScore.toFixed(2)}σ` : '–'}
               </div>

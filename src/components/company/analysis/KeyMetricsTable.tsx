@@ -252,6 +252,8 @@ export function buildMetrics(data: AnalysisData) {
         ? ' (fallback: consolidated NI, NCI unseparated)'
         : '';
 
+    const isFinInst = m?.leverageSector === 'financial_institution';
+    const isFcfInapplicable = isFinInst || m?.fcfComparable === false;
     // Grouped by the five pillars — the first rows of each group are the
     // actual leg inputs that produce that pillar's radar score.
     const valuation: MetricCardDef[] = [
@@ -260,12 +262,22 @@ export function buildMetrics(data: AnalysisData) {
             : def('P/E (TTM)', pe != null ? `${pe.toFixed(1)}x` : 'N/A', pe == null ? 'neutral' : pe < 15 ? 'good' : pe <= 25 ? 'neutral' : pe <= 35 ? 'warn' : 'bad', pe == null ? '-' : pe < 15 ? 'Cheap' : pe <= 25 ? 'Fair' : 'Expensive', `Price / derived TTM EPS (own statements net income / shares — may differ from SEC diluted-EPS P/E when convertibles exist)${peBasisTip}${histTip(vh?.pe, 'x')}`, true),
         def(
             'P/FCF',
-            pfcf != null ? `${pfcf.toFixed(1)}x` : 'N/A',
-            isNegativeFcf ? 'bad' : pfcf == null ? 'neutral' : pfcf < 15 ? 'good' : pfcf <= 30 ? 'neutral' : pfcf <= 45 ? 'warn' : 'bad',
-            isNegativeFcf ? 'Negative FCF' : pfcf == null ? '-' : pfcf < 15 ? 'Cheap' : pfcf <= 30 ? 'Fair' : 'Expensive',
-            `${pfcfSource === 'finnhub' ? 'Price / Free Cash Flow per share (Finnhub fallback — own TTM FCF unavailable)' : 'Market Cap / TTM Free Cash Flow (own statements) — same basis as FCF yield'}. N/A when FCF ≤ 0${capexTip}`,
+            isFcfInapplicable ? 'N/A (Sector)' : pfcf != null ? `${pfcf.toFixed(1)}x` : 'N/A',
+            isFcfInapplicable ? 'neutral' : isNegativeFcf ? 'bad' : pfcf == null ? 'neutral' : pfcf < 15 ? 'good' : pfcf <= 30 ? 'neutral' : pfcf <= 45 ? 'warn' : 'bad',
+            isFcfInapplicable ? 'Sector N/A' : isNegativeFcf ? 'Negative FCF' : pfcf == null ? '-' : pfcf < 15 ? 'Cheap' : pfcf <= 30 ? 'Fair' : 'Expensive',
+            isFcfInapplicable
+                ? 'Industrial P/FCF is not comparable for banks, insurers, and brokers — use P/E and P/B instead'
+                : `${pfcfSource === 'finnhub' ? 'Price / Free Cash Flow per share (Finnhub fallback — own TTM FCF unavailable)' : 'Market Cap / TTM Free Cash Flow (own statements) — same basis as FCF yield'}. N/A when FCF ≤ 0${capexTip}`,
         ),
-        def('FCF Yield', pct(fcfY), fcfY == null ? 'neutral' : fcfY > 0.05 ? 'good' : fcfY < 0 ? 'bad' : 'warn', fcfY == null ? '-' : fcfY > 0.05 ? 'Value' : fcfY < 0 ? 'Negative' : 'Low', `${m?.fcfYieldSource === 'finnhub' ? 'Inverse of Finnhub P/FCF (own TTM FCF unavailable)' : m?.fcfYieldSource === 'history' ? 'Latest stored TTM FCF / Market Cap' : 'TTM (OCF − CapEx) / Market Cap'}${histTip(vh?.fcfYield, '%')}${capexTip}`),
+        def(
+            'FCF Yield',
+            isFcfInapplicable ? 'N/A (Sector)' : pct(fcfY),
+            isFcfInapplicable || fcfY == null ? 'neutral' : fcfY > 0.05 ? 'good' : fcfY < 0 ? 'bad' : 'warn',
+            isFcfInapplicable ? 'Sector N/A' : fcfY == null ? '-' : fcfY > 0.05 ? 'Value' : fcfY < 0 ? 'Negative' : 'Low',
+            isFcfInapplicable
+                ? 'Industrial FCF Yield is not comparable for banks, insurers, and brokers'
+                : `${m?.fcfYieldSource === 'finnhub' ? 'Inverse of Finnhub P/FCF (own TTM FCF unavailable)' : m?.fcfYieldSource === 'history' ? 'Latest stored TTM FCF / Market Cap' : 'TTM (OCF − CapEx) / Market Cap'}${histTip(vh?.fcfYield, '%')}${capexTip}`,
+        ),
         (() => {
             // Never grade a stock "Cheap" on P/S when it sits at/above the 75th
             // percentile of its own 5-year P/S history (e.g. low-margin retailers
@@ -355,7 +367,6 @@ export function buildMetrics(data: AnalysisData) {
         def('True FCF Margin', m?.fcfComparable === false ? 'N/A (Sector)' : pct(trueFcfM), m?.fcfComparable === false || trueFcfM == null ? 'neutral' : trueFcfM > 0.12 ? 'good' : trueFcfM > 0.05 ? 'warn' : 'bad', m?.fcfComparable === false ? 'Sector N/A' : trueFcfM == null ? '-' : trueFcfM > 0.12 ? 'High' : trueFcfM > 0.05 ? 'Average' : 'Low', m?.fcfComparable === false ? 'Industrial True FCF Margin is not comparable for banks, insurers, and brokers' : `TTM (OCF − CapEx − SBC) / TTM Revenue — SBC treated as a real cost${capexTip}`),
     ];
 
-    const isFinInst = m?.leverageSector === 'financial_institution';
     const solvency: MetricCardDef[] = [
         def('Altman Z-Score', isFinInst ? 'N/A (Sector)' : (altZ != null ? altZ.toFixed(2) : 'N/A'), isFinInst || altZ == null ? 'neutral' : altZ > 3 ? 'good' : altZ < 1.8 ? 'bad' : 'warn', isFinInst ? 'Sector N/A' : altZ == null ? '-' : altZ > 3 ? 'Safe' : altZ < 1.8 ? 'Distress' : 'Gray zone', isFinInst ? 'Industrial Altman Z-Score is not applicable to banks, insurers, and brokers' : 'Bankruptcy risk. >3 Safe, <1.8 Distress', true),
         def('Current Ratio', isFinInst ? 'N/A (Sector)' : mul(cr), isFinInst || cr == null ? 'neutral' : cr > 2 ? 'good' : cr > 1 ? 'warn' : 'bad', isFinInst ? 'Sector N/A' : cr == null ? '-' : cr > 2 ? 'High' : cr > 1 ? 'Ok' : 'Low', isFinInst ? 'Unclassified financial balance sheet — Current Ratio is not applicable' : 'Current Assets/Liabilities'),
@@ -386,7 +397,16 @@ export function buildMetrics(data: AnalysisData) {
     ];
 
     const quality: MetricCardDef[] = [
-        def('Piotroski F-Score', pio != null ? `${pio}/9` : 'N/A', pio == null ? 'neutral' : pio >= 7 ? 'good' : pio >= 4 ? 'warn' : 'bad', pio == null ? '-' : pio >= 7 ? 'Strong' : pio >= 4 ? 'Average' : 'Weak', 'Financial strength 0–9. >7 Strong', true),
+        def(
+            'Piotroski F-Score',
+            isFinInst ? 'N/A (Sector)' : pio != null ? `${pio}/9` : 'N/A',
+            isFinInst || pio == null ? 'neutral' : pio >= 7 ? 'good' : pio >= 4 ? 'warn' : 'bad',
+            isFinInst ? 'Sector N/A' : pio == null ? '-' : pio >= 7 ? 'Strong' : pio >= 4 ? 'Average' : 'Weak',
+            isFinInst
+                ? 'Industrial Piotroski F-Score relies on Gross Margin & Current Ratio and is not applicable to financial institutions'
+                : 'Financial strength 0–9. >7 Strong',
+            true,
+        ),
         benDistorted
             ? def('Beneish M-Score', `${ben!.toFixed(2)} (N/M)`, 'neutral', 'N/M (High Growth)', benLeg?.note ?? 'Not meaningful during rapid revenue expansion (>40% YoY) because the Sales Growth Index inflates the score; treated as neutral by the Quality pillar.')
             : def('Beneish M-Score', ben != null ? ben.toFixed(2) : 'N/A', ben == null ? 'neutral' : ben < -2.22 ? 'good' : ben < -1.78 ? 'warn' : 'bad', ben == null ? '-' : ben < -2.22 ? 'Safe' : ben < -1.78 ? 'Gray zone' : 'Risky', 'Earnings manipulation risk. < -2.22 Safe, > -1.78 Elevated flag'),

@@ -27,10 +27,10 @@ export function PortfolioMobileCharts({ holdings, chartData }: PortfolioMobileCh
   const [activeChart, setActiveChart] = useState<ChartTab>('performance');
 
   const tabs: Array<{ id: ChartTab; label: string; icon: React.ReactNode }> = [
-    { id: 'performance', label: 'History', icon: <LineChart size={14} /> },
-    { id: 'treemap', label: 'Treemap', icon: <LayoutGrid size={14} /> },
-    { id: 'sectors', label: 'Sectors', icon: <PieChart size={14} /> },
-    { id: 'allocation', label: 'Holdings', icon: <BarChart2 size={14} /> },
+    { id: 'performance', label: 'History', icon: <LineChart size={14} className="shrink-0" /> },
+    { id: 'treemap', label: 'Treemap', icon: <LayoutGrid size={14} className="shrink-0" /> },
+    { id: 'sectors', label: 'Sectors', icon: <PieChart size={14} className="shrink-0" /> },
+    { id: 'allocation', label: 'Holdings', icon: <BarChart2 size={14} className="shrink-0" /> },
   ];
 
   return (

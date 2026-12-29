@@ -247,9 +247,12 @@ async function enrichEarningsRows(
       }
       row.sector = t.sector;
       row.stdDev20d = t.stdDevReturn20d;
-      row.price = t.lastPrice;
+      row.price = t.lastPrice != null && Number.isFinite(t.lastPrice) && t.lastPrice > 0 ? t.lastPrice : null;
       // Ticker.lastMarketCapDiff is stored in $B — scale to dollars.
-      row.marketCapDiff = t.lastMarketCapDiff !== null ? t.lastMarketCapDiff * 1e9 : null;
+      const scaledDiff = t.lastMarketCapDiff !== null && Number.isFinite(t.lastMarketCapDiff)
+        ? t.lastMarketCapDiff * 1e9
+        : null;
+      row.marketCapDiff = scaledDiff;
       row.moversReason = t.moversReason ?? null;
       row.moversCategory = t.moversCategory ?? null;
       row.rvol = t.latestMoversRVOL ?? null;
@@ -335,8 +338,11 @@ async function backfillEarningsMarketData(rows: EarningsSSRRow[]): Promise<void>
   if (!apiKey) return;
 
   interface ExtData { mcap: number | null; price: number | null; pct: number | null }
+  const posNum = (v: unknown): number | null =>
+    typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
+
   await Promise.allSettled(missing.slice(0, 40).map(async (sym) => {
-    const cacheKey = `earnings:ext:${sym}`;
+    const cacheKey = `earnings:ext:v2:${sym}`;
     let data: ExtData | null = null;
     try { data = (await getCachedData(cacheKey)) as ExtData | null; } catch {}
 
@@ -349,23 +355,39 @@ async function backfillEarningsMarketData(rows: EarningsSSRRow[]): Promise<void>
       ]);
       const det = detRes?.results;
       const snap = snapRes?.ticker;
-      const price = snap?.day?.c ?? snap?.lastTrade?.p ?? null;
-      let mcap: number | null = typeof det?.market_cap === 'number' ? det.market_cap : null;
-      const shares = det?.weighted_shares_outstanding ?? det?.share_class_shares_outstanding;
-      if (mcap == null && price != null && typeof shares === 'number') mcap = price * shares;
+      // Polygon returns day.c === 0 before the first regular trade of the day;
+      // never treat 0 as a real price (0 ?? lastTrade would poison pct to -100% and marketCapDiff to -Infinity).
+      const price =
+        posNum(snap?.day?.c) ??
+        posNum(snap?.lastTrade?.p) ??
+        posNum(snap?.min?.c) ??
+        posNum(snap?.prevDay?.c);
+      let mcap: number | null = posNum(det?.market_cap);
+      const shares = posNum(det?.weighted_shares_outstanding) ?? posNum(det?.share_class_shares_outstanding);
+      if (mcap == null && price != null && shares != null) mcap = price * shares;
       const prevClose = price != null ? await getPreviousClose(sym).catch(() => 0) : 0;
       const pct = price != null && prevClose > 0 ? (price / prevClose - 1) * 100 : null;
-      data = { mcap, price, pct };
+      data = { mcap, price, pct: pct != null && Number.isFinite(pct) ? pct : null };
       try { await setCachedData(cacheKey, data, 6 * 3600); } catch {}
     }
 
     const row = rows.find((r) => r.ticker === sym);
     if (!row || !data) return;
-    row.marketCap = row.marketCap ?? data.mcap;
-    row.price = row.price ?? data.price;
-    row.priceChangePct = row.priceChangePct ?? data.pct;
-    if (row.marketCapDiff == null && data.mcap != null && data.pct != null) {
-      row.marketCapDiff = data.mcap - data.mcap / (1 + data.pct / 100);
+    const safeMcap = posNum(data.mcap);
+    const safePrice = posNum(data.price);
+    const safePct =
+      data.pct != null && Number.isFinite(data.pct) && data.pct > -99.9 && data.pct < 10_000
+        ? data.pct
+        : null;
+    row.marketCap = row.marketCap ?? safeMcap;
+    row.price = row.price ?? safePrice;
+    row.priceChangePct = row.priceChangePct ?? safePct;
+    if (row.marketCapDiff == null && safeMcap != null && safePct != null) {
+      const denom = 1 + safePct / 100;
+      if (denom > 0.001) {
+        const diff = safeMcap - safeMcap / denom;
+        if (Number.isFinite(diff)) row.marketCapDiff = diff;
+      }
     }
   }));
 }

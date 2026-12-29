@@ -521,13 +521,13 @@ export function buildGaussianStats(
     if (isRsiMetric) {
       if (currentValue <= 20 || zScore <= -2.6 || gaussianPercentile <= 0.35) {
         zone = 'EXTREME_BOTTOM';
-        zoneLabelSk = 'Generational Bottom (< 0.3% · 3rd Tranche Buy)';
+        zoneLabelSk = `Generational Bottom (${gaussianPercentile <= 0.35 ? '< 0.3%' : `${gaussianPercentile.toFixed(1)}% tail`} · 3rd Tranche Buy)`;
       } else if (currentValue <= 23 || zScore <= -2.4 || gaussianPercentile <= 0.85) {
         zone = 'DEEP_OVERSOLD';
-        zoneLabelSk = 'Deep Oversold (< 0.8% · 2nd Tranche Buy)';
+        zoneLabelSk = `Deep Oversold (${gaussianPercentile <= 0.85 ? '< 0.8%' : `${gaussianPercentile.toFixed(1)}% tail`} · 2nd Tranche Buy)`;
       } else if (currentValue <= 27 || zScore <= -2.1 || gaussianPercentile <= 2.05) {
         zone = 'CAPITULATION_1';
-        zoneLabelSk = '1st Capitulation Wave (< 2.0% · 1st Tranche Buy)';
+        zoneLabelSk = `1st Capitulation Wave (${gaussianPercentile <= 2.05 ? '< 2.0%' : `${gaussianPercentile.toFixed(1)}% tail`} · 1st Tranche Buy)`;
       } else if (currentValue <= 32 || zScore <= -1.65) {
         zone = 'APPROACHING_OVERSOLD';
         zoneLabelSk = 'Approaching Capitulation (Prepare Limit Buy)';

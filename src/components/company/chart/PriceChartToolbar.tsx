@@ -540,7 +540,7 @@ export function PriceChartHeaderToolbar({
               {openMenu === 'overlays' && (
                 <div
                   role="menu"
-                  className="absolute left-0 sm:right-0 sm:left-auto top-full mt-1 z-50 min-w-[235px] max-h-[75vh] overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-xl py-1.5"
+                  className="absolute right-0 sm:right-0 sm:left-auto top-full mt-1 z-[120] min-w-[235px] max-w-[calc(100vw-1.5rem)] max-h-[55vh] sm:max-h-[75vh] overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-xl py-1.5"
                 >
                   {/* Chart Display Style: Candles | Line | Drawdown % */}
                   {!bmActive && (
@@ -703,7 +703,7 @@ export function PriceChartHeaderToolbar({
                   });
                 }}
                 title={showDrawRail ? 'Hide drawing toolbar' : 'Show drawing tools (trendlines, Fibo, measure, notes)'}
-                className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors flex items-center gap-1 ${
+                className={`${fullscreen || drawingsCount > 0 ? 'flex' : 'hidden sm:flex'} px-2 py-1 text-[11px] font-semibold rounded-md transition-colors items-center gap-1 ${
                   showDrawRail || drawTool
                     ? 'bg-white dark:bg-gray-900 text-violet-600 dark:text-violet-400 shadow-sm'
                     : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
@@ -796,7 +796,7 @@ export function PriceChartHeaderToolbar({
             {openMenu === 'compare' && (
               <div
                 role="menu"
-                className="absolute right-0 top-full mt-1 z-50 min-w-[215px] rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-xl py-1.5"
+                className="absolute left-0 sm:right-0 sm:left-auto top-full mt-1 z-[120] min-w-[215px] max-w-[calc(100vw-2rem)] max-h-[55vh] sm:max-h-[75vh] overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-xl py-1.5"
               >
                 <form onSubmit={submitCustomCompare} className="px-2.5 pb-1.5 mb-1 border-b border-gray-100 dark:border-gray-700">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-1">
@@ -904,14 +904,14 @@ export function PriceChartHeaderToolbar({
           ))}
         </div>
 
-        {/* Share PNG + Fullscreen quick buttons */}
-        <div className="hidden sm:flex items-center gap-0.5 bg-gray-100 dark:bg-gray-700/50 rounded-lg p-0.5">
+        {/* Share PNG (desktop) + Fullscreen (mobile & desktop) quick buttons */}
+        <div className="flex items-center gap-0.5 bg-gray-100 dark:bg-gray-700/50 rounded-lg p-0.5">
           <button
             type="button"
             onClick={onExportPng}
             aria-label="Export chart as PNG"
             title="Export high-resolution PNG share card"
-            className="p-1.5 rounded-md text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white transition-colors"
+            className="hidden sm:inline-flex p-1.5 rounded-md text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-900 hover:text-gray-900 dark:hover:text-white transition-colors"
           >
             <Download size={13} />
           </button>

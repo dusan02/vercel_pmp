@@ -31,6 +31,7 @@ interface PmpVerdictProps {
         negativeNiYears: number | null;
     } | null;
     roe?: number | null;
+    sector?: string | null;
     assetType?: string | null;
     dipItem?: DipIdeaItem | null;
     /** Render borderless inside the Hero executive cockpit */
@@ -171,6 +172,7 @@ export function PmpVerdict(props: PmpVerdictProps) {
         analysisData: props.analysisData ?? null,
         cache: props.cache ?? null,
         roe: props.roe ?? null,
+        sector: props.sector ?? null,
     });
 
     const allPillarHighlights = [
