@@ -278,6 +278,7 @@ function extractCashAtDate(
   taxonomyName: string,
   targetEndDate: string,
   currency: string,
+  currentAssetsValue?: number | null,
 ): {
   cashOnly: ExtractedFieldProvenance;
   marketableSecurities: ExtractedFieldProvenance;
@@ -308,7 +309,7 @@ function extractCashAtDate(
     { targetEndDate, preferredCurrency: currency },
   );
 
-  const marketableSecurities = findInstantFact(
+  let marketableSecurities = findInstantFact(
     taxonomyFacts,
     taxonomyName,
     [
@@ -321,6 +322,51 @@ function extractCashAtDate(
     ],
     { targetEndDate, preferredCurrency: currency },
   );
+
+  // Guarded fallback for filers (e.g. NVDA FY26) that tag current AFS marketable
+  // debt securities under `AvailableForSaleSecuritiesDebtSecurities` without a
+  // `Current` suffix: accept ONLY when Cash + AFS + known current operating items
+  // strictly fit inside `AssetsCurrent` (never pulls in noncurrent portfolios).
+  if (
+    combined.value === null &&
+    marketableSecurities.value === null &&
+    cashOnly.value !== null &&
+    currentAssetsValue != null &&
+    currentAssetsValue > 0
+  ) {
+    const afsDebt = findInstantFact(
+      taxonomyFacts,
+      taxonomyName,
+      ['AvailableForSaleSecuritiesDebtSecurities'],
+      { targetEndDate, preferredCurrency: currency },
+    );
+    if (afsDebt.value !== null && afsDebt.value > 0) {
+      const ar = findInstantFact(taxonomyFacts, taxonomyName, ['AccountsReceivableNetCurrent'], {
+        targetEndDate,
+        preferredCurrency: currency,
+      });
+      const inv = findInstantFact(taxonomyFacts, taxonomyName, ['InventoryNet'], {
+        targetEndDate,
+        preferredCurrency: currency,
+      });
+      const prep = findInstantFact(
+        taxonomyFacts,
+        taxonomyName,
+        ['PrepaidExpenseAndOtherAssetsCurrent', 'OtherAssetsCurrent'],
+        { targetEndDate, preferredCurrency: currency },
+      );
+      const knownSum =
+        cashOnly.value + afsDebt.value + (ar.value ?? 0) + (inv.value ?? 0) + (prep.value ?? 0);
+      // Also require AFS to be a meaningful liquidity holding (>10% of current assets)
+      // and strictly fit within AssetsCurrent alongside AR + Inventory + Prepaid.
+      if (knownSum <= currentAssetsValue * 1.005 && afsDebt.value / currentAssetsValue >= 0.1) {
+        marketableSecurities = {
+          ...afsDebt,
+          note: 'Accepted via AssetsCurrent balance-sheet fit invariant (Cash + AFS + AR + Inv + Prepaid <= AssetsCurrent)',
+        };
+      }
+    }
+  }
 
   if (combined.value !== null) {
     return {
@@ -437,6 +483,8 @@ function extractTotalDebtAtDate(
     taxonomyName,
     [
       'LongTermDebtNoncurrent',
+      'UnsecuredLongTermDebt',
+      'LongTermNotesPayable',
       'LongTermDebtAndCapitalLeaseObligations',
       'NoncurrentPortionOfNoncurrentBorrowings',
     ],
@@ -512,16 +560,89 @@ export function extractSecCompanyFactsForFcff(
   const taxFacts = (taxonomy !== 'unknown' ? facts[taxonomy] : undefined) ?? {};
   const deiFacts = facts.dei ?? {};
 
-  // 1. Anchor on latest annual EBIT to determine primary FY end date & reporting currency
-  const ebit = findFlowFact(
+  // 1. Anchor on the newest annual FY end date across EBIT and Revenue (prevents stale
+  //    anchor when a filer stops tagging us-gaap:OperatingIncomeLoss in newer 10-Ks, e.g. KLAC).
+  const directEbitLatest = findFlowFact(
     taxFacts,
     taxonomy,
     ['OperatingIncomeLoss', 'ProfitLossFromOperatingActivities'],
     {},
   );
+  const latestRevenue = findFlowFact(
+    taxFacts,
+    taxonomy,
+    [
+      'RevenueFromContractWithCustomerExcludingAssessedTax',
+      'Revenues',
+      'SalesRevenueNet',
+      'RevenueFromContractWithCustomerIncludingAssessedTax',
+    ],
+    {},
+  );
 
-  const periodEndDate = ebit.endDate;
-  const statementsCurrency = ebit.currency;
+  let periodEndDate = directEbitLatest.endDate;
+  let statementsCurrency = directEbitLatest.currency;
+  if (
+    latestRevenue.endDate &&
+    (!periodEndDate || latestRevenue.endDate > periodEndDate)
+  ) {
+    periodEndDate = latestRevenue.endDate;
+    statementsCurrency = latestRevenue.currency ?? statementsCurrency;
+  }
+
+  let ebit =
+    periodEndDate && directEbitLatest.endDate === periodEndDate
+      ? directEbitLatest
+      : periodEndDate
+        ? findFlowFact(
+            taxFacts,
+            taxonomy,
+            ['OperatingIncomeLoss', 'ProfitLossFromOperatingActivities'],
+            { targetEndDate: periodEndDate, preferredCurrency: statementsCurrency },
+          )
+        : directEbitLatest;
+
+  // Derived GAAP EBIT fallback ONLY when direct OperatingIncomeLoss is absent for
+  // the latest FY: Revenue - CostOfRevenue - R&D - SG&A (e.g. KLAC FY26).
+  if (ebit.value === null && periodEndDate && statementsCurrency) {
+    const rev = findFlowFact(
+      taxFacts,
+      taxonomy,
+      [
+        'RevenueFromContractWithCustomerExcludingAssessedTax',
+        'Revenues',
+        'SalesRevenueNet',
+      ],
+      { targetEndDate: periodEndDate, preferredCurrency: statementsCurrency },
+    );
+    const cogs = findFlowFact(
+      taxFacts,
+      taxonomy,
+      ['CostOfRevenue', 'CostOfGoodsAndServicesSold'],
+      { targetEndDate: periodEndDate, preferredCurrency: statementsCurrency },
+    );
+    const rd = findFlowFact(taxFacts, taxonomy, ['ResearchAndDevelopmentExpense'], {
+      targetEndDate: periodEndDate,
+      preferredCurrency: statementsCurrency,
+    });
+    const sga = findFlowFact(
+      taxFacts,
+      taxonomy,
+      ['SellingGeneralAndAdministrativeExpense'],
+      { targetEndDate: periodEndDate, preferredCurrency: statementsCurrency },
+    );
+    if (rev.value !== null && cogs.value !== null && rd.value !== null && sga.value !== null) {
+      ebit = {
+        value: rev.value - cogs.value - rd.value - sga.value,
+        currency: statementsCurrency,
+        concept: `${rev.concept} - ${cogs.concept} - ${rd.concept} - ${sga.concept}`,
+        endDate: periodEndDate,
+        form: rev.form,
+        note: 'Derived GAAP Operating Income (OperatingIncomeLoss tag absent in latest 10-K)',
+      };
+    }
+  }
+
   const fiscalYear = periodEndDate ? Number.parseInt(periodEndDate.slice(0, 4), 10) : null;
 
   if (!periodEndDate || !statementsCurrency) {
@@ -650,7 +771,13 @@ export function extractSecCompanyFactsForFcff(
   );
   const hasClassifiedBs = currentAssets.value !== null && currentLiabilities.value !== null;
 
-  const cashNow = extractCashAtDate(taxFacts, taxonomy, periodEndDate, statementsCurrency);
+  const cashNow = extractCashAtDate(
+    taxFacts,
+    taxonomy,
+    periodEndDate,
+    statementsCurrency,
+    currentAssets.value,
+  );
   const shortTermDebt = extractShortTermDebtAtDate(
     taxFacts,
     taxonomy,
@@ -692,6 +819,7 @@ export function extractSecCompanyFactsForFcff(
       taxonomy,
       priorPeriodEndDate,
       statementsCurrency,
+      priorCurrentAssets.value,
     ).combined;
     priorShortTermDebt = extractShortTermDebtAtDate(
       taxFacts,

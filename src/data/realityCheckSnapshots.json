@@ -1,0 +1,1672 @@
+{
+  "generatedAt": "2026-12-29T10:09:46.513Z",
+  "tickers": {
+    "V": {
+      "symbol": "V",
+      "cik": "0001403161",
+      "companyName": "Visa Inc.",
+      "sector": "Financial Services",
+      "industry": "Credit Services",
+      "statementsCurrency": "USD",
+      "marketDataCurrency": "USD",
+      "periodType": "annual",
+      "fiscalYear": 2026,
+      "periodEnd": "2026-09-30",
+      "priorPeriodEnd": "2025-09-30",
+      "ebit": 28110000000,
+      "taxRate": 0.16335030078667284,
+      "taxRateSource": "reported",
+      "incomeTaxExpense": 4589000000,
+      "pretaxIncome": 28093000000,
+      "jurisdiction": "US",
+      "da": 1403000000,
+      "capEx": 1671000000,
+      "deltaNwc": -2447000000,
+      "nwcCurrent": -11324000000,
+      "nwcPrevious": -8877000000,
+      "shortTermDebt": 2716000000,
+      "cashAndEquivalents": 12938000000,
+      "marketableSecurities": null,
+      "totalCash": 12938000000,
+      "cashBasis": "cash_only",
+      "totalDebt": 22071000000,
+      "sharesOutstanding": 1867047259,
+      "snapshotPrice": 445.13,
+      "snapshotMarketCap": 831080000000,
+      "snapshotAsOf": "2026-12-29",
+      "defaultScenarios": {
+        "bear": {
+          "fcffGrowthRate": 0.06,
+          "wacc": 0.1,
+          "terminalGrowthRate": 0.025,
+          "projectionYears": 10
+        },
+        "base": {
+          "fcffGrowthRate": 0.1,
+          "wacc": 0.09,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        },
+        "bull": {
+          "fcffGrowthRate": 0.14,
+          "wacc": 0.085,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        }
+      },
+      "history": [
+        {
+          "fiscalYear": 2022,
+          "periodEnd": "2022-09-30",
+          "revenue": 29310000000,
+          "ebit": 18813000000,
+          "capEx": 970000000,
+          "da": 861000000,
+          "sharesOutstanding": null
+        },
+        {
+          "fiscalYear": 2023,
+          "periodEnd": "2023-09-30",
+          "revenue": 32653000000,
+          "ebit": 21000000000,
+          "capEx": 1059000000,
+          "da": 943000000,
+          "sharesOutstanding": null
+        },
+        {
+          "fiscalYear": 2024,
+          "periodEnd": "2024-09-30",
+          "revenue": 35926000000,
+          "ebit": 23595000000,
+          "capEx": 1257000000,
+          "da": 1034000000,
+          "sharesOutstanding": null
+        },
+        {
+          "fiscalYear": 2025,
+          "periodEnd": "2025-09-30",
+          "revenue": 40000000000,
+          "ebit": 23994000000,
+          "capEx": 1482000000,
+          "da": 1220000000,
+          "sharesOutstanding": null
+        },
+        {
+          "fiscalYear": 2026,
+          "periodEnd": "2026-09-30",
+          "revenue": 45903000000,
+          "ebit": 28110000000,
+          "capEx": 1671000000,
+          "da": 1403000000,
+          "sharesOutstanding": null
+        }
+      ],
+      "provenance": {
+        "ebitConcept": "us-gaap:OperatingIncomeLoss",
+        "taxConcept": "us-gaap:IncomeTaxExpenseBenefit / us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "daConcept": "us-gaap:DepreciationAndAmortization",
+        "capExConcept": "us-gaap:PaymentsToAcquireProductiveAssets",
+        "cashConcept": "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+        "debtConcept": "us-gaap:LongTermDebtCurrent + us-gaap:LongTermDebtNoncurrent",
+        "shortTermDebtConcept": "us-gaap:LongTermDebtCurrent",
+        "sharesSource": "pmp_db_ticker_shares (SEC companyfacts omitted multi-class period-end shares)"
+      }
+    },
+    "MA": {
+      "symbol": "MA",
+      "cik": "0001141391",
+      "companyName": "Mastercard Incorporated",
+      "sector": "Financial Services",
+      "industry": "Credit Services",
+      "statementsCurrency": "USD",
+      "marketDataCurrency": "USD",
+      "periodType": "annual",
+      "fiscalYear": 2025,
+      "periodEnd": "2025-12-31",
+      "priorPeriodEnd": "2024-12-31",
+      "ebit": 18897000000,
+      "taxRate": 0.19431585746581978,
+      "taxRateSource": "reported",
+      "incomeTaxExpense": 3610000000,
+      "pretaxIncome": 18578000000,
+      "jurisdiction": "US",
+      "da": 1143000000,
+      "capEx": 489000000,
+      "deltaNwc": -1833000000,
+      "nwcCurrent": -9021000000,
+      "nwcPrevious": -7188000000,
+      "shortTermDebt": 749000000,
+      "cashAndEquivalents": 10566000000,
+      "marketableSecurities": null,
+      "totalCash": 10566000000,
+      "cashBasis": "cash_only",
+      "totalDebt": 19000000000,
+      "sharesOutstanding": 876009940,
+      "snapshotPrice": 681.75,
+      "snapshotMarketCap": 597220000000,
+      "snapshotAsOf": "2026-12-29",
+      "defaultScenarios": {
+        "bear": {
+          "fcffGrowthRate": 0.06,
+          "wacc": 0.1,
+          "terminalGrowthRate": 0.025,
+          "projectionYears": 10
+        },
+        "base": {
+          "fcffGrowthRate": 0.1,
+          "wacc": 0.09,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        },
+        "bull": {
+          "fcffGrowthRate": 0.14,
+          "wacc": 0.085,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        }
+      },
+      "history": [
+        {
+          "fiscalYear": 2021,
+          "periodEnd": "2021-12-31",
+          "revenue": 18884000000,
+          "ebit": 10082000000,
+          "capEx": 407000000,
+          "da": 726000000,
+          "sharesOutstanding": 992000000
+        },
+        {
+          "fiscalYear": 2022,
+          "periodEnd": "2022-12-31",
+          "revenue": 22237000000,
+          "ebit": 12264000000,
+          "capEx": 442000000,
+          "da": 750000000,
+          "sharesOutstanding": 971000000
+        },
+        {
+          "fiscalYear": 2023,
+          "periodEnd": "2023-12-31",
+          "revenue": 25098000000,
+          "ebit": 14008000000,
+          "capEx": 371000000,
+          "da": 799000000,
+          "sharesOutstanding": 946000000
+        },
+        {
+          "fiscalYear": 2024,
+          "periodEnd": "2024-12-31",
+          "revenue": 28167000000,
+          "ebit": 15582000000,
+          "capEx": 474000000,
+          "da": 897000000,
+          "sharesOutstanding": 927000000
+        },
+        {
+          "fiscalYear": 2025,
+          "periodEnd": "2025-12-31",
+          "revenue": 32791000000,
+          "ebit": 18897000000,
+          "capEx": 489000000,
+          "da": 1143000000,
+          "sharesOutstanding": 906000000
+        }
+      ],
+      "provenance": {
+        "ebitConcept": "us-gaap:OperatingIncomeLoss",
+        "taxConcept": "us-gaap:IncomeTaxExpenseBenefit / us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "daConcept": "us-gaap:DepreciationAndAmortization",
+        "capExConcept": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+        "cashConcept": "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+        "debtConcept": "us-gaap:LongTermDebtCurrent + us-gaap:LongTermDebtNoncurrent",
+        "shortTermDebtConcept": "us-gaap:LongTermDebtCurrent",
+        "sharesSource": "pmp_db_ticker_shares (SEC companyfacts omitted multi-class period-end shares)"
+      }
+    },
+    "SPGI": {
+      "symbol": "SPGI",
+      "cik": "0000064040",
+      "companyName": "S&P Global Inc.",
+      "sector": "Financial Services",
+      "industry": "Financial Data & Analytics",
+      "statementsCurrency": "USD",
+      "marketDataCurrency": "USD",
+      "periodType": "annual",
+      "fiscalYear": 2025,
+      "periodEnd": "2025-12-31",
+      "priorPeriodEnd": "2024-12-31",
+      "ebit": 6478000000,
+      "taxRate": 0.22595150152561427,
+      "taxRateSource": "reported",
+      "incomeTaxExpense": 1407000000,
+      "pretaxIncome": 6227000000,
+      "jurisdiction": "US",
+      "da": 1179000000,
+      "capEx": 195000000,
+      "deltaNwc": 191000000,
+      "nwcCurrent": -2424000000,
+      "nwcPrevious": -2615000000,
+      "shortTermDebt": 718000000,
+      "cashAndEquivalents": 1745000000,
+      "marketableSecurities": 56000000,
+      "totalCash": 1801000000,
+      "cashBasis": "split_cash_and_securities",
+      "totalDebt": 13088000000,
+      "sharesOutstanding": 294800000,
+      "snapshotPrice": 467.89,
+      "snapshotMarketCap": 137930000000,
+      "snapshotAsOf": "2026-12-29",
+      "defaultScenarios": {
+        "bear": {
+          "fcffGrowthRate": 0.06,
+          "wacc": 0.1,
+          "terminalGrowthRate": 0.025,
+          "projectionYears": 10
+        },
+        "base": {
+          "fcffGrowthRate": 0.1,
+          "wacc": 0.09,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        },
+        "bull": {
+          "fcffGrowthRate": 0.14,
+          "wacc": 0.085,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        }
+      },
+      "history": [
+        {
+          "fiscalYear": 2021,
+          "periodEnd": "2021-12-31",
+          "revenue": 8297000000,
+          "ebit": 4221000000,
+          "capEx": 35000000,
+          "da": 178000000,
+          "sharesOutstanding": 241800000
+        },
+        {
+          "fiscalYear": 2022,
+          "periodEnd": "2022-12-31",
+          "revenue": 11181000000,
+          "ebit": 4944000000,
+          "capEx": 89000000,
+          "da": 1013000000,
+          "sharesOutstanding": 318500000
+        },
+        {
+          "fiscalYear": 2023,
+          "periodEnd": "2023-12-31",
+          "revenue": 12497000000,
+          "ebit": 4020000000,
+          "capEx": 143000000,
+          "da": 1143000000,
+          "sharesOutstanding": 318900000
+        },
+        {
+          "fiscalYear": 2024,
+          "periodEnd": "2024-12-31",
+          "revenue": 14208000000,
+          "ebit": 5580000000,
+          "capEx": 124000000,
+          "da": 1173000000,
+          "sharesOutstanding": 311900000
+        },
+        {
+          "fiscalYear": 2025,
+          "periodEnd": "2025-12-31",
+          "revenue": 15336000000,
+          "ebit": 6478000000,
+          "capEx": 195000000,
+          "da": 1179000000,
+          "sharesOutstanding": 305100000
+        }
+      ],
+      "provenance": {
+        "ebitConcept": "us-gaap:OperatingIncomeLoss",
+        "taxConcept": "us-gaap:IncomeTaxExpenseBenefit / us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "daConcept": "us-gaap:DepreciationDepletionAndAmortization",
+        "capExConcept": "us-gaap:PaymentsToAcquireProductiveAssets",
+        "cashConcept": "us-gaap:CashAndCashEquivalentsAtCarryingValue + us-gaap:ShortTermInvestments",
+        "debtConcept": "us-gaap:DebtCurrent + us-gaap:LongTermDebtNoncurrent",
+        "shortTermDebtConcept": "us-gaap:DebtCurrent",
+        "sharesSource": "pmp_db_ticker_shares (confirmed aligned with SEC 10-K)"
+      }
+    },
+    "BKNG": {
+      "symbol": "BKNG",
+      "cik": "0001075531",
+      "companyName": "Booking Holdings Inc.",
+      "sector": "Consumer Cyclical",
+      "industry": "Travel Services",
+      "statementsCurrency": "USD",
+      "marketDataCurrency": "USD",
+      "periodType": "annual",
+      "fiscalYear": 2025,
+      "periodEnd": "2025-12-31",
+      "priorPeriodEnd": "2024-12-31",
+      "ebit": 8825000000,
+      "taxRate": 0.20901639344262296,
+      "taxRateSource": "reported",
+      "incomeTaxExpense": 1428000000,
+      "pretaxIncome": 6832000000,
+      "jurisdiction": "US",
+      "da": 623000000,
+      "capEx": 322000000,
+      "deltaNwc": -202000000,
+      "nwcCurrent": -9751000000,
+      "nwcPrevious": -9549000000,
+      "shortTermDebt": 1886000000,
+      "cashAndEquivalents": 17203000000,
+      "marketableSecurities": null,
+      "totalCash": 17203000000,
+      "cashBasis": "cash_only",
+      "totalDebt": 18742000000,
+      "sharesOutstanding": 751380500,
+      "snapshotPrice": 153,
+      "snapshotMarketCap": 114960000000,
+      "snapshotAsOf": "2026-12-29",
+      "defaultScenarios": {
+        "bear": {
+          "fcffGrowthRate": 0.06,
+          "wacc": 0.1,
+          "terminalGrowthRate": 0.025,
+          "projectionYears": 10
+        },
+        "base": {
+          "fcffGrowthRate": 0.1,
+          "wacc": 0.09,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        },
+        "bull": {
+          "fcffGrowthRate": 0.14,
+          "wacc": 0.085,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        }
+      },
+      "history": [
+        {
+          "fiscalYear": 2021,
+          "periodEnd": "2021-12-31",
+          "revenue": 10958000000,
+          "ebit": 2496000000,
+          "capEx": 304000000,
+          "da": 421000000,
+          "sharesOutstanding": 41362000
+        },
+        {
+          "fiscalYear": 2022,
+          "periodEnd": "2022-12-31",
+          "revenue": 17090000000,
+          "ebit": 5102000000,
+          "capEx": 368000000,
+          "da": 451000000,
+          "sharesOutstanding": 40052000
+        },
+        {
+          "fiscalYear": 2023,
+          "periodEnd": "2023-12-31",
+          "revenue": 21365000000,
+          "ebit": 5835000000,
+          "capEx": 345000000,
+          "da": 504000000,
+          "sharesOutstanding": 36530000
+        },
+        {
+          "fiscalYear": 2024,
+          "periodEnd": "2024-12-31",
+          "revenue": 23739000000,
+          "ebit": 7555000000,
+          "capEx": 429000000,
+          "da": 591000000,
+          "sharesOutstanding": 34064000
+        },
+        {
+          "fiscalYear": 2025,
+          "periodEnd": "2025-12-31",
+          "revenue": 26917000000,
+          "ebit": 8825000000,
+          "capEx": 322000000,
+          "da": 623000000,
+          "sharesOutstanding": 32639000
+        }
+      ],
+      "provenance": {
+        "ebitConcept": "us-gaap:OperatingIncomeLoss",
+        "taxConcept": "us-gaap:IncomeTaxExpenseBenefit / us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "daConcept": "us-gaap:DepreciationDepletionAndAmortization",
+        "capExConcept": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+        "cashConcept": "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+        "debtConcept": "us-gaap:LongTermDebtCurrent + us-gaap:FinanceLeaseLiabilityCurrent + us-gaap:LongTermDebtNoncurrent",
+        "shortTermDebtConcept": "us-gaap:LongTermDebtCurrent + us-gaap:FinanceLeaseLiabilityCurrent",
+        "sharesSource": "pmp_db_ticker_shares (split-adjusted vs SEC 10-K 31,673,346)"
+      }
+    },
+    "AAPL": {
+      "symbol": "AAPL",
+      "cik": "0000320193",
+      "companyName": "Apple Inc.",
+      "sector": "Technology",
+      "industry": "Consumer Electronics",
+      "statementsCurrency": "USD",
+      "marketDataCurrency": "USD",
+      "periodType": "annual",
+      "fiscalYear": 2026,
+      "periodEnd": "2026-09-26",
+      "priorPeriodEnd": "2025-09-27",
+      "ebit": 158063000000,
+      "taxRate": 0.169947939235228,
+      "taxRateSource": "reported",
+      "incomeTaxExpense": 27062000000,
+      "pretaxIncome": 159237000000,
+      "jurisdiction": "US",
+      "da": 13423000000,
+      "capEx": 9041000000,
+      "deltaNwc": 11327000000,
+      "nwcCurrent": -40177000000,
+      "nwcPrevious": -51504000000,
+      "shortTermDebt": 12603000000,
+      "cashAndEquivalents": 36305000000,
+      "marketableSecurities": 20417000000,
+      "totalCash": 56722000000,
+      "cashBasis": "split_cash_and_securities",
+      "totalDebt": 81567000000,
+      "sharesOutstanding": 14594180000,
+      "snapshotPrice": 343.25,
+      "snapshotMarketCap": 5009450000000,
+      "snapshotAsOf": "2026-12-29",
+      "defaultScenarios": {
+        "bear": {
+          "fcffGrowthRate": 0.06,
+          "wacc": 0.1,
+          "terminalGrowthRate": 0.025,
+          "projectionYears": 10
+        },
+        "base": {
+          "fcffGrowthRate": 0.1,
+          "wacc": 0.09,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        },
+        "bull": {
+          "fcffGrowthRate": 0.14,
+          "wacc": 0.085,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        }
+      },
+      "history": [
+        {
+          "fiscalYear": 2022,
+          "periodEnd": "2022-09-24",
+          "revenue": 394328000000,
+          "ebit": 119437000000,
+          "capEx": 10708000000,
+          "da": 11104000000,
+          "sharesOutstanding": 16325819000
+        },
+        {
+          "fiscalYear": 2023,
+          "periodEnd": "2023-09-30",
+          "revenue": 383285000000,
+          "ebit": 114301000000,
+          "capEx": 10959000000,
+          "da": 11519000000,
+          "sharesOutstanding": 15812547000
+        },
+        {
+          "fiscalYear": 2024,
+          "periodEnd": "2024-09-28",
+          "revenue": 391035000000,
+          "ebit": 123216000000,
+          "capEx": 9447000000,
+          "da": 11445000000,
+          "sharesOutstanding": 15408095000
+        },
+        {
+          "fiscalYear": 2025,
+          "periodEnd": "2025-09-27",
+          "revenue": 416161000000,
+          "ebit": 133050000000,
+          "capEx": 12715000000,
+          "da": 11698000000,
+          "sharesOutstanding": 15004697000
+        },
+        {
+          "fiscalYear": 2026,
+          "periodEnd": "2026-09-26",
+          "revenue": 478834000000,
+          "ebit": 158063000000,
+          "capEx": 9041000000,
+          "da": 13423000000,
+          "sharesOutstanding": 14720306000
+        }
+      ],
+      "provenance": {
+        "ebitConcept": "us-gaap:OperatingIncomeLoss",
+        "taxConcept": "us-gaap:IncomeTaxExpenseBenefit / us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "daConcept": "us-gaap:DepreciationDepletionAndAmortization",
+        "capExConcept": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+        "cashConcept": "us-gaap:CashAndCashEquivalentsAtCarryingValue + us-gaap:MarketableSecuritiesCurrent",
+        "debtConcept": "us-gaap:LongTermDebtCurrent + us-gaap:CommercialPaper + us-gaap:FinanceLeaseLiabilityCurrent + us-gaap:LongTermDebtNoncurrent + us-gaap:FinanceLeaseLiabilityNoncurrent",
+        "shortTermDebtConcept": "us-gaap:LongTermDebtCurrent + us-gaap:CommercialPaper + us-gaap:FinanceLeaseLiabilityCurrent",
+        "sharesSource": "pmp_db_ticker_shares (confirmed aligned with SEC 10-K)"
+      }
+    },
+    "COST": {
+      "symbol": "COST",
+      "cik": "0000909832",
+      "companyName": "Costco Wholesale Corp.",
+      "sector": "Consumer Defensive",
+      "industry": "Discount Stores",
+      "statementsCurrency": "USD",
+      "marketDataCurrency": "USD",
+      "periodType": "annual",
+      "fiscalYear": 2026,
+      "periodEnd": "2026-08-30",
+      "priorPeriodEnd": "2025-08-31",
+      "ebit": 11685000000,
+      "taxRate": 0.24691861888825403,
+      "taxRateSource": "reported",
+      "incomeTaxExpense": 3025000000,
+      "pretaxIncome": 12251000000,
+      "jurisdiction": "US",
+      "da": 2674000000,
+      "capEx": 6435000000,
+      "deltaNwc": -2470000000,
+      "nwcCurrent": -16329000000,
+      "nwcPrevious": -13859000000,
+      "shortTermDebt": 2342000000,
+      "cashAndEquivalents": 20207000000,
+      "marketableSecurities": 1094000000,
+      "totalCash": 21301000000,
+      "cashBasis": "split_cash_and_securities",
+      "totalDebt": 7575000000,
+      "sharesOutstanding": 443478804,
+      "snapshotPrice": 1053.08,
+      "snapshotMarketCap": 467020000000,
+      "snapshotAsOf": "2026-12-29",
+      "defaultScenarios": {
+        "bear": {
+          "fcffGrowthRate": 0.06,
+          "wacc": 0.1,
+          "terminalGrowthRate": 0.025,
+          "projectionYears": 10
+        },
+        "base": {
+          "fcffGrowthRate": 0.1,
+          "wacc": 0.09,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        },
+        "bull": {
+          "fcffGrowthRate": 0.14,
+          "wacc": 0.085,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        }
+      },
+      "history": [
+        {
+          "fiscalYear": 2022,
+          "periodEnd": "2022-08-28",
+          "revenue": 226954000000,
+          "ebit": 7793000000,
+          "capEx": 3891000000,
+          "da": 1900000000,
+          "sharesOutstanding": 444757000
+        },
+        {
+          "fiscalYear": 2023,
+          "periodEnd": "2023-09-03",
+          "revenue": 242290000000,
+          "ebit": 8114000000,
+          "capEx": 4323000000,
+          "da": 2077000000,
+          "sharesOutstanding": 444452000
+        },
+        {
+          "fiscalYear": 2024,
+          "periodEnd": "2024-09-01",
+          "revenue": 254453000000,
+          "ebit": 9285000000,
+          "capEx": 4710000000,
+          "da": 2237000000,
+          "sharesOutstanding": 444759000
+        },
+        {
+          "fiscalYear": 2025,
+          "periodEnd": "2025-08-31",
+          "revenue": 275235000000,
+          "ebit": 10383000000,
+          "capEx": 5498000000,
+          "da": 2426000000,
+          "sharesOutstanding": 444803000
+        },
+        {
+          "fiscalYear": 2026,
+          "periodEnd": "2026-08-30",
+          "revenue": 303154000000,
+          "ebit": 11685000000,
+          "capEx": 6435000000,
+          "da": 2674000000,
+          "sharesOutstanding": 444427000
+        }
+      ],
+      "provenance": {
+        "ebitConcept": "us-gaap:OperatingIncomeLoss",
+        "taxConcept": "us-gaap:IncomeTaxExpenseBenefit / us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "daConcept": "us-gaap:DepreciationDepletionAndAmortization",
+        "capExConcept": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+        "cashConcept": "us-gaap:CashAndCashEquivalentsAtCarryingValue + us-gaap:ShortTermInvestments",
+        "debtConcept": "us-gaap:LongTermDebtCurrent + us-gaap:FinanceLeaseLiabilityCurrent + us-gaap:LongTermDebtNoncurrent + us-gaap:FinanceLeaseLiabilityNoncurrent",
+        "shortTermDebtConcept": "us-gaap:LongTermDebtCurrent + us-gaap:FinanceLeaseLiabilityCurrent",
+        "sharesSource": "pmp_db_ticker_shares (confirmed aligned with SEC 10-K)"
+      }
+    },
+    "MSFT": {
+      "symbol": "MSFT",
+      "cik": "0000789019",
+      "companyName": "Microsoft Corporation",
+      "sector": "Technology",
+      "industry": "Software — Infrastructure",
+      "statementsCurrency": "USD",
+      "marketDataCurrency": "USD",
+      "periodType": "annual",
+      "fiscalYear": 2026,
+      "periodEnd": "2026-06-30",
+      "priorPeriodEnd": "2025-06-30",
+      "ebit": 155237000000,
+      "taxRate": 0.19396265985271252,
+      "taxRateSource": "reported",
+      "incomeTaxExpense": 32185000000,
+      "pretaxIncome": 165934000000,
+      "jurisdiction": "US",
+      "da": 39000000000,
+      "capEx": 115948000000,
+      "deltaNwc": 12922000000,
+      "nwcCurrent": -28731000000,
+      "nwcPrevious": -41653000000,
+      "shortTermDebt": 9227000000,
+      "cashAndEquivalents": 20935000000,
+      "marketableSecurities": 55908000000,
+      "totalCash": 76843000000,
+      "cashBasis": "combined_cash_and_securities",
+      "totalDebt": 40294000000,
+      "sharesOutstanding": 7425545491,
+      "snapshotPrice": 463.92,
+      "snapshotMarketCap": 3444860000000,
+      "snapshotAsOf": "2026-12-29",
+      "defaultScenarios": {
+        "bear": {
+          "fcffGrowthRate": 0.08,
+          "wacc": 0.1,
+          "terminalGrowthRate": 0.025,
+          "projectionYears": 10
+        },
+        "base": {
+          "fcffGrowthRate": 0.13,
+          "wacc": 0.09,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        },
+        "bull": {
+          "fcffGrowthRate": 0.18,
+          "wacc": 0.085,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        }
+      },
+      "history": [
+        {
+          "fiscalYear": 2022,
+          "periodEnd": "2022-06-30",
+          "revenue": 198270000000,
+          "ebit": 83383000000,
+          "capEx": 23886000000,
+          "da": 14600000000,
+          "sharesOutstanding": 7540000000
+        },
+        {
+          "fiscalYear": 2023,
+          "periodEnd": "2023-06-30",
+          "revenue": 211915000000,
+          "ebit": 88523000000,
+          "capEx": 28107000000,
+          "da": 13500000000,
+          "sharesOutstanding": 7472000000
+        },
+        {
+          "fiscalYear": 2024,
+          "periodEnd": "2024-06-30",
+          "revenue": 245122000000,
+          "ebit": 109433000000,
+          "capEx": 44477000000,
+          "da": 20000000000,
+          "sharesOutstanding": 7469000000
+        },
+        {
+          "fiscalYear": 2025,
+          "periodEnd": "2025-06-30",
+          "revenue": 281724000000,
+          "ebit": 128528000000,
+          "capEx": 64551000000,
+          "da": 28000000000,
+          "sharesOutstanding": 7465000000
+        },
+        {
+          "fiscalYear": 2026,
+          "periodEnd": "2026-06-30",
+          "revenue": 331839000000,
+          "ebit": 155237000000,
+          "capEx": 115948000000,
+          "da": 39000000000,
+          "sharesOutstanding": 7453000000
+        }
+      ],
+      "provenance": {
+        "ebitConcept": "us-gaap:OperatingIncomeLoss",
+        "taxConcept": "us-gaap:IncomeTaxExpenseBenefit / us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "daConcept": "us-gaap:Depreciation + us-gaap:AmortizationOfIntangibleAssets",
+        "daNote": "Combined D&A tag absent; summed Depreciation + AmortizationOfIntangibleAssets",
+        "capExConcept": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+        "cashConcept": "us-gaap:CashCashEquivalentsAndShortTermInvestments",
+        "debtConcept": "us-gaap:LongTermDebtCurrent + us-gaap:LongTermDebtNoncurrent",
+        "shortTermDebtConcept": "us-gaap:LongTermDebtCurrent",
+        "sharesSource": "pmp_db_ticker_shares (confirmed aligned with SEC 10-K)"
+      }
+    },
+    "GOOGL": {
+      "symbol": "GOOGL",
+      "cik": "0001652044",
+      "companyName": "Alphabet Inc.",
+      "sector": "Technology",
+      "industry": "Internet Content & Information",
+      "statementsCurrency": "USD",
+      "marketDataCurrency": "USD",
+      "periodType": "annual",
+      "fiscalYear": 2025,
+      "periodEnd": "2025-12-31",
+      "priorPeriodEnd": "2024-12-31",
+      "ebit": 129039000000,
+      "taxRate": 0.16783146336242177,
+      "taxRateSource": "reported",
+      "incomeTaxExpense": 26656000000,
+      "pretaxIncome": 158826000000,
+      "jurisdiction": "US",
+      "da": 21136000000,
+      "capEx": 91447000000,
+      "deltaNwc": -3579000000,
+      "nwcCurrent": -21113000000,
+      "nwcPrevious": -17534000000,
+      "shortTermDebt": 2437000000,
+      "cashAndEquivalents": 30708000000,
+      "marketableSecurities": 96135000000,
+      "totalCash": 126843000000,
+      "cashBasis": "combined_cash_and_securities",
+      "totalDebt": 51043000000,
+      "sharesOutstanding": 12229934831,
+      "snapshotPrice": 289.35,
+      "snapshotMarketCap": 3538730000000,
+      "snapshotAsOf": "2026-12-29",
+      "defaultScenarios": {
+        "bear": {
+          "fcffGrowthRate": 0.08,
+          "wacc": 0.1,
+          "terminalGrowthRate": 0.025,
+          "projectionYears": 10
+        },
+        "base": {
+          "fcffGrowthRate": 0.13,
+          "wacc": 0.09,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        },
+        "bull": {
+          "fcffGrowthRate": 0.18,
+          "wacc": 0.085,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        }
+      },
+      "history": [
+        {
+          "fiscalYear": 2021,
+          "periodEnd": "2021-12-31",
+          "revenue": 257637000000,
+          "ebit": 78714000000,
+          "capEx": 24640000000,
+          "da": 10273000000,
+          "sharesOutstanding": null
+        },
+        {
+          "fiscalYear": 2022,
+          "periodEnd": "2022-12-31",
+          "revenue": 282836000000,
+          "ebit": 74842000000,
+          "capEx": 31485000000,
+          "da": 13475000000,
+          "sharesOutstanding": 13159000000
+        },
+        {
+          "fiscalYear": 2023,
+          "periodEnd": "2023-12-31",
+          "revenue": 307394000000,
+          "ebit": 84293000000,
+          "capEx": 32251000000,
+          "da": 11946000000,
+          "sharesOutstanding": 12722000000
+        },
+        {
+          "fiscalYear": 2024,
+          "periodEnd": "2024-12-31",
+          "revenue": 350018000000,
+          "ebit": 112390000000,
+          "capEx": 52535000000,
+          "da": 15311000000,
+          "sharesOutstanding": 12447000000
+        },
+        {
+          "fiscalYear": 2025,
+          "periodEnd": "2025-12-31",
+          "revenue": null,
+          "ebit": 129039000000,
+          "capEx": 91447000000,
+          "da": 21136000000,
+          "sharesOutstanding": 12230000000
+        }
+      ],
+      "provenance": {
+        "ebitConcept": "us-gaap:OperatingIncomeLoss",
+        "taxConcept": "us-gaap:IncomeTaxExpenseBenefit / us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "daConcept": "us-gaap:Depreciation",
+        "daNote": "Combined D&A and intangible amortization tags absent; using us-gaap:Depreciation",
+        "capExConcept": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+        "cashConcept": "us-gaap:CashCashEquivalentsAndShortTermInvestments",
+        "debtConcept": "us-gaap:LongTermDebtCurrent + us-gaap:CommercialPaper + us-gaap:FinanceLeaseLiabilityCurrent + us-gaap:LongTermDebtNoncurrent + us-gaap:FinanceLeaseLiabilityNoncurrent",
+        "shortTermDebtConcept": "us-gaap:LongTermDebtCurrent + us-gaap:CommercialPaper + us-gaap:FinanceLeaseLiabilityCurrent",
+        "sharesSource": "pmp_db_ticker_shares (confirmed aligned with SEC 10-K)"
+      }
+    },
+    "META": {
+      "symbol": "META",
+      "cik": "0001326801",
+      "companyName": "Meta Platforms, Inc.",
+      "sector": "Technology",
+      "industry": "Internet Content & Information",
+      "statementsCurrency": "USD",
+      "marketDataCurrency": "USD",
+      "periodType": "annual",
+      "fiscalYear": 2025,
+      "periodEnd": "2025-12-31",
+      "priorPeriodEnd": "2024-12-31",
+      "ebit": 83276000000,
+      "taxRate": 0.2964436996695061,
+      "taxRateSource": "reported",
+      "incomeTaxExpense": 25474000000,
+      "pretaxIncome": 85932000000,
+      "jurisdiction": "US",
+      "da": 18616000000,
+      "capEx": 69691000000,
+      "deltaNwc": -3108000000,
+      "nwcCurrent": -14398000000,
+      "nwcPrevious": -11290000000,
+      "shortTermDebt": 308000000,
+      "cashAndEquivalents": 35873000000,
+      "marketableSecurities": 45719000000,
+      "totalCash": 81592000000,
+      "cashBasis": "split_cash_and_securities",
+      "totalDebt": 59928000000,
+      "sharesOutstanding": 2547506225,
+      "snapshotPrice": 726.5,
+      "snapshotMarketCap": 1850760000000,
+      "snapshotAsOf": "2026-12-29",
+      "defaultScenarios": {
+        "bear": {
+          "fcffGrowthRate": 0.08,
+          "wacc": 0.1,
+          "terminalGrowthRate": 0.025,
+          "projectionYears": 10
+        },
+        "base": {
+          "fcffGrowthRate": 0.13,
+          "wacc": 0.09,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        },
+        "bull": {
+          "fcffGrowthRate": 0.18,
+          "wacc": 0.085,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        }
+      },
+      "history": [
+        {
+          "fiscalYear": 2021,
+          "periodEnd": "2021-12-31",
+          "revenue": 117929000000,
+          "ebit": 46753000000,
+          "capEx": 18690000000,
+          "da": 7967000000,
+          "sharesOutstanding": 2859000000
+        },
+        {
+          "fiscalYear": 2022,
+          "periodEnd": "2022-12-31",
+          "revenue": 116609000000,
+          "ebit": 28944000000,
+          "capEx": 31186000000,
+          "da": 8686000000,
+          "sharesOutstanding": 2702000000
+        },
+        {
+          "fiscalYear": 2023,
+          "periodEnd": "2023-12-31",
+          "revenue": 134902000000,
+          "ebit": 46751000000,
+          "capEx": 27045000000,
+          "da": 11178000000,
+          "sharesOutstanding": 2629000000
+        },
+        {
+          "fiscalYear": 2024,
+          "periodEnd": "2024-12-31",
+          "revenue": 164501000000,
+          "ebit": 69380000000,
+          "capEx": 37256000000,
+          "da": 15498000000,
+          "sharesOutstanding": 2614000000
+        },
+        {
+          "fiscalYear": 2025,
+          "periodEnd": "2025-12-31",
+          "revenue": 200966000000,
+          "ebit": 83276000000,
+          "capEx": 69691000000,
+          "da": 18616000000,
+          "sharesOutstanding": 2574000000
+        }
+      ],
+      "provenance": {
+        "ebitConcept": "us-gaap:OperatingIncomeLoss",
+        "taxConcept": "us-gaap:IncomeTaxExpenseBenefit / us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "daConcept": "us-gaap:DepreciationDepletionAndAmortization",
+        "capExConcept": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+        "cashConcept": "us-gaap:CashAndCashEquivalentsAtCarryingValue + us-gaap:MarketableSecuritiesCurrent",
+        "debtConcept": "us-gaap:FinanceLeaseLiabilityCurrent + us-gaap:LongTermDebtNoncurrent + us-gaap:FinanceLeaseLiabilityNoncurrent",
+        "shortTermDebtConcept": "us-gaap:FinanceLeaseLiabilityCurrent",
+        "sharesSource": "pmp_db_ticker_shares (SEC companyfacts omitted multi-class period-end shares)"
+      }
+    },
+    "AMZN": {
+      "symbol": "AMZN",
+      "cik": "0001018724",
+      "companyName": "Amazon.com, Inc.",
+      "sector": "Consumer Cyclical",
+      "industry": "Internet Retail & Cloud",
+      "statementsCurrency": "USD",
+      "marketDataCurrency": "USD",
+      "periodType": "annual",
+      "fiscalYear": 2025,
+      "periodEnd": "2025-12-31",
+      "priorPeriodEnd": "2024-12-31",
+      "ebit": 79975000000,
+      "taxRate": 0.19614432078593375,
+      "taxRateSource": "reported",
+      "incomeTaxExpense": 19087000000,
+      "pretaxIncome": 97311000000,
+      "jurisdiction": "US",
+      "da": 65756000000,
+      "capEx": 131819000000,
+      "deltaNwc": -23981000000,
+      "nwcCurrent": -107204000000,
+      "nwcPrevious": -83223000000,
+      "shortTermDebt": 4747000000,
+      "cashAndEquivalents": 86810000000,
+      "marketableSecurities": 36219000000,
+      "totalCash": 123029000000,
+      "cashBasis": "split_cash_and_securities",
+      "totalDebt": 81137000000,
+      "sharesOutstanding": 10786313572,
+      "snapshotPrice": 272.87,
+      "snapshotMarketCap": 2943260000000,
+      "snapshotAsOf": "2026-12-29",
+      "defaultScenarios": {
+        "bear": {
+          "fcffGrowthRate": 0.08,
+          "wacc": 0.1,
+          "terminalGrowthRate": 0.025,
+          "projectionYears": 10
+        },
+        "base": {
+          "fcffGrowthRate": 0.13,
+          "wacc": 0.09,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        },
+        "bull": {
+          "fcffGrowthRate": 0.18,
+          "wacc": 0.085,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        }
+      },
+      "history": [
+        {
+          "fiscalYear": 2021,
+          "periodEnd": "2021-12-31",
+          "revenue": 469822000000,
+          "ebit": 24879000000,
+          "capEx": null,
+          "da": 34433000000,
+          "sharesOutstanding": 10296000000
+        },
+        {
+          "fiscalYear": 2022,
+          "periodEnd": "2022-12-31",
+          "revenue": 513983000000,
+          "ebit": 12248000000,
+          "capEx": null,
+          "da": 41921000000,
+          "sharesOutstanding": 10189000000
+        },
+        {
+          "fiscalYear": 2023,
+          "periodEnd": "2023-12-31",
+          "revenue": 574785000000,
+          "ebit": 36852000000,
+          "capEx": null,
+          "da": 48663000000,
+          "sharesOutstanding": 10492000000
+        },
+        {
+          "fiscalYear": 2024,
+          "periodEnd": "2024-12-31",
+          "revenue": 637959000000,
+          "ebit": 68593000000,
+          "capEx": null,
+          "da": 52795000000,
+          "sharesOutstanding": 10721000000
+        },
+        {
+          "fiscalYear": 2025,
+          "periodEnd": "2025-12-31",
+          "revenue": 716924000000,
+          "ebit": 79975000000,
+          "capEx": null,
+          "da": 65756000000,
+          "sharesOutstanding": 10827000000
+        }
+      ],
+      "provenance": {
+        "ebitConcept": "us-gaap:OperatingIncomeLoss",
+        "taxConcept": "us-gaap:IncomeTaxExpenseBenefit / us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+        "daConcept": "us-gaap:DepreciationDepletionAndAmortization",
+        "capExConcept": "us-gaap:PaymentsToAcquireProductiveAssets",
+        "cashConcept": "us-gaap:CashAndCashEquivalentsAtCarryingValue + us-gaap:MarketableSecuritiesCurrent",
+        "debtConcept": "us-gaap:LongTermDebtCurrent + us-gaap:ShortTermBorrowings + us-gaap:FinanceLeaseLiabilityCurrent + us-gaap:LongTermDebtNoncurrent + us-gaap:FinanceLeaseLiabilityNoncurrent",
+        "shortTermDebtConcept": "us-gaap:LongTermDebtCurrent + us-gaap:ShortTermBorrowings + us-gaap:FinanceLeaseLiabilityCurrent",
+        "sharesSource": "pmp_db_ticker_shares (confirmed aligned with SEC 10-K)"
+      }
+    },
+    "NVDA": {
+      "symbol": "NVDA",
+      "cik": "0001045810",
+      "companyName": "NVIDIA Corporation",
+      "sector": "Technology",
+      "industry": "Semiconductors",
+      "statementsCurrency": "USD",
+      "marketDataCurrency": "USD",
+      "periodType": "annual",
+      "fiscalYear": 2026,
+      "periodEnd": "2026-01-25",
+      "priorPeriodEnd": "2025-01-26",
+      "ebit": 130387000000,
+      "taxRate": 0.1511700247437257,
+      "taxRateSource": "reported",
+      "incomeTaxExpense": 21383000000,
+      "pretaxIncome": 141450000000,
+      "jurisdiction": "US",
+      "da": 2843000000,
+      "capEx": 6042000000,
+      "deltaNwc": 25447000000,
+      "nwcCurrent": 44316000000,
+      "nwcPrevious": 18869000000,
+      "shortTermDebt": 999000000,
+      "cashAndEquivalents": 10605000000,
+      "marketableSecurities": 39520000000,
+      "totalCash": 50125000000,
+      "cashBasis": "split_cash_and_securities",
+      "totalDebt": 8468000000,
+      "sharesOutstanding": 24147000000,
+      "snapshotPrice": 141.96,
+      "snapshotMarketCap": 3427910000000,
+      "snapshotAsOf": "2026-12-29",
+      "defaultScenarios": {
+        "bear": {
+          "fcffGrowthRate": 0.08,
+          "wacc": 0.1,
+          "terminalGrowthRate": 0.025,
+          "projectionYears": 10
+        },
+        "base": {
+          "fcffGrowthRate": 0.13,
+          "wacc": 0.09,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        },
+        "bull": {
+          "fcffGrowthRate": 0.18,
+          "wacc": 0.085,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        }
+      },
+      "history": [
+        {
+          "fiscalYear": 2022,
+          "periodEnd": "2022-01-30",
+          "revenue": 26914000000,
+          "ebit": 10041000000,
+          "capEx": 976000000,
+          "da": 1174000000,
+          "sharesOutstanding": 2535000000
+        },
+        {
+          "fiscalYear": 2023,
+          "periodEnd": "2023-01-29",
+          "revenue": null,
+          "ebit": 4224000000,
+          "capEx": 1833000000,
+          "da": 1544000000,
+          "sharesOutstanding": 25070000000
+        },
+        {
+          "fiscalYear": 2024,
+          "periodEnd": "2024-01-28",
+          "revenue": null,
+          "ebit": 32972000000,
+          "capEx": 1069000000,
+          "da": 1508000000,
+          "sharesOutstanding": 24940000000
+        },
+        {
+          "fiscalYear": 2025,
+          "periodEnd": "2025-01-26",
+          "revenue": null,
+          "ebit": 81453000000,
+          "capEx": 3236000000,
+          "da": 1864000000,
+          "sharesOutstanding": 24804000000
+        },
+        {
+          "fiscalYear": 2026,
+          "periodEnd": "2026-01-25",
+          "revenue": null,
+          "ebit": 130387000000,
+          "capEx": 6042000000,
+          "da": 2843000000,
+          "sharesOutstanding": 24514000000
+        }
+      ],
+      "provenance": {
+        "ebitConcept": "us-gaap:OperatingIncomeLoss",
+        "taxConcept": "us-gaap:IncomeTaxExpenseBenefit / us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "daConcept": "us-gaap:DepreciationDepletionAndAmortization",
+        "capExConcept": "us-gaap:PaymentsToAcquireProductiveAssets",
+        "cashConcept": "us-gaap:CashAndCashEquivalentsAtCarryingValue + us-gaap:AvailableForSaleSecuritiesDebtSecurities",
+        "debtConcept": "us-gaap:DebtCurrent + us-gaap:LongTermDebtNoncurrent",
+        "shortTermDebtConcept": "us-gaap:DebtCurrent",
+        "sharesSource": "pmp_db_ticker_shares (confirmed aligned with SEC 10-K)"
+      }
+    },
+    "KLAC": {
+      "symbol": "KLAC",
+      "cik": "0000319201",
+      "companyName": "KLA Corporation",
+      "sector": "Technology",
+      "industry": "Semiconductor Equipment",
+      "statementsCurrency": "USD",
+      "marketDataCurrency": "USD",
+      "periodType": "annual",
+      "fiscalYear": 2026,
+      "periodEnd": "2026-06-30",
+      "priorPeriodEnd": "2025-06-30",
+      "ebit": 5660780000,
+      "taxRate": 0.1382740582508685,
+      "taxRateSource": "reported",
+      "incomeTaxExpense": 775154000,
+      "pretaxIncome": 5605925000,
+      "jurisdiction": "US",
+      "da": 393978000,
+      "capEx": 375945000,
+      "deltaNwc": 1078894000,
+      "nwcCurrent": 3221227000,
+      "nwcPrevious": 2142333000,
+      "shortTermDebt": 0,
+      "cashAndEquivalents": 1649842000,
+      "marketableSecurities": 3205794000,
+      "totalCash": 4855636000,
+      "cashBasis": "split_cash_and_securities",
+      "totalDebt": 5887415000,
+      "sharesOutstanding": 1306546783,
+      "snapshotPrice": 141.2,
+      "snapshotMarketCap": 184480000000,
+      "snapshotAsOf": "2026-12-29",
+      "defaultScenarios": {
+        "bear": {
+          "fcffGrowthRate": 0.08,
+          "wacc": 0.1,
+          "terminalGrowthRate": 0.025,
+          "projectionYears": 10
+        },
+        "base": {
+          "fcffGrowthRate": 0.13,
+          "wacc": 0.09,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        },
+        "bull": {
+          "fcffGrowthRate": 0.18,
+          "wacc": 0.085,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        }
+      },
+      "history": [
+        {
+          "fiscalYear": 2022,
+          "periodEnd": "2022-06-30",
+          "revenue": 9211883000,
+          "ebit": 3654181000,
+          "capEx": 307320000,
+          "da": 363344000,
+          "sharesOutstanding": 151555000
+        },
+        {
+          "fiscalYear": 2023,
+          "periodEnd": "2023-06-30",
+          "revenue": 10496056000,
+          "ebit": 3994696000,
+          "capEx": 341591000,
+          "da": 415113000,
+          "sharesOutstanding": 140235000
+        },
+        {
+          "fiscalYear": 2024,
+          "periodEnd": "2024-06-30",
+          "revenue": 9812247000,
+          "ebit": 3635684000,
+          "capEx": 277384000,
+          "da": 401730000,
+          "sharesOutstanding": 1361869000
+        },
+        {
+          "fiscalYear": 2025,
+          "periodEnd": "2025-06-30",
+          "revenue": 12156162000,
+          "ebit": 5014227000,
+          "capEx": 335259000,
+          "da": 394088000,
+          "sharesOutstanding": 1337502000
+        },
+        {
+          "fiscalYear": 2026,
+          "periodEnd": "2026-06-30",
+          "revenue": 13579476000,
+          "ebit": 5660780000,
+          "capEx": 375945000,
+          "da": 393978000,
+          "sharesOutstanding": 1319633000
+        }
+      ],
+      "provenance": {
+        "ebitConcept": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax - us-gaap:CostOfRevenue - us-gaap:ResearchAndDevelopmentExpense - us-gaap:SellingGeneralAndAdministrativeExpense",
+        "taxConcept": "us-gaap:IncomeTaxExpenseBenefit / us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "daConcept": "us-gaap:DepreciationDepletionAndAmortization",
+        "capExConcept": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+        "cashConcept": "us-gaap:CashAndCashEquivalentsAtCarryingValue + us-gaap:AvailableForSaleSecuritiesDebtSecurities",
+        "debtConcept": "us-gaap:LongTermDebt",
+        "shortTermDebtConcept": "No current debt line item reported on classified balance sheet (treated as 0 short-term debt)",
+        "sharesSource": "pmp_db_ticker_shares (confirmed aligned with SEC 10-K)"
+      }
+    },
+    "SNPS": {
+      "symbol": "SNPS",
+      "cik": "0000883241",
+      "companyName": "Synopsys, Inc.",
+      "sector": "Technology",
+      "industry": "Electronic Design Automation",
+      "statementsCurrency": "USD",
+      "marketDataCurrency": "USD",
+      "periodType": "annual",
+      "fiscalYear": 2026,
+      "periodEnd": "2026-10-31",
+      "priorPeriodEnd": "2025-10-31",
+      "ebit": 1027275000,
+      "taxRate": 0.22576840849397134,
+      "taxRateSource": "reported",
+      "incomeTaxExpense": 230107000,
+      "pretaxIncome": 1019217000,
+      "jurisdiction": "US",
+      "da": 1822171000,
+      "capEx": 257705000,
+      "deltaNwc": -319527000,
+      "nwcCurrent": -968761000,
+      "nwcPrevious": -649234000,
+      "shortTermDebt": 1020941000,
+      "cashAndEquivalents": 3597909000,
+      "marketableSecurities": 1303000,
+      "totalCash": 3599212000,
+      "cashBasis": "combined_cash_and_securities",
+      "totalDebt": 10029093000,
+      "sharesOutstanding": 191636646,
+      "snapshotPrice": 420.8,
+      "snapshotMarketCap": 80640000000,
+      "snapshotAsOf": "2026-12-29",
+      "defaultScenarios": {
+        "bear": {
+          "fcffGrowthRate": 0.08,
+          "wacc": 0.1,
+          "terminalGrowthRate": 0.025,
+          "projectionYears": 10
+        },
+        "base": {
+          "fcffGrowthRate": 0.13,
+          "wacc": 0.09,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        },
+        "bull": {
+          "fcffGrowthRate": 0.18,
+          "wacc": 0.085,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        }
+      },
+      "history": [
+        {
+          "fiscalYear": 2022,
+          "periodEnd": "2022-10-31",
+          "revenue": 4615714000,
+          "ebit": 1148714000,
+          "capEx": 136589000,
+          "da": 228405000,
+          "sharesOutstanding": 156485000
+        },
+        {
+          "fiscalYear": 2023,
+          "periodEnd": "2023-10-31",
+          "revenue": 5318014000,
+          "ebit": 1273239000,
+          "capEx": 189618000,
+          "da": 247120000,
+          "sharesOutstanding": 155195000
+        },
+        {
+          "fiscalYear": 2024,
+          "periodEnd": "2024-10-31",
+          "revenue": 6127436000,
+          "ebit": 1355711000,
+          "capEx": 139500000,
+          "da": 295065000,
+          "sharesOutstanding": 155944000
+        },
+        {
+          "fiscalYear": 2025,
+          "periodEnd": "2025-10-31",
+          "revenue": 7054178000,
+          "ebit": 914927000,
+          "capEx": 169454000,
+          "da": 660430000,
+          "sharesOutstanding": 165656000
+        },
+        {
+          "fiscalYear": 2026,
+          "periodEnd": "2026-10-31",
+          "revenue": 9773958000,
+          "ebit": 1027275000,
+          "capEx": 257705000,
+          "da": 1822171000,
+          "sharesOutstanding": 192135000
+        }
+      ],
+      "provenance": {
+        "ebitConcept": "us-gaap:OperatingIncomeLoss",
+        "taxConcept": "us-gaap:IncomeTaxExpenseBenefit / us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "daConcept": "us-gaap:DepreciationDepletionAndAmortization",
+        "capExConcept": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+        "cashConcept": "us-gaap:CashCashEquivalentsAndShortTermInvestments",
+        "debtConcept": "us-gaap:LongTermDebtCurrent + us-gaap:LongTermDebtNoncurrent",
+        "shortTermDebtConcept": "us-gaap:LongTermDebtCurrent",
+        "sharesSource": "pmp_db_ticker_shares (confirmed aligned with SEC 10-K)"
+      }
+    },
+    "CDNS": {
+      "symbol": "CDNS",
+      "cik": "0000813672",
+      "companyName": "Cadence Design Systems, Inc.",
+      "sector": "Technology",
+      "industry": "Electronic Design Automation",
+      "statementsCurrency": "USD",
+      "marketDataCurrency": "USD",
+      "periodType": "annual",
+      "fiscalYear": 2025,
+      "periodEnd": "2025-12-31",
+      "priorPeriodEnd": "2024-12-31",
+      "ebit": 1492042000,
+      "taxRate": 0.27144765292439177,
+      "taxRateSource": "reported",
+      "incomeTaxExpense": 413155000,
+      "pretaxIncome": 1522043000,
+      "jurisdiction": "US",
+      "da": 227828000,
+      "capEx": 141871000,
+      "deltaNwc": 17533000,
+      "nwcCurrent": -121148000,
+      "nwcPrevious": -138681000,
+      "shortTermDebt": 0,
+      "cashAndEquivalents": 3001317000,
+      "marketableSecurities": 154213000,
+      "totalCash": 3155530000,
+      "cashBasis": "split_cash_and_securities",
+      "totalDebt": 2480150000,
+      "sharesOutstanding": 275393000,
+      "snapshotPrice": 278.42,
+      "snapshotMarketCap": 76670000000,
+      "snapshotAsOf": "2026-12-29",
+      "defaultScenarios": {
+        "bear": {
+          "fcffGrowthRate": 0.08,
+          "wacc": 0.1,
+          "terminalGrowthRate": 0.025,
+          "projectionYears": 10
+        },
+        "base": {
+          "fcffGrowthRate": 0.13,
+          "wacc": 0.09,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        },
+        "bull": {
+          "fcffGrowthRate": 0.18,
+          "wacc": 0.085,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        }
+      },
+      "history": [
+        {
+          "fiscalYear": 2022,
+          "periodEnd": "2022-01-01",
+          "revenue": 2988244000,
+          "ebit": 779089000,
+          "capEx": 65298000,
+          "da": 142308000,
+          "sharesOutstanding": 278858000
+        },
+        {
+          "fiscalYear": 2022,
+          "periodEnd": "2022-12-31",
+          "revenue": 3561718000,
+          "ebit": 1073686000,
+          "capEx": 123215000,
+          "da": 132088000,
+          "sharesOutstanding": 275011000
+        },
+        {
+          "fiscalYear": 2023,
+          "periodEnd": "2023-12-31",
+          "revenue": 4089986000,
+          "ebit": 1251225000,
+          "capEx": 102337000,
+          "da": 145292000,
+          "sharesOutstanding": 272748000
+        },
+        {
+          "fiscalYear": 2024,
+          "periodEnd": "2024-12-31",
+          "revenue": 4641264000,
+          "ebit": 1350763000,
+          "capEx": 142542000,
+          "da": 196935000,
+          "sharesOutstanding": 273833000
+        },
+        {
+          "fiscalYear": 2025,
+          "periodEnd": "2025-12-31",
+          "revenue": 5296759000,
+          "ebit": 1492042000,
+          "capEx": 141871000,
+          "da": 227828000,
+          "sharesOutstanding": 273312000
+        }
+      ],
+      "provenance": {
+        "ebitConcept": "us-gaap:OperatingIncomeLoss",
+        "taxConcept": "us-gaap:IncomeTaxExpenseBenefit / us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "daConcept": "us-gaap:DepreciationDepletionAndAmortization",
+        "capExConcept": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+        "cashConcept": "us-gaap:CashAndCashEquivalentsAtCarryingValue + us-gaap:ShortTermInvestments",
+        "debtConcept": "us-gaap:UnsecuredLongTermDebt",
+        "shortTermDebtConcept": "No current debt line item reported on classified balance sheet (treated as 0 short-term debt)",
+        "sharesSource": "pmp_db_ticker_shares (confirmed aligned with SEC 10-K)"
+      }
+    },
+    "FICO": {
+      "symbol": "FICO",
+      "cik": "0000814547",
+      "companyName": "Fair Isaac Corporation",
+      "sector": "Technology",
+      "industry": "Analytics & Credit Scoring",
+      "statementsCurrency": "USD",
+      "marketDataCurrency": "USD",
+      "periodType": "annual",
+      "fiscalYear": 2026,
+      "periodEnd": "2026-09-30",
+      "priorPeriodEnd": "2025-09-30",
+      "ebit": 1265694000,
+      "taxRate": 0.24097359210944957,
+      "taxRateSource": "reported",
+      "incomeTaxExpense": 265083000,
+      "pretaxIncome": 1100050000,
+      "jurisdiction": "US",
+      "da": 16718000,
+      "capEx": 2140000,
+      "deltaNwc": -10258000,
+      "nwcCurrent": 114363000,
+      "nwcPrevious": 124621000,
+      "shortTermDebt": 339985000,
+      "cashAndEquivalents": 217599000,
+      "marketableSecurities": null,
+      "totalCash": 217599000,
+      "cashBasis": "cash_only",
+      "totalDebt": 5262081000,
+      "sharesOutstanding": 21597635,
+      "snapshotPrice": 640.4,
+      "snapshotMarketCap": 13830000000,
+      "snapshotAsOf": "2026-12-29",
+      "defaultScenarios": {
+        "bear": {
+          "fcffGrowthRate": 0.08,
+          "wacc": 0.1,
+          "terminalGrowthRate": 0.025,
+          "projectionYears": 10
+        },
+        "base": {
+          "fcffGrowthRate": 0.13,
+          "wacc": 0.09,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        },
+        "bull": {
+          "fcffGrowthRate": 0.18,
+          "wacc": 0.085,
+          "terminalGrowthRate": 0.03,
+          "projectionYears": 10
+        }
+      },
+      "history": [
+        {
+          "fiscalYear": 2022,
+          "periodEnd": "2022-09-30",
+          "revenue": 1377270000,
+          "ebit": 542414000,
+          "capEx": 6029000,
+          "da": 20465000,
+          "sharesOutstanding": 26347000
+        },
+        {
+          "fiscalYear": 2023,
+          "periodEnd": "2023-09-30",
+          "revenue": 1513557000,
+          "ebit": 642830000,
+          "capEx": 4237000,
+          "da": 14638000,
+          "sharesOutstanding": 25367000
+        },
+        {
+          "fiscalYear": 2024,
+          "periodEnd": "2024-09-30",
+          "revenue": 1717526000,
+          "ebit": 733629000,
+          "capEx": 8884000,
+          "da": 13827000,
+          "sharesOutstanding": 25079000
+        },
+        {
+          "fiscalYear": 2025,
+          "periodEnd": "2025-09-30",
+          "revenue": 1990869000,
+          "ebit": 924850000,
+          "capEx": 8922000,
+          "da": 14952000,
+          "sharesOutstanding": 24561000
+        },
+        {
+          "fiscalYear": 2026,
+          "periodEnd": "2026-09-30",
+          "revenue": 2534873000,
+          "ebit": 1265694000,
+          "capEx": 2140000,
+          "da": 16718000,
+          "sharesOutstanding": 22988000
+        }
+      ],
+      "provenance": {
+        "ebitConcept": "us-gaap:OperatingIncomeLoss",
+        "taxConcept": "us-gaap:IncomeTaxExpenseBenefit / us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "daConcept": "us-gaap:DepreciationDepletionAndAmortization",
+        "capExConcept": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+        "cashConcept": "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+        "debtConcept": "us-gaap:LongTermDebtCurrent + us-gaap:FinanceLeaseLiabilityCurrent + us-gaap:LongTermDebtNoncurrent + us-gaap:FinanceLeaseLiabilityNoncurrent",
+        "shortTermDebtConcept": "us-gaap:LongTermDebtCurrent + us-gaap:FinanceLeaseLiabilityCurrent",
+        "sharesSource": "pmp_db_ticker_shares (confirmed aligned with SEC 10-K)"
+      }
+    }
+  }
+}
