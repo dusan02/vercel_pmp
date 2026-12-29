@@ -44,7 +44,13 @@ describe('Reality Check MVP (Task 2)', () => {
         expect(snap.statementsCurrency).toBe('USD');
         expect(snap.marketDataCurrency).toBe('USD');
         expect(snap.fiscalYear).toBeGreaterThanOrEqual(2025);
-        expect(snap.history.length).toBeGreaterThanOrEqual(4);
+        expect(snap.history.length).toBe(5);
+        for (const h of snap.history) {
+          expect(h.revenue).not.toBeNull();
+          expect(h.ebit).not.toBeNull();
+          expect(h.da).not.toBeNull();
+          expect(h.capEx).not.toBeNull();
+        }
 
         const market: RealityCheckLiveMarket = {
           currentSharePrice: snap.snapshotPrice,
@@ -220,6 +226,43 @@ describe('Reality Check MVP (Task 2)', () => {
       );
       expect(visaHtml).not.toContain('aria-label="CapEx Cycle Warning"');
       expect(visaHtml).not.toMatch(/>\s*(BUY|HOLD|SELL)\s*</);
+      expect(visaHtml).not.toContain('Above Bull');
+      expect(visaHtml).not.toContain('Below Bear');
+
+      // AMZN current price ($272.87) > Bull ($126.76) -> pins at right edge with "Above Bull →"
+      const amzn = getRealityCheckSnapshot('AMZN')!;
+      const amznHtml = renderToStaticMarkup(
+        React.createElement(RealityCheckClient, {
+          snapshot: amzn,
+          liveMarket: {
+            currentSharePrice: amzn.snapshotPrice,
+            marketCap: amzn.snapshotMarketCap,
+            sharesOutstanding: amzn.sharesOutstanding,
+            priceSource: 'snapshot_fallback',
+            asOf: amzn.snapshotAsOf,
+          },
+          allTickers,
+        }),
+      );
+      expect(amznHtml).toContain('Above Bull →');
+      expect(amznHtml).toContain('left:100%');
+
+      // Synthetic Below Bear case -> pins at left edge with "← Below Bear"
+      const belowBearHtml = renderToStaticMarkup(
+        React.createElement(RealityCheckClient, {
+          snapshot: visa,
+          liveMarket: {
+            currentSharePrice: 100, // strictly below Visa Bear ($237.89)
+            marketCap: 100 * visa.sharesOutstanding,
+            sharesOutstanding: visa.sharesOutstanding,
+            priceSource: 'snapshot_fallback',
+            asOf: visa.snapshotAsOf,
+          },
+          allTickers,
+        }),
+      );
+      expect(belowBearHtml).toContain('← Below Bear');
+      expect(belowBearHtml).toContain('left:0%');
     });
   });
 });

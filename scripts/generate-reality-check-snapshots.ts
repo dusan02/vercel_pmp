@@ -85,23 +85,31 @@ function collectAnnualSeries(
   concepts: readonly string[],
   unitKey: string,
 ): Map<string, number> {
-  const byEnd = new Map<string, { val: number; filed: string }>();
+  // Collect across ALL concepts in priority order — never break early when a
+  // deprecated concept has >=5 historical rows from a decade ago (e.g. AMZN
+  // switched from PaymentsToAcquirePropertyPlantAndEquipment to
+  // PaymentsToAcquireProductiveAssets after FY2017). Higher-priority concepts
+  // keep precedence for any endDate they already populate.
+  const byEnd = new Map<string, { val: number; filed: string; priority: number }>();
 
-  for (const concept of concepts) {
+  concepts.forEach((concept, priority) => {
     const rows = usGaap[concept]?.units?.[unitKey];
-    if (!Array.isArray(rows)) continue;
+    if (!Array.isArray(rows)) return;
     for (const r of rows) {
       if (!Number.isFinite(r.val) || !r.form || !ANNUAL_FORMS.has(r.form)) continue;
       if (!r.start || !r.end) continue;
       const d = daysBetween(r.start, r.end);
       if (d < 300 || d > 400) continue;
       const existing = byEnd.get(r.end);
-      if (!existing || (r.filed ?? '') >= existing.filed) {
-        byEnd.set(r.end, { val: r.val, filed: r.filed ?? '' });
+      if (
+        !existing ||
+        priority < existing.priority ||
+        (priority === existing.priority && (r.filed ?? '') >= existing.filed)
+      ) {
+        byEnd.set(r.end, { val: r.val, filed: r.filed ?? '', priority });
       }
     }
-    if (byEnd.size >= 5) break;
-  }
+  });
 
   return new Map([...byEnd.entries()].map(([k, v]) => [k, v.val]));
 }

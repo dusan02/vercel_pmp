@@ -253,41 +253,66 @@ export function drawShareCardToCanvas(
     );
   });
 
-  // Visual Price Range Scale Bar
+  // Visual Price Range Scale Bar (Bear = 0% -> Bull = 100%; clamps to edge with explicit label when outside range)
   const scaleY = cardsY + cardsH + 34;
-  const prices = [
-    data.scenarios.bear.price,
-    data.scenarios.base.price,
-    data.scenarios.bull.price,
-    data.currentPrice,
-  ].filter((v): v is number => v !== null && Number.isFinite(v) && v > 0);
-  const minP = Math.min(...prices) * 0.9;
-  const maxP = Math.max(...prices) * 1.1;
-  const toX = (p: number) =>
-    innerX + Math.max(0, Math.min(1, (p - minP) / Math.max(1e-6, maxP - minP))) * innerW;
+  const bearP = data.scenarios.bear.price;
+  const baseP = data.scenarios.base.price;
+  const bullP = data.scenarios.bull.price;
+  const hasRange = bearP !== null && bullP !== null && bullP > bearP;
 
-  // Track
+  // Full Bear -> Bull gradient bar
   roundRectPath(ctx, innerX, scaleY + 20, innerW, 12, 6);
-  ctx.fillStyle = '#e2e8f0';
+  const grad = ctx.createLinearGradient(innerX, 0, innerRight, 0);
+  grad.addColorStop(0, '#fb7185');
+  grad.addColorStop(0.5, '#3b82f6');
+  grad.addColorStop(1, '#10b981');
+  ctx.fillStyle = grad;
   ctx.fill();
 
-  if (data.scenarios.bear.price && data.scenarios.bull.price) {
-    const x1 = toX(data.scenarios.bear.price);
-    const x2 = toX(data.scenarios.bull.price);
-    roundRectPath(ctx, Math.min(x1, x2), scaleY + 20, Math.max(8, Math.abs(x2 - x1)), 12, 6);
-    const grad = ctx.createLinearGradient(x1, 0, x2, 0);
-    grad.addColorStop(0, '#fb7185');
-    grad.addColorStop(0.5, '#3b82f6');
-    grad.addColorStop(1, '#10b981');
-    ctx.fillStyle = grad;
-    ctx.fill();
+  // Subtle Base case tick
+  if (hasRange && baseP !== null) {
+    const baseT = Math.max(0, Math.min(1, (baseP - bearP) / (bullP - bearP)));
+    const baseX = innerX + baseT * innerW;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(baseX - 1.5, scaleY + 20, 3, 12);
+  }
+
+  let pinX = innerX + innerW / 2;
+  let pinLabel = `Current ${fmtPrice(data.currentPrice)}`;
+  let pinAlign: CanvasTextAlign = 'center';
+
+  if (hasRange) {
+    if (data.currentPrice > bullP) {
+      pinX = innerRight - 9;
+      pinLabel = `Current ${fmtPrice(data.currentPrice)} · Above Bull →`;
+      pinAlign = 'right';
+    } else if (data.currentPrice < bearP) {
+      pinX = innerX + 9;
+      pinLabel = `← Below Bear · Current ${fmtPrice(data.currentPrice)}`;
+      pinAlign = 'left';
+    } else {
+      const t = (data.currentPrice - bearP) / (bullP - bearP);
+      pinX = innerX + t * innerW;
+      pinAlign = pinX > innerRight - 140 ? 'right' : pinX < innerX + 140 ? 'left' : 'center';
+    }
+  }
+
+  // Bear / Bull endpoint labels (avoid collision with pinned edge label)
+  ctx.font = `600 13px ${FONT_SANS}`;
+  ctx.fillStyle = '#64748b';
+  if (pinAlign !== 'left') {
+    ctx.textAlign = 'left';
+    ctx.fillText(`Bear ${fmtPrice(bearP)}`, innerX, scaleY + 10);
+  }
+  if (pinAlign !== 'right') {
+    ctx.textAlign = 'right';
+    ctx.fillText(`Bull ${fmtPrice(bullP)}`, innerRight, scaleY + 10);
   }
 
   // Current price marker pin
-  const curX = toX(data.currentPrice);
   ctx.fillStyle = '#0f172a';
   ctx.beginPath();
-  ctx.arc(curX, scaleY + 26, 9, 0, Math.PI * 2);
+  ctx.arc(pinX, scaleY + 26, 9, 0, Math.PI * 2);
   ctx.fill();
   ctx.lineWidth = 3;
   ctx.strokeStyle = '#ffffff';
@@ -295,8 +320,8 @@ export function drawShareCardToCanvas(
 
   ctx.fillStyle = '#0f172a';
   ctx.font = `700 15px ${FONT_MONO}`;
-  ctx.textAlign = curX > innerRight - 140 ? 'right' : curX < innerX + 140 ? 'left' : 'center';
-  ctx.fillText(`Current ${fmtPrice(data.currentPrice)}`, curX, scaleY + 10);
+  ctx.textAlign = pinAlign;
+  ctx.fillText(pinLabel, pinAlign === 'right' ? innerRight : pinAlign === 'left' ? innerX : pinX, scaleY + 10);
   ctx.textAlign = 'left';
 
   // Key FCFF Inputs Footer Strip

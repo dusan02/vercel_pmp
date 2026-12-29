@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T10:09:46.513Z",
+  "generatedAt": "2026-12-29T10:34:54.318Z",
   "tickers": {
     "V": {
       "symbol": "V",
@@ -169,7 +169,7 @@
         {
           "fiscalYear": 2021,
           "periodEnd": "2021-12-31",
-          "revenue": 18884000000,
+          "revenue": 29845000000,
           "ebit": 10082000000,
           "capEx": 407000000,
           "da": 726000000,
@@ -872,7 +872,7 @@
         {
           "fiscalYear": 2025,
           "periodEnd": "2025-12-31",
-          "revenue": null,
+          "revenue": 402836000000,
           "ebit": 129039000000,
           "capEx": 91447000000,
           "da": 21136000000,
@@ -1061,7 +1061,7 @@
           "periodEnd": "2021-12-31",
           "revenue": 469822000000,
           "ebit": 24879000000,
-          "capEx": null,
+          "capEx": 61053000000,
           "da": 34433000000,
           "sharesOutstanding": 10296000000
         },
@@ -1070,7 +1070,7 @@
           "periodEnd": "2022-12-31",
           "revenue": 513983000000,
           "ebit": 12248000000,
-          "capEx": null,
+          "capEx": 63645000000,
           "da": 41921000000,
           "sharesOutstanding": 10189000000
         },
@@ -1079,7 +1079,7 @@
           "periodEnd": "2023-12-31",
           "revenue": 574785000000,
           "ebit": 36852000000,
-          "capEx": null,
+          "capEx": 52729000000,
           "da": 48663000000,
           "sharesOutstanding": 10492000000
         },
@@ -1088,7 +1088,7 @@
           "periodEnd": "2024-12-31",
           "revenue": 637959000000,
           "ebit": 68593000000,
-          "capEx": null,
+          "capEx": 82999000000,
           "da": 52795000000,
           "sharesOutstanding": 10721000000
         },
@@ -1097,7 +1097,7 @@
           "periodEnd": "2025-12-31",
           "revenue": 716924000000,
           "ebit": 79975000000,
-          "capEx": null,
+          "capEx": 131819000000,
           "da": 65756000000,
           "sharesOutstanding": 10827000000
         }
@@ -1179,7 +1179,7 @@
         {
           "fiscalYear": 2023,
           "periodEnd": "2023-01-29",
-          "revenue": null,
+          "revenue": 26974000000,
           "ebit": 4224000000,
           "capEx": 1833000000,
           "da": 1544000000,
@@ -1188,7 +1188,7 @@
         {
           "fiscalYear": 2024,
           "periodEnd": "2024-01-28",
-          "revenue": null,
+          "revenue": 60922000000,
           "ebit": 32972000000,
           "capEx": 1069000000,
           "da": 1508000000,
@@ -1197,7 +1197,7 @@
         {
           "fiscalYear": 2025,
           "periodEnd": "2025-01-26",
-          "revenue": null,
+          "revenue": 130497000000,
           "ebit": 81453000000,
           "capEx": 3236000000,
           "da": 1864000000,
@@ -1206,7 +1206,7 @@
         {
           "fiscalYear": 2026,
           "periodEnd": "2026-01-25",
-          "revenue": null,
+          "revenue": 215938000000,
           "ebit": 130387000000,
           "capEx": 6042000000,
           "da": 2843000000,

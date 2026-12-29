@@ -194,24 +194,35 @@ export function RealityCheckClient({
   const bullRes = baseReport.scenarios?.bull;
 
   const scaleMetrics = useMemo(() => {
-    const vals = [
-      bearRes?.impliedSharePrice,
-      baseRes?.impliedSharePrice,
-      bullRes?.impliedSharePrice,
-      liveMarket.currentSharePrice,
-    ].filter((v): v is number => v !== null && v !== undefined && Number.isFinite(v) && v > 0);
-    const min = Math.min(...vals) * 0.9;
-    const max = Math.max(...vals) * 1.1;
-    const span = Math.max(1e-6, max - min);
-    const pct = (v: number | null | undefined) =>
-      v != null && Number.isFinite(v)
-        ? Math.max(0, Math.min(100, ((v - min) / span) * 100))
-        : null;
+    const bear = bearRes?.impliedSharePrice ?? null;
+    const base = baseRes?.impliedSharePrice ?? null;
+    const bull = bullRes?.impliedSharePrice ?? null;
+    const cur = liveMarket.currentSharePrice;
+
+    if (bear === null || bull === null || !Number.isFinite(bear) || !Number.isFinite(bull) || bull <= bear) {
+      return {
+        basePct: 50,
+        currentPct: 50,
+        zone: 'in_range' as 'below_bear' | 'in_range' | 'above_bull',
+      };
+    }
+
+    const span = bull - bear;
+    const basePct =
+      base !== null && Number.isFinite(base)
+        ? Math.max(0, Math.min(100, ((base - bear) / span) * 100))
+        : 50;
+
+    if (cur > bull) {
+      return { basePct, currentPct: 100, zone: 'above_bull' as const };
+    }
+    if (cur < bear) {
+      return { basePct, currentPct: 0, zone: 'below_bear' as const };
+    }
     return {
-      bearPct: pct(bearRes?.impliedSharePrice),
-      basePct: pct(baseRes?.impliedSharePrice),
-      bullPct: pct(bullRes?.impliedSharePrice),
-      currentPct: pct(liveMarket.currentSharePrice) ?? 50,
+      basePct,
+      currentPct: Math.max(0, Math.min(100, ((cur - bear) / span) * 100)),
+      zone: 'in_range' as const,
     };
   }, [bearRes, baseRes, bullRes, liveMarket.currentSharePrice]);
 
@@ -574,27 +585,55 @@ export function RealityCheckClient({
             })}
           </div>
 
-          {/* Visual Price Scale Bar */}
+          {/* Visual Price Scale Bar (Bear 0% -> Bull 100%; pins at edge with explicit label when outside range) */}
           <div className="pt-1">
-            <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-2">
-              <span>Bear ({fmtPrice(bearRes?.impliedSharePrice ?? null)})</span>
-              <span>Current Price Pin: {fmtPrice(liveMarket.currentSharePrice)}</span>
-              <span>Bull ({fmtPrice(bullRes?.impliedSharePrice ?? null)})</span>
+            <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-2">
+              <div className="flex items-center gap-1.5">
+                {scaleMetrics.zone === 'below_bear' && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                    ← Below Bear
+                  </span>
+                )}
+                <span>Bear ({fmtPrice(bearRes?.impliedSharePrice ?? null)})</span>
+              </div>
+
+              <span className="font-mono text-slate-700 dark:text-slate-200">
+                Current: {fmtPrice(liveMarket.currentSharePrice)}
+              </span>
+
+              <div className="flex items-center gap-1.5">
+                <span>Bull ({fmtPrice(bullRes?.impliedSharePrice ?? null)})</span>
+                {scaleMetrics.zone === 'above_bull' && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
+                    Above Bull →
+                  </span>
+                )}
+              </div>
             </div>
-            <div className="relative h-3 rounded-full bg-slate-200 dark:bg-slate-800">
-              {scaleMetrics.bearPct !== null && scaleMetrics.bullPct !== null && (
-                <div
-                  className="absolute top-0 bottom-0 rounded-full bg-gradient-to-r from-rose-400 via-blue-500 to-emerald-500"
-                  style={{
-                    left: `${Math.min(scaleMetrics.bearPct, scaleMetrics.bullPct)}%`,
-                    width: `${Math.max(2, Math.abs(scaleMetrics.bullPct - scaleMetrics.bearPct))}%`,
-                  }}
-                />
-              )}
+            <div className="relative h-3 rounded-full bg-gradient-to-r from-rose-400 via-blue-500 to-emerald-500">
+              {/* Base case subtle reference tick */}
               <div
-                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-slate-900 dark:bg-white border-2 border-white dark:border-slate-900 shadow-sm"
+                className="absolute top-0 bottom-0 w-0.5 bg-white/80 dark:bg-slate-900/80 -translate-x-1/2"
+                style={{ left: `${scaleMetrics.basePct}%` }}
+                title={`Base case: ${fmtPrice(baseRes?.impliedSharePrice ?? null)}`}
+              />
+              {/* Current price marker pin (clamped strictly to 0% for Below Bear, 100% for Above Bull) */}
+              <div
+                className={`absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-slate-900 dark:bg-white border-2 border-white dark:border-slate-900 shadow-sm ${
+                  scaleMetrics.zone === 'above_bull'
+                    ? '-translate-x-full'
+                    : scaleMetrics.zone === 'below_bear'
+                      ? 'translate-x-0'
+                      : '-translate-x-1/2'
+                }`}
                 style={{ left: `${scaleMetrics.currentPct}%` }}
-                title={`Current share price: ${fmtPrice(liveMarket.currentSharePrice)}`}
+                title={
+                  scaleMetrics.zone === 'above_bull'
+                    ? `Current price ${fmtPrice(liveMarket.currentSharePrice)} is above Bull case (${fmtPrice(bullRes?.impliedSharePrice ?? null)})`
+                    : scaleMetrics.zone === 'below_bear'
+                      ? `Current price ${fmtPrice(liveMarket.currentSharePrice)} is below Bear case (${fmtPrice(bearRes?.impliedSharePrice ?? null)})`
+                      : `Current share price: ${fmtPrice(liveMarket.currentSharePrice)}`
+                }
               />
             </div>
             {/* Transparent assumptions strip */}
