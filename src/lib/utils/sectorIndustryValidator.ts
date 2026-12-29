@@ -211,38 +211,196 @@ export function getValidIndustries(sector: string | null): string[] {
 }
 
 /**
- * Normalize a raw sector string from DB to a valid sector name.
+ * Official 11 GICS sector names mapped to PMP's canonical sector names,
+ * plus common Morningstar / Yahoo / Finnhub / Polygon synonyms.
+ *
+ * NOTE: PMP's 11 canonical sector names are preserved verbatim so existing
+ * `/sectors/[sector]` routes and heatmap groupings remain 100% stable.
+ */
+const SECTOR_ALIASES: Record<string, ValidSector> = {
+  // 1. Technology (GICS: Information Technology)
+  'technology': 'Technology',
+  'information technology': 'Technology',
+  'info tech': 'Technology',
+  'tech': 'Technology',
+  'it': 'Technology',
+  'software & services': 'Technology',
+  'semiconductors': 'Technology',
+  'technology services': 'Technology',
+
+  // 2. Financial Services (GICS: Financials)
+  'financial services': 'Financial Services',
+  'financials': 'Financial Services',
+  'financial': 'Financial Services',
+  'finance': 'Financial Services',
+  'banking': 'Financial Services',
+  'banks': 'Financial Services',
+  'regional banks': 'Financial Services',
+  'insurance': 'Financial Services',
+  'capital markets': 'Financial Services',
+
+  // 3. Healthcare (GICS: Health Care)
+  'healthcare': 'Healthcare',
+  'health care': 'Healthcare',
+  'health': 'Healthcare',
+  'health technology': 'Healthcare',
+  'health services': 'Healthcare',
+  'pharmaceuticals': 'Healthcare',
+  'biotechnology': 'Healthcare',
+
+  // 4. Consumer Cyclical (GICS: Consumer Discretionary)
+  'consumer cyclical': 'Consumer Cyclical',
+  'consumer discretionary': 'Consumer Cyclical',
+  'consumer durables': 'Consumer Cyclical',
+  'consumer services': 'Consumer Cyclical',
+  'cyclical': 'Consumer Cyclical',
+  'discretionary': 'Consumer Cyclical',
+  'retail trade': 'Consumer Cyclical',
+
+  // 5. Consumer Defensive (GICS: Consumer Staples)
+  'consumer defensive': 'Consumer Defensive',
+  'consumer staples': 'Consumer Defensive',
+  'consumer non-durables': 'Consumer Defensive',
+  'consumer non-cyclical': 'Consumer Defensive',
+  'staples': 'Consumer Defensive',
+  'defensive': 'Consumer Defensive',
+
+  // 6. Communication Services (GICS: Communication Services)
+  'communication services': 'Communication Services',
+  'telecommunication services': 'Communication Services',
+  'telecommunications': 'Communication Services',
+  'communications': 'Communication Services',
+  'communication': 'Communication Services',
+  'telecom': 'Communication Services',
+  'media & entertainment': 'Communication Services',
+
+  // 7. Industrials (GICS: Industrials)
+  'industrials': 'Industrials',
+  'industrial': 'Industrials',
+  'industrial goods': 'Industrials',
+  'industrial services': 'Industrials',
+  'producer manufacturing': 'Industrials',
+  'transportation': 'Industrials',
+
+  // 8. Energy (GICS: Energy)
+  'energy': 'Energy',
+  'energy minerals': 'Energy',
+  'oil & gas': 'Energy',
+  'oil and gas': 'Energy',
+
+  // 9. Basic Materials (GICS: Materials)
+  'basic materials': 'Basic Materials',
+  'materials': 'Basic Materials',
+  'non-energy minerals': 'Basic Materials',
+  'process industries': 'Basic Materials',
+  'metals & mining': 'Basic Materials',
+
+  // 10. Real Estate (GICS: Real Estate)
+  'real estate': 'Real Estate',
+  'realestate': 'Real Estate',
+  'reit': 'Real Estate',
+  'reits': 'Real Estate',
+
+  // 11. Utilities (GICS: Utilities)
+  'utilities': 'Utilities',
+  'utility': 'Utilities',
+
+  // ETFs
+  'etf': 'ETF',
+  'etfs': 'ETF',
+  'exchange traded fund': 'ETF',
+  'exchange-traded fund': 'ETF',
+  'index fund': 'ETF',
+};
+
+const UNKNOWN_SECTOR_TOKENS = new Set([
+  'unknown',
+  'unrecognized',
+  'uncategorized',
+  'unclassified',
+  'other',
+  'miscellaneous',
+  'misc',
+  'n/a',
+  'na',
+  'none',
+  'null',
+  'undefined',
+  '-',
+  '--',
+]);
+
+/**
+ * Canonical 11 GICS sector labels mapped from PMP's canonical sector names.
+ */
+export const PMP_TO_GICS_SECTOR: Record<ValidSector, string> = {
+  'Technology': 'Information Technology',
+  'Financial Services': 'Financials',
+  'Healthcare': 'Health Care',
+  'Consumer Cyclical': 'Consumer Discretionary',
+  'Consumer Defensive': 'Consumer Staples',
+  'Communication Services': 'Communication Services',
+  'Industrials': 'Industrials',
+  'Energy': 'Energy',
+  'Basic Materials': 'Materials',
+  'Real Estate': 'Real Estate',
+  'Utilities': 'Utilities',
+  'ETF': 'ETF',
+  'Other': 'Other',
+};
+
+/**
+ * Convert any raw or PMP-canonical sector string to its official GICS sector label.
+ */
+export function toGicsSectorName(raw: string | null | undefined): string {
+  const canonical = normalizeSector(raw);
+  return PMP_TO_GICS_SECTOR[canonical as ValidSector] ?? 'Other';
+}
+
+/**
+ * Normalize a raw sector string from DB / SEC / Finnhub / Yahoo / Polygon
+ * into one of PMP's 11 canonical GICS-aligned sectors (+ 'ETF' / 'Other').
  *
  * Handles:
- * - CAPS LOCK values: "TECHNOLOGY" → "Technology"
- * - Partial matches: "tech" → "Technology"
- * - Short garbage values: "K", "X" (< 3 chars) → "Other"
- * - Already-valid values: pass through unchanged
+ * - Official GICS names ("Information Technology", "Health Care", "Financials",
+ *   "Consumer Discretionary", "Consumer Staples", "Materials", etc.)
+ * - CAPS LOCK / whitespace / underscore variants ("TECHNOLOGY", "HEALTH_CARE")
+ * - Explicit rejection of placeholders ("Unknown", "N/A", "Unrecognized", "K")
+ * - Deterministic lookup without unsafe arbitrary substring collisions.
  *
- * @param raw - Raw sector value from DB (may be CAPS, partial, garbage)
- * @returns Valid sector name or "Other" as fallback
+ * @param raw - Raw sector value from DB or external provider
+ * @returns Valid canonical sector name or "Other" as fallback
  */
-export function normalizeSector(raw: string | null | undefined): string {
+export function normalizeSector(raw: string | null | undefined): ValidSector {
   if (!raw) return 'Other';
   const trimmed = raw.trim();
   if (!trimmed) return 'Other';
 
-  // Too short to be a real sector name (garbage like "K", "X", "NA")
-  if (trimmed.length < 3) return 'Other';
+  // Exact match (already canonical)
+  if (VALID_SECTORS.includes(trimmed as ValidSector)) {
+    return trimmed as ValidSector;
+  }
 
-  // Exact match (already correct)
-  if (VALID_SECTORS.includes(trimmed as ValidSector)) return trimmed;
+  // Collapse underscores, slashes, and repeated spaces into canonical lowercase key
+  const key = trimmed
+    .toLowerCase()
+    .replace(/_/g, ' ')
+    .replace(/\s+/g, ' ');
 
-  // Case-insensitive exact match (handles CAPS LOCK: "TECHNOLOGY" → "Technology")
-  const lower = trimmed.toLowerCase();
-  const exactCI = VALID_SECTORS.find(s => s.toLowerCase() === lower);
+  if (UNKNOWN_SECTOR_TOKENS.has(key)) {
+    return 'Other';
+  }
+
+  // Exact alias lookup (covers all 11 official GICS names + Morningstar + ETFs + short valid tokens like "it")
+  const aliased = SECTOR_ALIASES[key];
+  if (aliased) return aliased;
+
+  // Too short to be a real sector name after alias check (garbage like "K", "X", "AB")
+  if (key.length < 3) return 'Other';
+
+  // Case-insensitive exact match against VALID_SECTORS
+  const exactCI = VALID_SECTORS.find(s => s.toLowerCase() === key);
   if (exactCI) return exactCI;
-
-  // Partial / fuzzy match (handles "tech", "financial", "consumer cyc" etc.)
-  const partial = VALID_SECTORS.find(s =>
-    s.toLowerCase().includes(lower) || lower.includes(s.toLowerCase())
-  );
-  if (partial) return partial;
 
   // Unrecognized → "Other"
   return 'Other';

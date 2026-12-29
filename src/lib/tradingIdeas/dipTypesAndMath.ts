@@ -8,8 +8,14 @@ import {
   normalPdf,
   calculateWeightedTranches,
 } from './dipClientMath';
+import {
+  resolveSectorHedge,
+  type SectorHedgeResolution,
+} from './sectorHedge';
+import { normalizeSector } from '@/lib/utils/sectorIndustryValidator';
 
-export { normalCdf, normalPdf, calculateWeightedTranches };
+export { normalCdf, normalPdf, calculateWeightedTranches, resolveSectorHedge };
+export type { SectorHedgeResolution };
 
 // ============================================================================
 // 1. MASTER -> SLAVE LEVERAGED ETF REGISTRY
@@ -23,7 +29,7 @@ export interface MasterSlavePairConfig {
   leverage: 1 | 2 | 3;
   inverseSymbol: string | null;
   inverseLeverage: 1 | 2 | 3 | null;
-  category: 'Index ETF' | 'Sector ETF' | 'Big Tech' | 'Growth / Tech';
+  category: 'Index ETF' | 'Sector ETF' | 'Big Tech' | 'Growth / Tech' | 'Single Stock';
   defaultRsiMean?: number;
   defaultRsiStdDev?: number;
 }
@@ -83,8 +89,8 @@ export const MASTER_SLAVE_PAIRS: MasterSlavePairConfig[] = [
     slaveSymbol: 'KMLI',
     slaveName: 'KraneShares 2x Long MELI Daily ETF',
     leverage: 2,
-    inverseSymbol: 'SQQQ',
-    inverseLeverage: 3,
+    inverseSymbol: 'SH',
+    inverseLeverage: 1,
     category: 'Growth / Tech',
     defaultRsiMean: 52.5,
     defaultRsiStdDev: 13.5,
@@ -212,7 +218,23 @@ BY_MASTER.set('GOOG', {
   masterSymbol: 'GOOG',
 });
 
-export function resolvePairConfig(symbol: string): {
+const KNOWN_SECTOR_ETFS = new Set([
+  'KRE', 'KBE', 'KBWB', 'IAT', 'XLF', 'VFH', 'IYF',
+  'XLE', 'XOP', 'OIH', 'VDE',
+  'XLK', 'IGV', 'VGT', 'SMH',
+  'VNQ', 'IYR', 'XLRE',
+  'XLV', 'XLI', 'XLP', 'XLY', 'XLU', 'XLB', 'XLC',
+  'IWM', 'DIA', 'VTWO', 'QQQM',
+]);
+
+export function resolvePairConfig(
+  symbol: string,
+  context?: {
+    sector?: string | null | undefined;
+    industry?: string | null | undefined;
+    name?: string | null | undefined;
+  }
+): {
   config: MasterSlavePairConfig;
   queriedRole: 'master' | 'slave';
 } {
@@ -225,16 +247,30 @@ export function resolvePairConfig(symbol: string): {
   if (asSlave) {
     return { config: asSlave, queriedRole: 'slave' };
   }
+
+  const hedge = resolveSectorHedge({
+    symbol: sym,
+    sector: context?.sector,
+    industry: context?.industry,
+  });
+  const normalizedSector = context?.sector ? normalizeSector(context.sector) : null;
+  const category: MasterSlavePairConfig['category'] =
+    KNOWN_SECTOR_ETFS.has(sym) || normalizedSector === 'ETF'
+      ? 'Sector ETF'
+      : normalizedSector === 'Technology'
+        ? 'Growth / Tech'
+        : 'Single Stock';
+
   return {
     config: {
       masterSymbol: sym,
-      masterName: sym,
+      masterName: context?.name?.trim() || sym,
       slaveSymbol: null,
       slaveName: null,
       leverage: 1,
-      inverseSymbol: 'SQQQ',
-      inverseLeverage: 3,
-      category: 'Growth / Tech',
+      inverseSymbol: hedge.inverseSymbol,
+      inverseLeverage: hedge.inverseLeverage,
+      category,
       defaultRsiMean: 53.0,
       defaultRsiStdDev: 12.5,
     },

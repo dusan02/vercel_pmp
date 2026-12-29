@@ -193,7 +193,11 @@ export function TradingIdeasBoard({ initialData = null }: TradingIdeasBoardProps
         return it.pair.category === 'Index ETF' || it.pair.category === 'Sector ETF';
       }
       if (filterMode === 'stocks') {
-        return it.pair.category === 'Big Tech' || it.pair.category === 'Growth / Tech';
+        return (
+          it.pair.category === 'Big Tech' ||
+          it.pair.category === 'Growth / Tech' ||
+          it.pair.category === 'Single Stock'
+        );
       }
       return true;
     });
@@ -757,8 +761,8 @@ export function TradingIdeasBoard({ initialData = null }: TradingIdeasBoardProps
                   Inverse Hedging ETF
                 </div>
                 <div className="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5">
-                  {selectedItem.pair.inverseSymbol ?? 'SQQQ'}{' '}
-                  {selectedItem.pair.inverseLeverage ? `(${selectedItem.pair.inverseLeverage}× Short)` : ''}
+                  {selectedItem.pair.inverseSymbol ?? 'SH'}{' '}
+                  {selectedItem.pair.inverseLeverage ? `(${selectedItem.pair.inverseLeverage}× Short)` : '(1× Short)'}
                 </div>
                 <div className="text-[11px] text-slate-500">At RSI ≥ 78 before 1Y tax test</div>
               </div>

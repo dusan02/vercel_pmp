@@ -1182,6 +1182,10 @@ export const SECTOR_INDUSTRY_OVERRIDES: Record<string, SectorIndustryOverride> =
     NYT: { sector: "Communication Services", industry: "Publishing", name: "The New York Times Company" },
     TU: { sector: "Communication Services", industry: "Telecom Services", name: "TELUS Corporation" },
     TIGO: { sector: "Communication Services", industry: "Telecom Services", name: "Millicom International Cellular S.A." },
+    EA: { sector: "Communication Services", industry: "Entertainment", name: "Electronic Arts Inc." },
+
+    // Financial Services (missing/Unknown in DB)
+    BK: { sector: "Financial Services", industry: "Asset Management", name: "The Bank of New York Mellon Corporation" },
 
 
     // Consumer Cyclical

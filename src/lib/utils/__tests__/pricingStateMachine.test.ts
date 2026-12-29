@@ -87,6 +87,17 @@ describe('pricingStateMachine', () => {
       expect(state.useFrozenPrice).toBe(false);
     });
 
+    it('should return WEEKEND_FROZEN for Sunday evening (19:00 ET)', () => {
+      const etNow = new Date('2025-01-19T19:00:00-05:00'); // Sunday 19:00 ET
+      mockedTimeUtils.detectSession.mockReturnValue('closed');
+      mockedTimeUtils.isMarketHoliday.mockReturnValue(false);
+
+      const state = getPricingState(etNow);
+
+      expect(state.state).toBe(PriceState.WEEKEND_FROZEN);
+      expect(state.canOverwrite).toBe(false);
+    });
+
     it('should return WEEKEND_FROZEN for holiday', () => {
       const etNow = new Date('2025-01-20T10:00:00-05:00'); // Holiday
       mockedTimeUtils.detectSession.mockReturnValue('closed');

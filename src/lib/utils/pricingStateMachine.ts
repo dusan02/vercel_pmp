@@ -32,13 +32,10 @@ export function getPricingState(etNow?: Date): PricingStateContext {
   const session = detectSession(now);
   const et = toET(now);
   const dayOfWeek = et.weekday;
-  const hours = et.hour;
-  const minutes = et.minute;
-  const timeInMinutes = hours * 60 + minutes;
 
   const isSaturday = dayOfWeek === 6;
-  const isSundayBeforeOpening = dayOfWeek === 0 && (timeInMinutes < 18 * 60);
-  const isWeekendOrHoliday = isSaturday || isSundayBeforeOpening || isMarketHoliday(now);
+  const isSunday = dayOfWeek === 0;
+  const isWeekendOrHoliday = isSaturday || isSunday || isMarketHoliday(now);
 
   // WEEKEND/HOLIDAY: Allow Redis ingest for live % change display, but never overwrite DB
   if (isWeekendOrHoliday) {

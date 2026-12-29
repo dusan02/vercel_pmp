@@ -56,12 +56,20 @@ export function calculateWeightedTranches(params: {
   hedgeSimulation: {
     positionValueAtTargetUsd: number;
     capitalNeededFor1xInverseUsd: number;
+    capitalNeededFor2xInverseUsd: number;
     capitalNeededFor3xInverseUsd: number;
   };
 } {
   const { capitalUsd, targetPrice, levels, customEntryPrices, taxRatePct = 15 } = params;
   const safeCapital = Math.max(100, Number.isFinite(capitalUsd) ? capitalUsd : 15300);
-  const taxRate = taxRatePct / 100;
+  const safeTargetPrice =
+    Number.isFinite(targetPrice) && targetPrice > 0
+      ? Number(targetPrice.toFixed(2))
+      : 0.01;
+  const safeTaxRatePct = Number.isFinite(taxRatePct)
+    ? Math.min(100, Math.max(0, taxRatePct))
+    : 15;
+  const taxRate = safeTaxRatePct / 100;
 
   let cumulativeShares = 0;
   let cumulativeInvestedUsd = 0;
@@ -70,7 +78,8 @@ export function calculateWeightedTranches(params: {
   for (let idx = 0; idx < 3; idx++) {
     const lvl = levels[idx]!;
     const rawEntry = customEntryPrices?.[idx] ?? lvl.slaveEntryPrice;
-    const entryPrice = Math.max(0.01, Number(rawEntry.toFixed(2)));
+    const safeRawEntry = Number.isFinite(rawEntry) && rawEntry > 0 ? rawEntry : 0.01;
+    const entryPrice = Math.max(0.01, Number(safeRawEntry.toFixed(2)));
     const allocatedCapitalUsd = Number(((safeCapital * lvl.weightPct) / 100).toFixed(2));
 
     // Whole shares (celé kusy akcií)
@@ -85,7 +94,7 @@ export function calculateWeightedTranches(params: {
         ? Number((cumulativeInvestedUsd / cumulativeShares).toFixed(2))
         : entryPrice;
 
-    const totalExitValue = cumulativeShares * targetPrice;
+    const totalExitValue = cumulativeShares * safeTargetPrice;
     const grossProfitUsd = Number((totalExitValue - cumulativeInvestedUsd).toFixed(2));
     const grossReturnPct =
       cumulativeInvestedUsd > 0
@@ -121,7 +130,7 @@ export function calculateWeightedTranches(params: {
     });
   }
 
-  const positionValueAtTargetUsd = Number((cumulativeShares * targetPrice).toFixed(2));
+  const positionValueAtTargetUsd = Number((cumulativeShares * safeTargetPrice).toFixed(2));
 
   return {
     rows,
@@ -136,6 +145,7 @@ export function calculateWeightedTranches(params: {
     hedgeSimulation: {
       positionValueAtTargetUsd,
       capitalNeededFor1xInverseUsd: positionValueAtTargetUsd,
+      capitalNeededFor2xInverseUsd: Number((positionValueAtTargetUsd / 2).toFixed(2)),
       capitalNeededFor3xInverseUsd: Number((positionValueAtTargetUsd / 3).toFixed(2)),
     },
   };

@@ -10,7 +10,8 @@
  */
 
 import { prisma } from '@/lib/db/prisma';
-import { detectSession } from '@/lib/utils/timeUtils';
+import { detectSession, getSessionDateStr } from '@/lib/utils/timeUtils';
+import { SECTOR_INDUSTRY_OVERRIDES } from '@/data/sectorIndustryOverrides';
 import {
   MASTER_SLAVE_PAIRS,
   resolvePairConfig,
@@ -87,22 +88,51 @@ export function evaluateAntiFomoSemafor(params: {
     masterWeeklySma200,
   } = params;
 
-  const rsi = dailyRsi ?? 50;
-  const prevRsi = prevDailyRsi ?? rsi;
-  const z = zScoreDailyRsi ?? 0;
-  const maxRelVol = Math.max(relVolume, prevRelVolume);
+  const rsi = dailyRsi != null && Number.isFinite(dailyRsi) ? dailyRsi : 50;
+  const prevRsi = prevDailyRsi != null && Number.isFinite(prevDailyRsi) ? prevDailyRsi : rsi;
+  const safeWeeklyRsi = weeklyRsi != null && Number.isFinite(weeklyRsi) ? weeklyRsi : null;
+  const z = zScoreDailyRsi != null && Number.isFinite(zScoreDailyRsi) ? zScoreDailyRsi : 0;
+  const safeRelVol = Number.isFinite(relVolume) && relVolume >= 0 ? relVolume : 0;
+  const safePrevRelVol = Number.isFinite(prevRelVolume) && prevRelVolume >= 0 ? prevRelVolume : 0;
+  const maxRelVol = Math.max(safeRelVol, safePrevRelVol);
+
+  const safePrevClose = Number.isFinite(prevClose) && prevClose > 0 ? prevClose : 0;
+  const safePrevLow = Number.isFinite(prevLow) && prevLow > 0 ? prevLow : safePrevClose;
+  const safeCurrentPrice = Number.isFinite(currentPrice) && currentPrice > 0 ? currentPrice : 0;
+  const safePremarketPrice =
+    premarketPrice != null && Number.isFinite(premarketPrice) && premarketPrice > 0
+      ? premarketPrice
+      : null;
 
   // Reference bottom from yesterday (min of prevLow and prevClose)
-  const refBottom = Math.min(prevClose, prevLow > 0 ? prevLow : prevClose);
-  const effectiveLivePrice = premarketPrice && premarketPrice > 0 ? premarketPrice : currentPrice;
-  const reboundFromClosePct = prevClose > 0 ? ((effectiveLivePrice / prevClose) - 1) * 100 : 0;
-  const reboundFromLowPct = refBottom > 0 ? ((effectiveLivePrice / refBottom) - 1) * 100 : 0;
+  const refBottom = safePrevClose > 0 ? Math.min(safePrevClose, safePrevLow) : safePrevLow;
+  const effectiveLivePrice = safePremarketPrice ?? safeCurrentPrice;
+  const reboundFromClosePct =
+    safePrevClose > 0 && effectiveLivePrice > 0
+      ? ((effectiveLivePrice / safePrevClose) - 1) * 100
+      : 0;
+  const reboundFromLowPct =
+    refBottom > 0 && effectiveLivePrice > 0
+      ? ((effectiveLivePrice / refBottom) - 1) * 100
+      : 0;
   const maxReboundPct = Math.max(reboundFromClosePct, reboundFromLowPct);
 
-  const isOversoldToday = rsi <= 27 || z <= -2.1;
-  const wasCapitulationYesterday = prevRsi <= 27 || (prevRsi <= 29.5 && maxRelVol >= 2.2);
   const isBelowWeekly200 =
-    masterWeeklySma200 != null && masterWeeklySma200 > 0 && masterPrice < masterWeeklySma200;
+    masterWeeklySma200 != null &&
+    Number.isFinite(masterWeeklySma200) &&
+    masterWeeklySma200 > 0 &&
+    Number.isFinite(masterPrice) &&
+    masterPrice > 0 &&
+    masterPrice < masterWeeklySma200;
+
+  // Below the 200-Week SMA, require a deeper capitulation washout (RSI <= 25 or Z <= -2.4σ)
+  // so the BROKEN_200W_NO_CAPITULATION rule and entry triggers never contradict each other.
+  const isOversoldToday = isBelowWeekly200
+    ? rsi <= 25 || z <= -2.4
+    : rsi <= 27 || z <= -2.1;
+  const wasCapitulationYesterday = isBelowWeekly200
+    ? prevRsi <= 25 || (prevRsi <= 27 && maxRelVol >= 2.2)
+    : prevRsi <= 27 || (prevRsi <= 29.5 && maxRelVol >= 2.2);
 
   let activeWave: 1 | 2 | 3 | null = null;
   if (rsi <= 20 || z <= -2.6 || (rsi <= 22 && isBelowWeekly200)) {
@@ -113,8 +143,8 @@ export function evaluateAntiFomoSemafor(params: {
     activeWave = 1;
   }
 
-  // 4. TAKE PROFIT / HEDGE (Daily RSI >= 78 or Z >= +2.0σ)
-  if (rsi >= 78 || z >= 2.0) {
+  // 4. TAKE PROFIT / HEDGE (Daily RSI >= 78, or Z >= +2.0σ when RSI is elevated >= 60)
+  if (rsi >= 78 || (z >= 2.0 && rsi >= 60)) {
     return {
       status: 'TAKE_PROFIT_HEDGE',
       badgeColor: 'rose',
@@ -130,16 +160,19 @@ export function evaluateAntiFomoSemafor(params: {
 
   // 2. WAIT FOR RETEST (Limit Buy) — Anti-FOMO Guard!
   if ((isOversoldToday || wasCapitulationYesterday) && maxReboundPct > 4.0) {
-    const limitMin = Number(prevClose.toFixed(2));
-    const limitMax = Number((prevClose * 1.02).toFixed(2));
+    const hasValidAnchor = safePrevClose > 0;
+    const limitMin = hasValidAnchor ? Number(safePrevClose.toFixed(2)) : 0;
+    const limitMax = hasValidAnchor ? Number((safePrevClose * 1.02).toFixed(2)) : 0;
     return {
       status: 'WAIT_RETEST',
       badgeColor: 'amber',
       emoji: '🟡',
       headlineSk: 'WAIT FOR RETEST (Limit Buy)',
-      actionSk: `Do not chase premarket (+${maxReboundPct.toFixed(1)}%), place Limit Buy at $${limitMin} – $${limitMax}`,
-      explanationSk: `Capitulation occurred yesterday (RSI ${prevRsi.toFixed(1)}, RelVol ${maxRelVol.toFixed(1)}×), but price has already bounced +${maxReboundPct.toFixed(1)}% off the low (classic illiquid premarket short-squeeze / dead-cat bounce). Anti-FOMO rule: do not market-buy; place a Limit Buy for a retest of yesterday's close ($${limitMin} to +2%).`,
-      limitBuyRange: { min: limitMin, max: limitMax },
+      actionSk: hasValidAnchor
+        ? `Do not chase premarket (+${maxReboundPct.toFixed(1)}%), place Limit Buy at $${limitMin} – $${limitMax}`
+        : `Do not chase rebound (+${maxReboundPct.toFixed(1)}%), wait for a retest of prior close`,
+      explanationSk: `Capitulation occurred yesterday (RSI ${prevRsi.toFixed(1)}, RelVol ${maxRelVol.toFixed(1)}×), but price has already bounced +${maxReboundPct.toFixed(1)}% off the low (classic illiquid premarket short-squeeze / dead-cat bounce). Anti-FOMO rule: do not market-buy; place a Limit Buy for a retest of yesterday's close${hasValidAnchor ? ` ($${limitMin} to +2%)` : ''}.`,
+      limitBuyRange: hasValidAnchor ? { min: limitMin, max: limitMax } : null,
       activeWave: activeWave ?? 1,
       isAntiFomoTriggered: true,
     };
@@ -154,30 +187,33 @@ export function evaluateAntiFomoSemafor(params: {
           ? 'BUY 2nd TRANCHE (Deep Oversold · 28%)'
           : 'BUY 1st TRANCHE (Market/Limit · 28%)';
 
-    const limitMin = Number((effectiveLivePrice * 0.99).toFixed(2));
-    const limitMax = Number((effectiveLivePrice * 1.01).toFixed(2));
+    const hasValidPrice = effectiveLivePrice > 0;
+    const limitMin = hasValidPrice ? Number((effectiveLivePrice * 0.99).toFixed(2)) : 0;
+    const limitMax = hasValidPrice ? Number((effectiveLivePrice * 1.01).toFixed(2)) : 0;
     return {
       status: 'BUY_TRANCHE_1',
       badgeColor: 'emerald',
       emoji: '🟢',
       headlineSk: waveLabel,
-      actionSk: `Execute Tranche #${activeWave ?? 1} entry in the $${limitMin} – $${limitMax} zone`,
+      actionSk: hasValidPrice
+        ? `Execute Tranche #${activeWave ?? 1} entry in the $${limitMin} – $${limitMax} zone`
+        : `Execute Tranche #${activeWave ?? 1} entry at current capitulation zone`,
       explanationSk: `Confirmed left-tail capitulation on the Gaussian curve (Daily RSI ${rsi.toFixed(1)}, Z = ${z.toFixed(2)}σ, RelVol ${maxRelVol.toFixed(1)}×) and price has not bounced more than +4% off the low (currently ${maxReboundPct >= 0 ? '+' : ''}${maxReboundPct.toFixed(1)}%). Entry criteria are met.`,
-      limitBuyRange: { min: limitMin, max: limitMax },
+      limitBuyRange: hasValidPrice ? { min: limitMin, max: limitMax } : null,
       activeWave: activeWave ?? 1,
       isAntiFomoTriggered: false,
     };
   }
 
-  // 3. WARNING: BROKEN 200W SMA WITHOUT CAPITULATION
-  if (isBelowWeekly200 && rsi > 30) {
+  // 3. WARNING: BROKEN 200W SMA WITHOUT CAPITULATION (RSI > 25 and Z > -2.4σ)
+  if (isBelowWeekly200 && rsi > 25 && z > -2.4) {
     return {
       status: 'BROKEN_200W_NO_CAPITULATION',
       badgeColor: 'orange',
       emoji: '🟠',
       headlineSk: 'CAUTION: BELOW 200W SMA WITHOUT CAPITULATION',
-      actionSk: 'Do not buy yet — wait for panic washout (Daily RSI < 25)',
-      explanationSk: `The underlying asset broke below its 200-Week SMA ($${masterWeeklySma200?.toFixed(2)}), but Daily RSI is still ${rsi.toFixed(1)} (> 30). Without a high-volume panic flush (RSI ≤ 25), stocks below the 200W SMA risk slow bleeding. Wait for horizontal support and RSI ≤ 25.`,
+      actionSk: 'Do not buy yet — wait for panic washout (Daily RSI ≤ 25)',
+      explanationSk: `The underlying asset broke below its 200-Week SMA ($${masterWeeklySma200?.toFixed(2)}), but Daily RSI is still ${rsi.toFixed(1)} (> 25). Without a high-volume panic flush (RSI ≤ 25), stocks below the 200W SMA risk slow bleeding. Wait for horizontal support and RSI ≤ 25.`,
       limitBuyRange: null,
       activeWave: null,
       isAntiFomoTriggered: false,
@@ -185,7 +221,7 @@ export function evaluateAntiFomoSemafor(params: {
   }
 
   // 5. WATCH: APPROACHING 1st CAPITULATION WAVE (RSI 27 - 32 or Weekly RSI <= 34)
-  if (rsi <= 32 || (weeklyRsi != null && weeklyRsi <= 34)) {
+  if (rsi <= 32 || (safeWeeklyRsi != null && safeWeeklyRsi <= 34)) {
     return {
       status: 'WATCH_APPROACHING',
       badgeColor: 'sky',
@@ -358,7 +394,20 @@ export async function evaluateDipIdeaForSymbol(
   symbol: string,
   includePeDistribution = false
 ): Promise<DipIdeaItem | null> {
-  const { config: pair, queriedRole } = resolvePairConfig(symbol);
+  const symUpper = symbol.toUpperCase().trim();
+  const dbTickerMeta = await prisma.ticker
+    .findUnique({
+      where: { symbol: symUpper },
+      select: { name: true, sector: true, industry: true },
+    })
+    .catch(() => null);
+  const override = SECTOR_INDUSTRY_OVERRIDES[symUpper];
+
+  const { config: pair, queriedRole } = resolvePairConfig(symUpper, {
+    sector: override?.sector ?? dbTickerMeta?.sector,
+    industry: override?.industry ?? dbTickerMeta?.industry,
+    name: override?.name ?? dbTickerMeta?.name,
+  });
   const symbolsToFetch = [pair.masterSymbol];
   if (pair.slaveSymbol) symbolsToFetch.push(pair.slaveSymbol);
 
@@ -377,8 +426,12 @@ export async function evaluateDipIdeaForSymbol(
   if (!masterQuote) return null;
   const slaveQuote = pair.slaveSymbol ? quotes.get(pair.slaveSymbol) ?? null : null;
 
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const isNewDayMaster = masterBaseline.lastBarDateStr < todayStr;
+  // Use ET market session + ET trading date so weekends and US holidays
+  // (including New Year's Day 2027-01-01) never synthesize an extra daily RSI bar.
+  const currentSession = detectSession();
+  const sessionDateStr = getSessionDateStr();
+  const isActiveSession = currentSession !== 'closed';
+  const isNewDayMaster = isActiveSession && masterBaseline.lastBarDateStr < sessionDateStr;
 
   const liveMasterDailyRsi = computeLiveRsiFromState(
     masterBaseline.dailyRsiState,
@@ -398,7 +451,7 @@ export async function evaluateDipIdeaForSymbol(
       ? computeLiveRsiFromState(
           slaveBaseline.dailyRsiState,
           slaveQuote.currentPrice,
-          slaveBaseline.lastBarDateStr < todayStr,
+          isActiveSession && slaveBaseline.lastBarDateStr < sessionDateStr,
           14
         )
       : null;

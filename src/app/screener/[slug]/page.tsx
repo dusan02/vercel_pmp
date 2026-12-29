@@ -6,7 +6,6 @@ import { getLeaderboard, getLeaderboardRows, getEwLeaderboardRows, LEADERBOARDS 
 import { formatPrice, formatPercent } from '@/lib/utils/heatmapFormat';
 import { formatSectorName, formatMarketCapUsd } from '@/lib/utils/format';
 import { toJsonLd } from '@/lib/seo/jsonLd';
-import { StandaloneHeader } from '@/components/StandaloneHeader';
 
 export const revalidate = 3600; // 1 hour — underlying data refreshes daily anyway
 
@@ -74,8 +73,7 @@ export default async function LeaderboardPage({ params }: { params: Promise<{ sl
       )}
 
       <div className="min-h-screen bg-white dark:bg-slate-900">
-        <StandaloneHeader />
-        <div className="container mx-auto py-6 sm:py-8 px-4">
+        <div className="max-w-screen-2xl mx-auto py-5 sm:py-6 px-3 sm:px-6">
           {/* Breadcrumb */}
           <nav className="text-sm text-slate-500 dark:text-slate-400 mb-4" aria-label="Breadcrumb">
             <Link href="/" className="hover:underline">Home</Link>

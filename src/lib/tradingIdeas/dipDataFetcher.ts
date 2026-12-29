@@ -487,16 +487,22 @@ export async function getLiveQuotesForSymbols(
       base?.prevLow && base.prevLow > 0 ? base.prevLow : prevClose * 0.985;
 
     const premarketPrice =
-      tv?.premarketClose && tv.premarketClose > 0
-        ? tv.premarketClose
-        : dbPre?.lastPrice && dbPre.lastPrice > 0
-          ? dbPre.lastPrice
-          : session === 'pre' && dbT?.lastPrice && dbT.lastPrice > 0
-            ? dbT.lastPrice
-            : null;
+      session === 'closed'
+        ? null
+        : tv?.premarketClose && tv.premarketClose > 0
+          ? tv.premarketClose
+          : dbPre?.lastPrice && dbPre.lastPrice > 0
+            ? dbPre.lastPrice
+            : session === 'pre' && dbT?.lastPrice && dbT.lastPrice > 0
+              ? dbT.lastPrice
+              : null;
 
     const afterHoursPrice =
-      tv?.postmarketClose && tv.postmarketClose > 0 ? tv.postmarketClose : null;
+      session === 'closed'
+        ? null
+        : tv?.postmarketClose && tv.postmarketClose > 0
+          ? tv.postmarketClose
+          : null;
 
     let currentPrice = regularPrice;
     if (session === 'pre' && premarketPrice && premarketPrice > 0) {
@@ -508,9 +514,11 @@ export async function getLiveQuotesForSymbols(
     }
 
     const premarketChangePct =
-      premarketPrice && prevClose > 0
-        ? ((premarketPrice / prevClose) - 1) * 100
-        : tv?.premarketChangePct ?? dbPre?.changePct ?? null;
+      session === 'closed'
+        ? null
+        : premarketPrice && prevClose > 0
+          ? ((premarketPrice / prevClose) - 1) * 100
+          : tv?.premarketChangePct ?? dbPre?.changePct ?? null;
 
     const dayChangePct =
       prevClose > 0
@@ -552,7 +560,11 @@ export async function getLiveQuotesForSymbols(
       avgVolume20d: avgVol ? Math.round(avgVol) : null,
       relVolume: Number(Math.max(0.1, computedRelVol).toFixed(2)),
       session,
-      updatedAt: dbT?.lastPriceUpdated?.toISOString() ?? new Date().toISOString(),
+      updatedAt:
+        dbT?.lastPriceUpdated?.toISOString() ??
+        (session === 'closed' && base?.lastBarDateStr
+          ? `${base.lastBarDateStr}T21:00:00.000Z`
+          : new Date().toISOString()),
     });
   }
 

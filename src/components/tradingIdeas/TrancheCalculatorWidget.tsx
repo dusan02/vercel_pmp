@@ -477,11 +477,25 @@ export function TrancheCalculatorWidget({
               <ArrowUpRight size={13} className="text-amber-600 dark:text-amber-400" />
             </div>
             <p className="text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
-              If Daily RSI spikes ≥ 78 at your <strong>${targetPrice.toFixed(2)}</strong> target before the 1-year tax exemption window,
-              selling outright costs 15% tax (<strong>${fullPositionRow.taxSavedBy1YTestUsd.toLocaleString('en-US')}</strong>).
-              Alternative: hold {activePlan.instrumentSymbol} until the 1Y mark and lock in gains via inverse ETF{' '}
-              <strong>{activePlan.inverseEtfSymbol || 'SQQQ/SOXS'}</strong> (3× inverse capital required: ~
-              <strong>${calc.hedgeSimulation.capitalNeededFor3xInverseUsd.toLocaleString('en-US')}</strong>).
+              {(() => {
+                const hedgeSymbol = activePlan.inverseEtfSymbol || 'SH';
+                const hedgeLev = activePlan.inverseEtfLeverage ?? 1;
+                const hedgeCapital =
+                  hedgeLev === 3
+                    ? calc.hedgeSimulation.capitalNeededFor3xInverseUsd
+                    : hedgeLev === 2
+                      ? calc.hedgeSimulation.capitalNeededFor2xInverseUsd
+                      : calc.hedgeSimulation.capitalNeededFor1xInverseUsd;
+                return (
+                  <>
+                    If Daily RSI spikes ≥ 78 at your <strong>${targetPrice.toFixed(2)}</strong> target before the 1-year tax exemption window,
+                    selling outright costs 15% tax (<strong>${fullPositionRow.taxSavedBy1YTestUsd.toLocaleString('en-US')}</strong>).
+                    Alternative: hold {activePlan.instrumentSymbol} until the 1Y mark and lock in gains via sector-matched inverse ETF{' '}
+                    <strong>{hedgeSymbol}</strong> ({hedgeLev}× inverse capital required: ~
+                    <strong>${hedgeCapital.toLocaleString('en-US')}</strong>).
+                  </>
+                );
+              })()}
             </p>
           </div>
         </div>
